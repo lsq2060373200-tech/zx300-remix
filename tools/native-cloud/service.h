@@ -306,7 +306,10 @@ static bool native_action(cJSON*j){
  }
  if(!strcmp(cmd,"auto-cache")){
   if(strcmp(arg,"0")&&strcmp(arg,"1"))return false;
-  return native_auto_cache_store(!strcmp(arg,"1"));
+  bool on=!strcmp(arg,"1");
+  if(!native_auto_cache_store(on))return false;
+  if(!on)native_cancel_auto_cache();
+  return true;
  }
  if(!strcmp(cmd,"next-cache")){
   if(strcmp(arg,"0")&&strcmp(arg,"1"))return false;

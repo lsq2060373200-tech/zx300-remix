@@ -6,6 +6,7 @@
 #define AUDIO_HOLD NROOT "/sony-audio"
 #define PAN_AUDIO_MODE NROOT "/pan-audio"
 #include "test_service.c"
+#include "music_tags.h"
 #undef main
 static void fixture(const char *path,unsigned received,unsigned total,int status){
  FILE*f=fopen(path,"w");assert(f);assert(!ftruncate(fileno(f),total));fclose(f);
@@ -19,6 +20,7 @@ static void check_copy_handoff(const char *next){
  /* Slot 1 was started before Next. The same stream now belongs to slot 0.
   * Its writer must stay unique even if the explicit stop path runs. */
  cJSON *song=cJSON_GetArrayItem(native.queue,1);
+ native.paused=true;native_save_audio(next,song,1);assert(!cache_saves[1].pid);native.paused=false;
  native_save_audio(next,song,1);assert(cache_saves[1].pid>0);
  native_save_audio(next,song,0);assert(!cache_saves[0].pid);
  reset_offline();
@@ -127,6 +129,12 @@ int main(void){
  assert(!native_prefetch_due(14000,20000));assert(native_prefetch_due(15000,20000));assert(!native_prefetch_due(20000,20000));assert(!native_prefetch_due(1,0));
  unsigned r=0,t=0;char current[512]=NCACHE "/stream-123-101.mp3",next[512]=NCACHE "/stream-456-102.mp3";
  fixture(current,4096,1000000,0);assert(native_stream_progress(current,&r,&t)==0&&r==4096&&t==1000000);
+ {
+  int in=open(current,O_RDONLY),out=open(NROOT "/tag-cancel-test",O_WRONLY|O_CREAT|O_TRUNC,0600);
+  assert(in>=0&&out>=0);
+  zx_tag_cancel_requested=1;assert(!tag_copy(in,out,0,1));zx_tag_cancel_requested=0;
+  close(in);close(out);
+ }
  fixture(current,1000001,1000000,0);assert(native_stream_progress(current,&r,&t)==-2);
  assert(r==4096&&t==1000000);
  fixture(current,1000000,1000000,0);assert(native_stream_progress(current,&r,&t)==0&&r==t);

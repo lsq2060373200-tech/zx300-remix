@@ -57,6 +57,9 @@ if(access(cover,R_OK)==0)snprintf(t->cover_path,sizeof(t->cover_path),"%s",cover
 /* Run in a worker. The source fd stays valid if playback unlinks its stream. */
 static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
  const cJSON*v=cJSON_GetObjectItemCaseSensitive(song,"id");const char*id=cJSON_IsString(v)?v->valuestring:"";
+#ifdef NETEASE_MUSIC_ROOT
+ if(zx_tag_cancel_requested)return false;
+#endif
  if(!cache_id(id)||!bytes||bytes>CACHE_AUDIO_MAX||!cache_directory())return false;
  if(cache_matches(id,cache_requested(song)))return true;
  struct stat st;struct statvfs space;if(fstat(source,&st)||!S_ISREG(st.st_mode)||(unsigned long)st.st_size!=bytes||statvfs(OFFLINE,&space)||(double)space.f_bavail*space.f_frsize<bytes+1048576)return false;
@@ -69,6 +72,7 @@ static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
  bool ok=tag_audio(source,out,bytes,&tags)&&!fstat(out,&st)&&st.st_size>0&&
          (uint64_t)st.st_size<=CACHE_AUDIO_MAX&&library_marked(out,id);
  if(ok)bytes=(unsigned)st.st_size;
+ if(zx_tag_cancel_requested)ok=false;
 #else
  unsigned copied=0;char block[65536];bool ok=true;
  while(copied<bytes){size_t want=bytes-copied;if(want>sizeof(block))want=sizeof(block);ssize_t n=pread(source,block,want,copied);if(n<0&&errno==EINTR)continue;if(n<=0){ok=false;break;}size_t at=0;while(at<(size_t)n){ssize_t w=write(out,block+at,n-at);if(w<0&&errno==EINTR)continue;if(w<=0){ok=false;break;}at+=w;}if(!ok)break;copied+=n;}
@@ -94,10 +98,11 @@ static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
 #ifdef NETEASE_MUSIC_ROOT
  char name[LIBRARY_NAME_SIZE],record[1024],statepart[540],folder[160],root[512];
  snprintf(statepart,sizeof(statepart),OFFLINE "/%s.state.part.%ld",id,(long)getpid());
- if(ok)ok=json&&strlen(json)<4095&&cache_write(metapart,json)&&
+ if(ok)ok=json&&!zx_tag_cancel_requested&&strlen(json)<4095&&cache_write(metapart,json)&&
    library_publish(out,part,id,cache_requested(song),
                    cJSON_GetStringValue(cJSON_GetObjectItem(j,"artist")),
                    cJSON_GetStringValue(cJSON_GetObjectItem(j,"name")),bytes,name);
+ if(ok)zx_tag_cancel_requested=0;
  if(ok&&name[0]){
    library_download_root(root,sizeof(root),library_download_current());
    ok=library_lyric_sidecar(root,name,id);

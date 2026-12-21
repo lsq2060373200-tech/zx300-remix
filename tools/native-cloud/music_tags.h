@@ -9,6 +9,7 @@
 #include <string.h>
 #include <time.h>
 #include "cJSON.h"
+#include "tag_cancel.h"
 
 struct song_tags {
     char id[19],title[481],artist[481],album[481],album_artist[481],track[12],disc[12];
@@ -133,6 +134,7 @@ static bool tag_write(int fd,const void *src,size_t size){
 static bool tag_copy(int in,int out,unsigned at,unsigned count){
     unsigned char block[32768];
     while(count){
+        if(zx_tag_cancel_requested)return false;
         unsigned n=count<sizeof(block)?count:sizeof(block);
         if(!tag_read(in,at,block,n)||!tag_write(out,block,n))return false;
         count-=n;at+=n;

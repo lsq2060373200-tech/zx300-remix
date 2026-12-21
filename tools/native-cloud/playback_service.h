@@ -2,6 +2,7 @@
  * Each app supplies its own storage roots and like lookup before use. */
 #include <dirent.h>
 #include "cache.h"
+#include "tag_cancel.h"
 #include "artwork_file.h"
 #include "playback_state.h"
 #ifdef ZX300_RUST_LITE
@@ -178,9 +179,10 @@ static bool native_next_cache_store(bool enabled){
  native_next_cache_state=enabled?1:0;
  return true;
 }
-static struct {pid_t pid;char path[512],id[20];} cache_saves[2];
+static struct {pid_t pid;char path[512],id[20];bool canceling;} cache_saves[2];
+static void native_autosave_stop(int signal_number){(void)signal_number;zx_tag_cancel_requested=1;}
 static void native_save_audio(const char*path,const cJSON*song,int slot){
- if(!native_auto_cache_enabled())return;
+ if(!native_auto_cache_enabled()||native.paused)return;
  if(native.clearing||!song||!*path||cache_saves[slot].pid||!strcmp(cache_saves[slot].path,path)||strncmp(path,NCACHE "/stream-",strlen(NCACHE "/stream-")))return;
  /* A handoff promotes the producer, not its cache writer. The writer keeps
   * its own fd and can finish after the promoted stream has been unlinked. */
@@ -190,8 +192,13 @@ static void native_save_audio(const char*path,const cJSON*song,int slot){
  int fd=cache_open(path);if(fd<0)return;
  /* Snapshot quality before the parent can unlink the stream sidecars. */
  cJSON*q=cache_source_info(path);
+ sigset_t cancel_mask,cancel_old;
+ sigemptyset(&cancel_mask);sigaddset(&cancel_mask,SIGTERM);
+ sigprocmask(SIG_BLOCK,&cancel_mask,&cancel_old);
  pid_t p=fork();
  if(!p){
+  signal(SIGTERM,native_autosave_stop);zx_tag_cancel_requested=0;
+  sigprocmask(SIG_SETMASK,&cancel_old,NULL);
   cJSON*copy=cJSON_Duplicate(song,true);
   if(copy){
    cJSON_DeleteItemFromObjectCaseSensitive(copy,"quality");
@@ -200,8 +207,10 @@ static void native_save_audio(const char*path,const cJSON*song,int slot){
   bool ok=copy&&cache_commit(fd,copy,total);
   cJSON_Delete(copy);close(fd);_exit(ok?0:1);
  }
+ sigprocmask(SIG_SETMASK,&cancel_old,NULL);
  cJSON_Delete(q);close(fd);
  if(p>0){
+  cache_saves[slot].canceling=false;
   cache_saves[slot].pid=p;snprintf(cache_saves[slot].path,sizeof(cache_saves[slot].path),"%s",path);
   snprintf(cache_saves[slot].id,sizeof(cache_saves[slot].id),"%s",nstr(song,"id"));
  }
@@ -210,7 +219,9 @@ static void native_save_tick(void){
  for(int i=0;i<2;i++)if(cache_saves[i].pid){
   int s;pid_t p=native_poll_child(cache_saves[i].pid,&s);
   if(!p)continue;
-  cache_saves[i].pid=0;
+  bool canceled=cache_saves[i].canceling;
+  cache_saves[i].pid=0;cache_saves[i].canceling=false;
+  if(canceled){cache_saves[i].path[0]=0;cache_saves[i].id[0]=0;continue;}
   if(p<0||!WIFEXITED(s)||WEXITSTATUS(s))snprintf(native.message,sizeof(native.message),"离线缓存未保存，请检查存储空间");
 #ifdef NETEASE_KEEP_SONGS
   else media_offer(cache_saves[i].id,MEDIA_PLAY);
@@ -228,6 +239,15 @@ static void native_save_tick(void){
  if(cache_saves[0].pid)return;
 #endif
  cJSON*next=cJSON_GetArrayItem(native.queue,native.index+1);if(!strcmp(nstr(next,"id"),native.prefetch_id))native_save_audio(native.prefetch_path,next,1);
+}
+static void native_cancel_auto_cache(void){
+ for(int i=0;i<2;i++)if(cache_saves[i].pid>0){
+  cache_saves[i].canceling=true;
+  kill(cache_saves[i].pid,SIGTERM);
+ }
+}
+static void native_hold_stream(bool hold){
+ if(native.stream.pid>0)kill(native.stream.pid,hold?SIGSTOP:SIGCONT);
 }
 static void native_cancel_prefetch(void){
  native_cancel(&native.prefetch.pid);native_remove_stream(native.prefetch_path);
@@ -468,10 +488,10 @@ static void native_close(void){
 static void native_toggle(void){
  if(native_forgetting_phone())return;
  if(!native.player&&!decoder_power_retry())return;
- if(native.download_recovering){native.paused=!native.paused;if(!native.paused)native.download_deadline=now()+180000;return;}
- if(native.output_resume){native.paused=!native.paused;return;}
- if(!native.player){if(native.start_seek&&!native.waiting&&*native.stream_path){native.paused=false;native.download_attempt=0;native.download_deadline=0;native.output_resume=true;native.reconnect_deadline=native.reconnect_after=0;native.reconnect_attempt=0;native.output_deadline=now()+60000;return;}if(native.waiting){native.paused=!native.paused;return;}if(native.queue)native_play(native.index);return;}
- native.paused=!native.paused;decoder_control(PB_PAUSE,native.paused);
+ if(native.download_recovering){native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else{native_hold_stream(false);native.download_deadline=now()+180000;}return;}
+ if(native.output_resume){native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else native_hold_stream(false);return;}
+ if(!native.player){if(native.start_seek&&!native.waiting&&*native.stream_path){native.paused=false;native_hold_stream(false);native.download_attempt=0;native.download_deadline=0;native.output_resume=true;native.reconnect_deadline=native.reconnect_after=0;native.reconnect_attempt=0;native.output_deadline=now()+60000;return;}if(native.waiting){native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else native_hold_stream(false);return;}if(native.queue)native_play(native.index);return;}
+ native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else native_hold_stream(false);decoder_control(PB_PAUSE,native.paused);
 }
 static void native_volume(int v){
  if(v<0)v=0;if(v>120)v=120;native.volume=v;native.volume_revision++;decoder_control(PB_VOLUME,(unsigned)v);
