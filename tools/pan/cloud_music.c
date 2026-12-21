@@ -19,6 +19,7 @@
 #endif
 #include <mbedtls/aes.h>
 #include "../native-cloud/quality.h"
+#include "../native-cloud/lrc_format.h"
 #include <mbedtls/platform.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -832,7 +833,10 @@ int main(int argc,char **argv) {
                 if(lrc&&strlen(lrc)<64000&&lrc[strspn(lrc," \r\n\t")]){
                     char *bilingual=lyrics_with_translation(lrc,tlyric);
                     const char *text=bilingual?bilingual:lrc;
-                    ok=save_text(argv[2],"lrc",text);if(ok)puts(text);free(bilingual);
+                    char *normalized=zx_lrc_two_digit(text);
+                    const char *saved=normalized?normalized:text;
+                    ok=save_text(argv[2],"lrc",saved);if(ok)puts(saved);
+                    free(normalized);free(bilingual);
                 }else {err="no_lyrics";ok=0;}}
             else ok=emit(j);
             cJSON_Delete(j);

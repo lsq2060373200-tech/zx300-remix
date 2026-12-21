@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT. Called in the cache worker under .write.lock. */
 #include "music_library.h"
 #include "music_tags.h"
+#include "lrc_format.h"
 #ifndef _WIN32
 #include <sys/syscall.h>
 #endif
@@ -105,13 +106,55 @@ static bool library_sidecar_copy(const char *src,const char *dst){
     if(!ok)unlink(dst);
     return ok;
 }
+static bool library_lrc_copy(const char *src,const char *dst){
+    int in=open(src,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(in<0)return errno==ENOENT;
+    struct stat st;
+    if(fstat(in,&st)||!S_ISREG(st.st_mode)||st.st_size<=0){close(in);return true;}
+    if(st.st_size>(off_t)(1024*1024)){close(in);return library_sidecar_copy(src,dst);}
+    size_t size=(size_t)st.st_size;
+    char *raw=malloc(size+1);
+    if(!raw){close(in);return library_sidecar_copy(src,dst);}
+    size_t got=0;
+    while(got<size){
+        ssize_t n=read(in,raw+got,size-got);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)break;
+        got+=(size_t)n;
+    }
+    close(in);
+    if(got!=size){free(raw);return false;}
+    raw[got]=0;
+    char *normalized=zx_lrc_two_digit(raw);
+    const char *text=normalized?normalized:raw;
+    size_t len=strlen(text);
+    int out=open(dst,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+    if(out<0){
+        bool skip=errno==EEXIST;
+        free(normalized);free(raw);
+        return skip;
+    }
+    bool ok=true;
+    size_t off=0;
+    while(off<len){
+        ssize_t n=write(out,text+off,len-off);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0){ok=false;break;}
+        off+=(size_t)n;
+    }
+    if(ok&&fsync(out))ok=false;
+    if(close(out))ok=false;
+    if(!ok)unlink(dst);
+    free(normalized);free(raw);
+    return ok;
+}
 static bool library_sidecars(const char *root,const char *name,const char *id){
     char stem[LIBRARY_NAME_SIZE],src[512],dst[1024];
     library_stem(name,stem,sizeof(stem));
     bool ok=true;
     snprintf(src,sizeof(src),NCACHE "/%s.lrc",id);
     snprintf(dst,sizeof(dst),"%s/%s.lrc",root,stem);
-    ok=library_sidecar_copy(src,dst)&&ok;
+    ok=library_lrc_copy(src,dst)&&ok;
     snprintf(src,sizeof(src),NCACHE "/%s.jpg",id);
     snprintf(dst,sizeof(dst),"%s/%s.jpg",root,stem);
     ok=library_sidecar_copy(src,dst)&&ok;

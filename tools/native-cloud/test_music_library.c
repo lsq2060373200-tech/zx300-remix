@@ -56,6 +56,13 @@ static void check_cached_playback(void){
 }
 int main(void){
  assert(!mkdir(NROOT,0700));assert(!mkdir(NCACHE,0700));assert(cache_directory());
+ /* An older NCACHE may still hold three-digit NetEase timestamps. */
+ fixture(NCACHE "/901.lrc","[00:01.000]第一句\n[00:02.5]第二句\n");
+ assert(!mkdir("./lyric-root",0700));
+ assert(library_sidecars("./lyric-root","Test Song","901"));
+ char lyric_sidecar[128]={0};int lyric_fd=open("./lyric-root/Test Song.lrc",O_RDONLY);
+ assert(lyric_fd>=0&&read(lyric_fd,lyric_sidecar,sizeof(lyric_sidecar)-1)>0);close(lyric_fd);
+ assert(!strcmp(lyric_sidecar,"[00:01.00]第一句\n[00:02.50]第二句\n"));
  unsigned char flac[47]="fLaC\200\0\0\42";
  memcpy(flac+42,"-test",5);
  int f=open("source",O_RDWR|O_CREAT|O_EXCL,0600);assert(f>=0&&write(f,flac,47)==47);

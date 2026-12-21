@@ -1,4 +1,5 @@
 """Exercise the production chunk publisher and download deadline with real IO."""
+import os
 import subprocess
 import tempfile
 import unittest
@@ -54,5 +55,44 @@ int main(int argc,char**argv){
    p=Path(td);(p/'test.c').write_text(code)
    subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-Wno-unused-function','-fsanitize=address,undefined',str(p/'test.c'),'-o',str(p/'test')],check=True)
    subprocess.run([str(p/'test'),td],check=True,capture_output=True,text=True)
+
+LYRIC_SOURCE = r'''
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+#include "lrc_format.h"
+
+int main(void){
+ const char *input=
+  "[00:00.000] 作词：测试\n"
+  "[00:17.971]第一句\n"
+  "[00:02.5][00:03]重复\n"
+  "[ar:歌手]\r\n"
+  "[00:04:567]冒号\n"
+  "[00:75.009]进位\n";
+ const char *expected=
+  "[00:00.00] 作词：测试\n"
+  "[00:17.97]第一句\n"
+  "[00:02.50][00:03.00]重复\n"
+  "[ar:歌手]\r\n"
+  "[00:04.56]冒号\n"
+  "[01:15.00]进位\n";
+ char *out=zx_lrc_two_digit(input);
+ assert(out&&!strcmp(out,expected));
+ char *again=zx_lrc_two_digit(out);
+ assert(again&&!strcmp(again,out));
+ assert(!zx_lrc_two_digit(NULL));
+ free(again);free(out);
+ return 0;
+}
+'''
+
+class LyricFormatTests(unittest.TestCase):
+ def test_two_digit_timestamps_and_utf8(self):
+  with tempfile.TemporaryDirectory() as td:
+   p=Path(td);src=p/'test.c';src.write_text(LYRIC_SOURCE,encoding='utf-8')
+   exe=p/('test.exe' if os.name=='nt' else 'test')
+   subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-I',str(ROOT/'tools/native-cloud'),str(src),'-o',str(exe)],check=True)
+   subprocess.run([str(exe)],check=True,capture_output=True)
 
 if __name__=='__main__': unittest.main()
