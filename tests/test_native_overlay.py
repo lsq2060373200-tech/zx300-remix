@@ -39,5 +39,25 @@ class Overlay(unittest.TestCase):
                 self.assertIn(b'exec /system/vendor/unknown321/bin/wampy.zx300-original',wrapper)
             with self.assertRaises(FileExistsError):mod.build(root/'base.zip',root/'native.zip')
 
+    def test_adds_boot_verifier_to_wampy_disabled_wrapper(self):
+        source=ROOT/'tools/native_overlay.py'
+        spec=importlib.util.spec_from_file_location('native_overlay_disabled',source)
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);files,m=bundle(root/'fixture.zip')
+            files[WAMPY]=b'#!/bin/sh\n# Start the Remix launcher; Wampy is intentionally disabled.\nexit 0\n'
+            m['files'][WAMPY].update(size=len(files[WAMPY]),sha256=sha(files[WAMPY]))
+            with zipfile.ZipFile(root/'base.zip','w') as z:
+                for n,b in files.items():z.writestr('payload/'+n,b)
+                z.writestr('manifest.json',json.dumps(m))
+            mod.build(root/'base.zip',root/'native.zip')
+            with zipfile.ZipFile(root/'native.zip') as z:
+                wrapper=z.read('payload/'+WAMPY)
+                verify=b'/system/vendor/rockbox-zx300/firmware-verify.sh'
+                self.assertEqual(wrapper.count(verify),1)
+                self.assertNotIn(b'exec /system/vendor/unknown321/bin/wampy.zx300-original',wrapper)
+                self.assertTrue(wrapper.endswith(b'exit 0\n'))
+                self.assertLess(wrapper.find(verify),wrapper.rfind(b'exit 0\n'))
+
 
 if __name__=='__main__':unittest.main()

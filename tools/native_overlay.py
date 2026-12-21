@@ -23,14 +23,20 @@ def build(source,output):
     replacements={VERIFY:(ROOT/'installer/native/device-verify.sh').read_bytes().replace(b'\r\n',b'\n')}
     with zipfile.ZipFile(source) as src:
         wrapper=src.read('payload/'+WAMPY)
-        anchor=b'exec /system/vendor/unknown321/bin/wampy.zx300-original "$@"'
-        if wrapper.count(anchor)!=1:raise ValueError('Unrecognized Wampy launch wrapper')
-        replacements[WAMPY]=wrapper.replace(anchor,b'''# Verify a recovery update after normal Sony startup, without another reboot.
+        injection=b'''# Verify a recovery update after normal Sony startup, without another reboot.
 if test -f /data/zx300-remix-native/pending; then
     /system/xbin/busybox sh /system/vendor/rockbox-zx300/firmware-verify.sh \\
         </dev/null >/dev/null 2>&1 &
 fi
-'''+anchor)
+'''
+        anchor=b'exec /system/vendor/unknown321/bin/wampy.zx300-original "$@"'
+        exit_anchor=b'exit 0\n'
+        if wrapper.count(anchor)==1:
+            replacements[WAMPY]=wrapper.replace(anchor,injection+anchor)
+        elif wrapper.count(exit_anchor)==1 and wrapper.endswith(exit_anchor):
+            replacements[WAMPY]=wrapper[:-len(exit_anchor)]+injection+exit_anchor
+        else:
+            raise ValueError('Unrecognized Wampy launch wrapper')
         for name,data in replacements.items():
             manifest['files'][name]={'sha256':hashlib.sha256(data).hexdigest(),'size':len(data),'mode':0o755}
         checks=''.join(s['sha256']+'  /'+n+'\n' for n,s in sorted(manifest['files'].items())).encode()

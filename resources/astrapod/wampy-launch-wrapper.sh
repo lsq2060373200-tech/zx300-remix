@@ -1,5 +1,5 @@
 #!/bin/sh
-# Preserve Wampy; keep manual launch/return and optionally start AstraPod.
+# Start the Remix launcher; Wampy is intentionally disabled.
 if test -f /data/rockbox-zx300/enabled && test ! -e /contents/ZX300_REMIX_DISABLE; then
     # Walkman One may export internal storage; only reconfigure USB when
     # /contents is actually unmounted.
@@ -19,4 +19,4 @@ if test -f /data/rockbox-zx300/enabled && test ! -e /contents/ZX300_REMIX_DISABL
             </dev/null >/dev/null 2>&1 &
     fi
 fi
-exec /system/vendor/unknown321/bin/wampy.zx300-original "$@"
+exit 0
