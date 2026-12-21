@@ -3,9 +3,11 @@
 import hashlib,json,argparse
 from pathlib import Path
 r=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--output',type=Path);p.add_argument('--wili-entry',type=Path)
+def qml_json(text):
+    return json.dumps(text,ensure_ascii=False).replace('\u2028','\\u2028').replace('\u2029','\\u2029')
+p=argparse.ArgumentParser();p.add_argument('--output',type=Path);p.add_argument('--wili-entry',type=Path);p.add_argument('--no-wili',action='store_true')
 a=p.parse_args();out=a.output or r/'build/sony-cloud-r31/sony-cloud-body.js';out.parent.mkdir(exist_ok=True)
-wili=(a.wili_entry or r/'resources/astrapod/SonyWiliEntry.qml').read_text(encoding='utf-8')
+wili='' if a.no_wili else (a.wili_entry or r/'resources/astrapod/SonyWiliEntry.qml').read_text(encoding='utf-8')
 entry=(r/'resources/astrapod/SonyCloudEntry.qml').read_text(encoding='utf-8')
 app=(r/'resources/sony-cloud/NativeCloud.qml').read_text(encoding='utf-8')
 # Use typed Qt item references: a deleted helper must invalidate the shell.
@@ -18,6 +20,8 @@ fields="""
  property Item shellEntry:null
  property Item shellWili:null
  property Item shellMotion:null"""
+if a.no_wili:
+    fields=fields.replace('\n property bool shellWithWili:false','').replace('\n property Item shellWili:null','')
 if 'property bool shellReady:' not in app:
     fields+='\n property bool shellReady:false'
 app=app.replace('Rectangle {','Rectangle {'+fields,1)
@@ -99,22 +103,22 @@ for(var i=0;i<old.length;i++){
  if(old[i].objectName==="ZX300NativeCloud"&&old[i].shellReady===true)old[i].shellReady=false;
  old[i].visible=false;if(typeof old[i].uninstall==="function")old[i].uninstall();old[i].destroy();
 }
-var app=Qt.createQmlObject('''+json.dumps(app)+''',root,"ZX300NativeCloud.qml");
+var app=Qt.createQmlObject('''+qml_json(app)+''',root,"ZX300NativeCloud.qml");
 app.api=launchUrl.slice(0,-4);
 app.shellFingerprint=fingerprint;app.shellWithWili=withWili;
 app.pinyin='''+(r/'resources/sony-cloud/Pinyin.json').read_text(encoding='utf-8')+''';
 app.pinyinPhrases='''+(r/'resources/sony-cloud/PinyinPhrases.json').read_text(encoding='utf-8')+''';
-var guard=Qt.createQmlObject('''+json.dumps(guard)+''',root,"ZX300SonyBluetoothGuard.qml");
+var guard=Qt.createQmlObject('''+qml_json(guard)+''',root,"ZX300SonyBluetoothGuard.qml");
 guard.rootItem=root;guard.nativeApp=app;app.shellGuard=guard;guard.refresh();
-var analyzer=Qt.createQmlObject('''+json.dumps(sony_analyzer)+''',root,"ZX300SonyAnalyzerEntry.qml");
+var analyzer=Qt.createQmlObject('''+qml_json(sony_analyzer)+''',root,"ZX300SonyAnalyzerEntry.qml");
 analyzer.rootItem=root;analyzer.swipe=swipeItem;analyzer.nativeApp=app;app.shellAnalyzer=analyzer;analyzer.refresh();
-var o=Qt.createQmlObject('''+json.dumps(entry)+''',root,"ZX300SonyCloudEntry.qml");
+var o=Qt.createQmlObject('''+qml_json(entry)+''',root,"ZX300SonyCloudEntry.qml");
 o.rootItem=root;o.swipe=swipeItem;o.nativeApp=app;o.launchUrl=launchUrl;app.shellEntry=o;o.refresh();
 if(withWili){
-var w=Qt.createQmlObject('''+json.dumps(wili)+''',root,"ZX300SonyWiliEntry.qml");
+var w=Qt.createQmlObject('''+qml_json(wili)+''',root,"ZX300SonyWiliEntry.qml");
 w.rootItem=root;w.swipe=swipeItem;w.nativeApp=app;w.api=wiliUrl;app.shellWili=w;w.refresh();o.externalApp=w;
 }
-var motion=Qt.createQmlObject('''+json.dumps(motion)+''',root,"ZX300SonyScrollMotion.qml");
+var motion=Qt.createQmlObject('''+qml_json(motion)+''',root,"ZX300SonyScrollMotion.qml");
 // Qt 5.3 must retain Sony's original Animator targets across scene graph resume.
 motion.preserveNativePageMotion=true;
 motion.rootItem=root;motion.swipe=swipeItem;
@@ -128,6 +132,27 @@ if(app.shellReady!==true)return "ZX300_CLOUD_ERROR: missing completion mark";
 return "ZX300_CLOUD_"+"READY_"+tag;
 } catch(e) { return "ZX300_CLOUD_ERROR: "+String(e); }
 '''
+if a.no_wili:
+    for old,new in [
+        ('var withWili=typeof wiliUrl!=="undefined"&&!!wiliUrl;\n',''),
+        ('||a.shellWithWili!==withWili',''),
+        ('var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,w=a.shellWili,m=a.shellMotion;','var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,m=a.shellMotion;'),
+        ('||p.objectName==="ZX300SonyWiliEntry"',''),
+        (' reclaim(owner,owner.shellWili,"ZX300SonyWiliEntry");\n',''),
+        ('app.shellFingerprint=fingerprint;app.shellWithWili=withWili;','app.shellFingerprint=fingerprint;'),
+    ]:
+        if old not in body: raise ValueError('no-wili marker missing: '+repr(old))
+        body=body.replace(old,new)
+    old='''        (withWili?mounted(w,"ZX300SonyWiliEntry")&&w.nativeApp===a&&w.swipe===swipeItem&&
+                   w.api===wiliUrl&&e.externalApp===w:!w&&!e.externalApp);'''
+    if old not in body: raise ValueError('no-wili complete marker missing')
+    body=body.replace(old,'        !e.externalApp;')
+    start=body.index('if(withWili){\nvar w=Qt.createQmlObject(')
+    endmark='o.externalApp=w;\n}\n'
+    end=body.index(endmark,start)+len(endmark)
+    body=body[:start]+body[end:]
+    for bad in ('withWili','wiliUrl','SonyWiliEntry','shellWili','shellWithWili'):
+        if bad in body: raise ValueError('no-wili residue: '+bad)
 # Hash the complete deterministic template, including the dictionaries, QML,
 # drawing code and initialization logic, before filling its single digest slot.
 slot='__ZX300_SHELL_SHA256__'

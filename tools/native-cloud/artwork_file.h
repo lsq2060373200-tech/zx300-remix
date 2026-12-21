@@ -11,10 +11,10 @@
 #include <stdint.h>
 extern uint32_t zx_artwork_fd_size(int fd,size_t file_bytes);
 #endif
-#define CLOUD_ART_MAX 1048576
+#define CLOUD_ART_MAX (8u*1048576u)
 static inline bool artwork_info(int fd,size_t *bytes,const char **mime){
     struct stat st;
-    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<4||st.st_size>CLOUD_ART_MAX)return false;
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<4||(uint64_t)st.st_size>CLOUD_ART_MAX)return false;
     off_t n=st.st_size;
     unsigned char edge[8];
     if(lseek(fd,0,SEEK_SET)!=0||read(fd,edge,2)!=2)return false;

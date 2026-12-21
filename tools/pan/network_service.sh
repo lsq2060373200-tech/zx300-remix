@@ -19,7 +19,10 @@ trap 'exit 143' HUP INT TERM
 test ! -f "$STATE/sony-audio" || exit 5
 status preparing
 test "$($B md5sum /system/bin/mtkbt | $B cut -d ' ' -f1)" = dace380f89f0457688be1cf2ac50fb57 || exit 2
-test "$($B md5sum /system/lib/libbtdrv.so | $B cut -d ' ' -f1)" = 8fdb86502ab8515eb02852d6cb4f1a87 || exit 2
+case "$($B md5sum /system/lib/libbtdrv.so | $B cut -d ' ' -f1)" in
+    8fdb86502ab8515eb02852d6cb4f1a87|26d40a33c7b4514712f1fe2de988e536) ;;
+    *) exit 2;;
+esac
 # Sony remains alive with RF disabled. Never kill/suspend its daemon or
 # framework clients: their IPC connections cannot survive daemon replacement.
 test -z "$($B fuser /dev/stpbt 2>/dev/null || true)" || { echo sony_audio_in_use >&2;exit 5; }

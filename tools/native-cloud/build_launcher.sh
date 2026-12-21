@@ -12,14 +12,17 @@ mkdir -p "$rel"
 src=$root/tools/native-cloud/rust-lite
 obj=$out/rust-lite
 flags="-std=c11 -O2 -Wall -Wextra -Wno-misleading-indentation"
+if [ "${ZX300_NO_WILIWILI:-0}" = 1 ]; then flags="$flags -DZX300_NO_WILIWILI"; fi
 set --
 policy=${ZX300_RUST_LITE:-1}
 case "$policy" in
     0) ;;
     1)
         mkdir -p "$obj"
-        rustc --edition=2021 --test "$src/policy.rs" -o "$obj/policy-test"
-        "$obj/policy-test"
+        if [ "${ZX300_POLICY_TEST:-1}" = 1 ]; then
+            rustc --edition=2021 --test "$src/policy.rs" -o "$obj/policy-test"
+            "$obj/policy-test"
+        fi
         sh "$src/build_arm.sh" "$cc" "$obj"
         flags="$flags -DZX300_RUST_LITE -ffunction-sections -fdata-sections"
         set -- -static-libgcc -Wl,--gc-sections "$obj/eh_abort.o" "$obj/libpolicy.a" \

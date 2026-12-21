@@ -2,7 +2,8 @@ from pathlib import Path
 import hashlib, io, json, tarfile, urllib.request, zipfile, os
 from .layout import allowed,REQUIRED
 MAX_SIZE=1024*1024*1024
-RUNTIME_REQUIRED=['contents/.wiliwili-zx300/'+n for n in ['ld-linux-armhf.so.3','lib/libc.so.6','lib/libmpv.so.1','lib/libasound.so.2','lib/libnss_dns.so.2','lib/libnss_files.so.2']]
+# Local build: the wiliwili application and its isolated runtime are omitted.
+RUNTIME_REQUIRED=[]
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 def file_sha(path):

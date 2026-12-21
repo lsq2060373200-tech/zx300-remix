@@ -172,7 +172,7 @@ static int play_flac(int fd,const char*path){
   }
   if(stopping)break;uint64_t t=clock_ms();
   if(t-last>=250){uint64_t played=controls.resume_pending?controls.resume_frame:wired_played(samples);
-   printf("{\"elapsed\":%llu,\"paused\":%s,\"volume\":%d,\"rate\":%u,\"sourceRate\":%u,\"sourceBits\":%u,\"sourceChannels\":%u,\"outputBits\":%u}\n",(unsigned long long)((seek_frame>played?seek_frame:played)*1000/rate),controls.paused?"true":"false",volume,bluetooth?48000:rate,rate,bits,channels,bluetooth?16:32);
+   printf("{\"elapsed\":%llu,\"paused\":%s,\"volume\":%d,\"rate\":%u,\"sourceRate\":%u,\"sourceBits\":%u,\"sourceChannels\":%u,\"outputBits\":%u}\n",(unsigned long long)((seek_frame>played?seek_frame:played)*1000/rate),controls.paused?"true":"false",volume,bluetooth?48000:(ca.started&&ca.live&&!ca_abandoned?rate*4:rate),rate,bits,channels,bluetooth?16:32);
    struct stream_ranges map;bool tail=ranges_load(path,total,&map)==1&&ranges_end(&map,input.pos)==total;printf("{\"tailReady\":%s}\n",tail?"true":"false");last=t;}
   if(controls.paused){usleep(10000);continue;}
   unsigned frames=(unsigned)drflac_read_pcm_frames_s32(f,FLAC_PCM_BLOCK,decoded);
@@ -186,7 +186,8 @@ static int play_flac(int fd,const char*path){
   if(stopping)break;if(controls.seek_pending)continue;
   flac_mix_in_place(decoded,frames,channels);
   int32_t *stereo=decoded;
-  az_submit(stereo,frames,rate,channels,bits,1,
+  ca_source_kbps=f->totalPCMFrameCount?(unsigned)((uint64_t)total*8*rate/f->totalPCMFrameCount/1000):0;
+   az_submit(stereo,frames,rate,channels,bits,1,
             f->totalPCMFrameCount?(unsigned)((uint64_t)total*8*rate/f->totalPCMFrameCount/1000):0);
   if(bluetooth){
    unsigned count=0;for(unsigned i=0;i<frames;i++){if(rate>48000)flac_filter_frame(&filter,stereo+2*i);int16_t pair[12];unsigned n=pcm_resample(&rs,rate,(int16_t)(stereo[2*i]>>16),(int16_t)(stereo[2*i+1]>>16),pair);for(unsigned k=0;k<n*2;k++)wire[count++]=pair[k];}

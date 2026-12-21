@@ -15,5 +15,5 @@ RB_HAGOROMO_ALSA="$stage/alsa/usr" \
     "$source/tools/configure" --target=sonynwzx300 --type=n --appsdir=apps-ipod
 # Generated on the host with the upstream generator and HarmonyOS Sans.
 cp "$project/resources/astrapod/about_art.h" "$output/about_art.h"
-make -j4 VERSION=0.4.1-zx300-c3b1be7-r10
-make zip VERSION=0.4.1-zx300-c3b1be7-r10
+make -j2 V=1 VERSION=0.4.1-zx300-c3b1be7-r10
+make zip V=1 VERSION=0.4.1-zx300-c3b1be7-r10

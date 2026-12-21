@@ -17,11 +17,14 @@ enum { WIRED_STALL_MS=1000 };
  * these to the listener's position or lose them when dropping on pause. */
 static uint64_t wired_played(uint64_t submitted){
  snd_pcm_sframes_t queued=0;
- if(!pcm||snd_pcm_delay(pcm,&queued)<0||queued<=0)return submitted;
- return submitted>(uint64_t)queued?submitted-(uint64_t)queued:0;
+ if(!pcm)return submitted;
+ if(snd_pcm_delay(pcm,&queued)<0||queued<0)queued=0;
+ uint64_t unplayed=ca_unplayed((uint64_t)queued);
+ return submitted>unplayed?submitted-unplayed:0;
 }
 static int wired_finish(void){
  if(!pcm)return 0;
+ if(ca_finish()<0){if(!stopping&&ca.started&&ca.live)ca_fail();return -EIO;}
  uint64_t deadline=clock_ms()+wired.buffer_ms+300;
  bool requested=false;
  while(!stopping&&clock_ms()<deadline){

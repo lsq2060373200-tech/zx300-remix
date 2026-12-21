@@ -1,34 +1,28 @@
-# zx300-remix
+# zx300-remix（Walkman One 当前配置 fork）
 
-这是面向 Sony Walkman ZX300 系列的社区适配项目。保留 Sony 原生界面，加入网易云音乐、手机蓝牙网络共享、wiliwili，以及可切换的 AstraPod / Rockbox 播放体验。
+这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐、手机蓝牙网络共享、AstraPod / Rockbox 播放体验。**本 fork 不是上游官方发行版，也不是原厂机首装包。**
 
-## 从最新源码安装
+本仓库地址：`https://github.com/lsq2060373200-tech/zx300-remix`。
 
-**作者 kai-wu-cortex 说明**　[远程 `main` 分支](https://github.com/kai-wu-cortex/zx300-remix/tree/main)已包含 1.3 的全部改动和后续修复。当前和今后的最新源码始终以远程 `main` 为准。
+## 当前配置与安装范围
 
-1.3、1.2、1.1、1.0 等 Release 名称只标记当时的打包批次。每次发布都从仓库当时的提交构建，历史附件不会随 `main` 更新。即使源码、清单或工具仍显示旧版本号，也请按完整 Git 提交号判断源码来源。
+参考设备是 **NW-ZX300A + Walkman One 01.10（模型 ID `0x21000008`）+ root ADB + 已有 ZX300 Remix 基线**。当前参考配置不构建 wiliwili。本 fork 已验证的是在匹配的现有基线上升级当前 overlay；原厂机、全新首装、其他机型/固件不在本指南验证范围内。
 
-**请直接使用最新 `main` 源码安装或更新 Remix。** 使用 AI 时，请复制[安装提示词](Agent_Install_Gudie.md#复制给-ai)。如果 AI 找到了历史 Release、标签或旧缓存，应先重新获取远程 `main`，运行 `python3 -B scripts/check_install_source.py` 核对提交，再按同一提交的文档构建。不要下载或运行旧 Remix 安装包。
+使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix` 和 [AI 更新指南](Agent_Install_Gudie.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
 
-[AI 调用规则](AGENTS.md) · [源码首装](docs/FIRST_INSTALL.md) · [构建与依赖](docs/BUILD.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
+[AI 更新指南](Agent_Install_Gudie.md) · [构建与依赖](docs/BUILD.md) · [本地 DSEE 说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
-## 安装前先确认设备状态
-
-- **原厂 Sony**　保留原厂系统。先核对机型和固件，准备本次构建和备份，按上游流程安装匹配的 Wampy，开启 ADB 后再部署 Remix。无需先刷 Walkman One。
-- **已装 Remix**　先核对原安装记录和升级兼容性。保留备份和全部事务，不能用首装覆盖已有系统。
-- **仍在更新**　保持供电与 USB 连接，不要拔线、重启或重复刷写。请先[核对原事务](docs/UPDATE_STALLED.md)。
-
-完整构建需要 Linux ARM 交叉工具链及匹配依赖。当前源码首装尚未完成全机型实测，尤其是 64 GB NW-ZX300。通过源码核对后还要完成设备预检与安装验收。
-
-## 已整理的功能
+## 当前配置的主要功能
 
 | 模块 | 当前内容 |
 | --- | --- |
-| Sony 原生界面 | 首页网易云 / wiliwili 入口；横向分页、列表惯性、CoverFlow 与绘制节奏优化 |
-| 网易云音乐 | 每日推荐、搜索、二维码登录与会话保存、收藏、歌词、串流播放、上一首/下一首、硬件音量、离线缓存与清理 |
-| 蓝牙 PAN | 安卓网络共享与 iPhone 个人热点、选择手机、配对、重连与保活；网易云与 wiliwili 共用连接 |
-| wiliwili | ZX300 触控与惯性、顶部 Tab、硬件键、缓存离线播放、全屏横屏、约 1/3 屏幕的视频预览和大号全屏按钮 |
+| Sony 原生界面 | 首页仅构建网易云入口（参考配置无 wiliwili 入口）；入口只显示图标；播放页底部按钮居中并调整顺序 |
+| 网易云音乐 | 每日推荐、搜索、二维码登录与会话保存、收藏、串流播放、离线缓存与清理；专辑艺术家/年份/曲目总数/光盘总数标签、双语 LRC 与实时翻译、专辑元数据缓存、下载进度、本地音乐标签读取 |
+| DSEE 本地音效 | Rust PCM transport + 本地 r20-worker，驱动设备 Sony 库的 DSEE 4x、DN/EQ/VPT 与音效页/状态徽标；详见 R25.7 文档 |
+| 曲库刷新 | `sony-db-scan` 在线刷新 Sony MediaStore 曲库，不重启服务框架 |
+| 蓝牙 PAN | 安卓网络共享与 iPhone 个人热点、选择手机、配对、重连与保活；供网易云使用 |
 | AstraPod | Rockbox hosted port，ZX300 音频/触屏/GPU 适配、Classic / Apple Music / nano 风格、歌词和封面交互 |
+| wiliwili | **不在本 fork 参考配置中**；上游源码/文档仍保留，但本指南不构建、不验证它 |
 
 在网易云的「音乐」页，点「收藏与发现」下的「每日推荐」。连接手机热点并登录后，播放器会直接从网易云获取当天为你推荐的歌曲。点歌名播放，也可用「播放全部」或「封面浏览」。推荐超过 20 首时，按现有播放队列容量分页，点「播放本页」播放当前页，在列表底部翻页。重新打开「每日推荐」会重新获取列表。
 
@@ -46,7 +40,7 @@
 
 ## 给开发者
 
-以下命令获取锁定的上游源码、生成界面资源并运行安装器测试。完整部署还需要构建 ARM 程序和校验首装包。
+以下命令是上游完整构建/首装开发参考，不是本 fork 指南中的 overlay 更新步骤。完整部署还需要构建 ARM 程序和校验首装包。
 
 - `patches/astrapod-zx300.patch`：相对锁定上游的完整当前改动，包含新增源码。
 - `patches/wiliwili-zx300/`：wiliwili、borealis、SDL 和 cpr 的改动及精确版本。
@@ -68,4 +62,4 @@ python3 -m unittest discover -s installer/tests -v
 
 遵循 [LICENSE](LICENSE) 和各组件上游许可。BTstack 为**个人/非商业用途限制许可**，商业使用另行授权；不能把整个集合宣称为可任意商用的 MIT 项目。
 
-不提供 Sony 签名的整机恢复镜像；引导组件的来源与范围见对应安装说明。发布附件不含个人设备备份、账号、Cookie、配对密钥、个人媒体或私人设备日志。Apple 原版图标/字体/固件不随包分发，设备厂商驱动使用匹配设备上的版本。nano 风格保留程序绘制的后备界面，原版素材需要使用者自行提供；外观可能与私人开发版不同。本项目与 Sony、Apple、网易和哔哩哔哩无隶属关系。
+不提供 Sony 签名的整机恢复镜像；引导组件的来源与范围见对应安装说明。发布附件不含个人设备备份、账号、Cookie、配对密钥、个人媒体或私人设备日志。本 fork 的本地 DSEE worker 只在构建时链接用户目标设备自带的 Sony 库；仓库不包含这些私有库。Apple 原版图标/字体/固件不随包分发，设备厂商驱动使用匹配设备上的版本。nano 风格保留程序绘制的后备界面，原版素材需要使用者自行提供；外观可能与私人开发版不同。本项目与 Sony、Apple、网易和哔哩哔哩无隶属关系。

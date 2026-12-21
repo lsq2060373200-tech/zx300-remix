@@ -8,6 +8,10 @@ static struct {
     bool art,lyrics,like;
 } companion;
 static void native_companion_reset(void){memset(&companion,0,sizeof(companion));}
+static bool native_song_local(void){
+    const cJSON *s=native_song();
+    return s&&*nstr(s,"localPath");
+}
 static void native_companion_begin(const char *id){
     native_companion_reset();
     snprintf(companion.id,sizeof(companion.id),"%s",id);
@@ -53,6 +57,7 @@ static uint64_t native_art_retry_at(bool spawn_failure){
 }
 static bool native_art_start(void){
  const char*id=nstr(native_song(),"id");
+ if(native_song_local())return false;
  if(!native.active||!native_id(id)||native.jobs[1].pid||native.art_attempts>=3||native.art_ready)return false;
 #ifdef NETEASE_KEEP_SONGS
  if(native_bluetooth()||media_waiting(id,MEDIA_ART)||native_memory_busy())return false;

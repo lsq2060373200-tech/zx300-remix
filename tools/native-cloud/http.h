@@ -96,6 +96,14 @@ static void cloud_accept(int server,pid_t child){
     payload=cJSON_PrintUnformatted(j);cJSON_Delete(j);code=payload?200:503;
    }
 #endif
+  }else if(!strcmp(method,"GET")&&!strcmp(route,"download-folders")){
+   char *out=native_download_folders();payload=out;code=out?200:503;
+  }else if(!strcmp(method,"GET")&&!strcmp(route,"local-folders")){
+   char *out=native_local_folders();payload=out;code=out?200:503;
+  }else if(!strcmp(method,"GET")&&!strcmp(route,"local-tracks")){
+   char *out=native_local_tracks();
+   if(out){payload=out;code=200;}
+   else{payload=strdup("{\"pending\":true}");code=payload?202:503;}
   }else if(!strcmp(method,"GET")&&!strcmp(route,"status")){
    native.heartbeat=now();cJSON*j=native_state();payload=cJSON_PrintUnformatted(j);cJSON_Delete(j);code=payload?200:503;
   }else if(!strcmp(method,"POST")&&!strcmp(route,"action")){

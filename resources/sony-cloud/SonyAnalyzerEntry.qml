@@ -317,4 +317,21 @@ Item {
   }
   MouseArea {id:tap;anchors.fill:parent;onClicked:bridge.activate()}
  }
+ Rectangle {
+  id:dbEntry;objectName:"SonyDbUpdateAction"
+  parent:bridge.panel||bridge
+  visible:!!bridge.panel
+  x:0;y:parent.height+82;width:parent.width;height:78;z:10
+  color:dbTap.pressed?"#4c4c4c":"#242424";radius:4
+  property bool armed:false
+  Timer {id:armTimer;interval:4000;onTriggered:dbEntry.armed=false}
+  Text {x:20;anchors.verticalCenter:parent.verticalCenter;text:dbEntry.armed?"确认更新曲库":"更新曲库";color:"white";font.pixelSize:24;font.family:bridge.nativeApp?bridge.nativeApp.uiFont:"sans-serif"}
+  Text {x:20;y:48;width:parent.width-40;text:"在线刷新，不重启设备";color:"#bbbbbb";font.pixelSize:16;font.family:bridge.nativeApp?bridge.nativeApp.uiFont:"sans-serif"}
+  MouseArea {id:dbTap;anchors.fill:parent;onClicked:{
+   if(!bridge.nativeApp||bridge.nativeApp.visible)return;
+   if(!dbEntry.armed){dbEntry.armed=true;armTimer.restart();return;}
+   dbEntry.armed=false;armTimer.stop();
+   bridge.nativeApp.action("sony-db-update","",{confirm:true});
+  }}
+ }
 }

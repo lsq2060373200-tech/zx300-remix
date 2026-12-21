@@ -1,5 +1,7 @@
 # ZX300 Remix 源码首装
 
+> **本 fork 的当前更新流程见 [AI 更新指南](../Agent_Install_Gudie.md)。** 本页保留作上游基础首装参考，不是本 fork 已验证的 overlay 更新路径。参考环境是 NW-ZX300A / Walkman One 01.10（模型 ID `0x21000008`）且已有可用 Remix 基线；原厂机、全新首装、其他固件或状态不明的设备请先停下由人工确认，不要套用本页覆盖现有 Remix 或清空旧事务。
+
 安装入口为 [kai-wu-cortex/zx300-remix 的 main](https://github.com/kai-wu-cortex/zx300-remix/tree/main)。它已包含 1.3 的全部改动。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。
 
 ## 先判断是否适用

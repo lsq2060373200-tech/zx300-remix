@@ -4,8 +4,8 @@
 //! the same open file; this is not a pixel decoder or full-file validator.
 
 const WINDOW: usize = 64 * 1024;
-const MAX_FILE: usize = 1024 * 1024;
-const SIDE: u32 = 1024;
+const MAX_FILE: usize = 8 * 1024 * 1024;
+const SIDE: u32 = 4096;
 
 trait Header {
     fn at(&mut self, pos: usize, len: usize) -> Option<&[u8]>;

@@ -74,13 +74,46 @@ static bool library_publish(int source,const char *part,const char *id,const cha
     const char *ext=library_extension(source);
     if(!ext||!cloud_quality_valid(quality)||!library_dirs(true))return false;
     if(!library_marked(source,id))return false;
-    char path[512];
+    char path[512],root[512];
+    library_download_root(root,sizeof(root),library_download_current());
     for(unsigned copy=1;copy<=99;copy++){
         if(!library_filename(name,artist,title,ext,copy))return false;
-        snprintf(path,sizeof(path),LIBRARY_DIR "/%s",name);
+        snprintf(path,sizeof(path),"%s/%s",root,name);
         if(!library_install(part,path))return true;
         if(errno!=EEXIST)return false;
         if(library_identical(source,path,bytes))return true;
     }
     return false;
+}
+/* Sidecars use exactly the audio basename. A missing companion is normal:
+ * NetEase may have no lyrics and a song may have no cover. Never overwrite an
+ * existing user sidecar; the audio naming loop already picked a unique name. */
+static void library_stem(const char *name,char *out,size_t size){
+    snprintf(out,size,"%s",name);
+    char *dot=strrchr(out,'.');if(dot)*dot=0;
+}
+static bool library_sidecar_copy(const char *src,const char *dst){
+    int in=open(src,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(in<0)return errno==ENOENT;
+    struct stat st;
+    if(fstat(in,&st)||!S_ISREG(st.st_mode)||st.st_size<=0){close(in);return true;}
+    int out=open(dst,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+    if(out<0){close(in);return errno==EEXIST;}
+    bool ok=tag_copy(in,out,0,(unsigned)st.st_size)&&!fsync(out);
+    if(close(out))ok=false;
+    close(in);
+    if(!ok)unlink(dst);
+    return ok;
+}
+static bool library_sidecars(const char *root,const char *name,const char *id){
+    char stem[LIBRARY_NAME_SIZE],src[512],dst[1024];
+    library_stem(name,stem,sizeof(stem));
+    bool ok=true;
+    snprintf(src,sizeof(src),NCACHE "/%s.lrc",id);
+    snprintf(dst,sizeof(dst),"%s/%s.lrc",root,stem);
+    ok=library_sidecar_copy(src,dst)&&ok;
+    snprintf(src,sizeof(src),NCACHE "/%s.jpg",id);
+    snprintf(dst,sizeof(dst),"%s/%s.jpg",root,stem);
+    ok=library_sidecar_copy(src,dst)&&ok;
+    return ok;
 }

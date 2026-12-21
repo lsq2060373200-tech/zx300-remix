@@ -7,10 +7,13 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "cJSON.h"
 
 struct song_tags {
     char id[19],title[481],artist[481],album[481],album_artist[481],track[12],disc[12];
+    char year[8],track_total[12],disc_total[12];
+    char cover_path[512];
 };
 static const char *tag_string(const cJSON *j,const char *key){
     const cJSON *v=cJSON_GetObjectItemCaseSensitive(j,key);
@@ -67,6 +70,21 @@ static void tag_index(char *out,const cJSON *v){
             snprintf(out,12,"%d",atoi(s));
     }
 }
+/* ID3v2.3 expresses totals as TRCK/TPOS "n/m"; Vorbis comments use separate
+ * total fields. Omit the total when the track/disc number is unavailable. */
+static void tag_pair(char *out,size_t cap,const char *number,const char *total){
+    if(*number&&*total)snprintf(out,cap,"%s/%s",number,total);
+    else snprintf(out,cap,"%s",*number?number:"");
+}
+static void tag_year(char *out,size_t cap,const cJSON *al){
+    const cJSON *v=cJSON_GetObjectItemCaseSensitive(al,"publishTime");
+    if(!cJSON_IsNumber(v)||v->valuedouble<=0)return;
+    double value=v->valuedouble;
+    time_t seconds=(time_t)(value<100000000000.0?value:value/1000.0);
+    seconds+=8*3600; /* NetEase release dates are stored in China local time. */
+    struct tm *tm=gmtime(&seconds);
+    if(tm)snprintf(out,cap,"%d",tm->tm_year+1900);
+}
 static void tag_collect(struct song_tags *t,const char *id,const cJSON *song,const cJSON *detail){
     memset(t,0,sizeof(*t));snprintf(t->id,sizeof(t->id),"%s",id);
     const cJSON *key=cJSON_GetObjectItemCaseSensitive(detail,"id");
@@ -80,10 +98,17 @@ static void tag_collect(struct song_tags *t,const char *id,const cJSON *song,con
        !tag_clean(t->artist,sizeof(t->artist),tag_string(song,"artist")))strcpy(t->artist,"未知歌手");
     if(!tag_clean(t->album,sizeof(t->album),tag_string(al,"name")))
         tag_clean(t->album,sizeof(t->album),tag_string(song,"album"));
-    if(!tag_artists(t->album_artist,sizeof(t->album_artist),al))
-        tag_clean(t->album_artist,sizeof(t->album_artist),tag_string(cJSON_GetObjectItemCaseSensitive(al,"artist"),"name"));
+    if(!tag_artists(t->album_artist,sizeof(t->album_artist),al)&&
+       !tag_clean(t->album_artist,sizeof(t->album_artist),tag_string(cJSON_GetObjectItemCaseSensitive(al,"artist"),"name"))&&
+       !tag_artists(t->album_artist,sizeof(t->album_artist),detail)&&
+       !tag_artists(t->album_artist,sizeof(t->album_artist),song)&&
+       !tag_clean(t->album_artist,sizeof(t->album_artist),tag_string(song,"artist")))
+        snprintf(t->album_artist,sizeof(t->album_artist),"%s",t->artist);
     tag_index(t->track,tag_member(detail,"no","trackNo"));
     tag_index(t->disc,tag_member(detail,"cd","disc"));
+    tag_index(t->track_total,tag_member(al,"size","trackCount"));
+    tag_index(t->disc_total,tag_member(al,"discCount","totalDiscs"));
+    tag_year(t->year,sizeof(t->year),al);
 }
 static bool tag_read(int fd,unsigned at,void *dst,size_t size){
     unsigned char *p=dst;
@@ -167,22 +192,43 @@ static bool tag_mp3(int in,int out,unsigned bytes,const struct song_tags *t){
     }
     if(bytes>=128&&tag_read(in,bytes-128,h,3)&&!memcmp(h,"TAG",3))end-=128;
     if(start>=end)return false;
+    /* Replace an old cover only when a new one is present. The MIME string is
+     * ASCII; the payload is written in chunks so large covers stay off heap. */
+    int cover=-1;unsigned coverlen=0;
+    if(*t->cover_path){
+        struct stat st;
+        cover=open(t->cover_path,O_RDONLY|O_CLOEXEC);
+        if(cover>=0&&(fstat(cover,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||
+                      (uint64_t)st.st_size>0x7fffffff)){close(cover);cover=-1;}
+        if(cover>=0){coverlen=(unsigned)st.st_size;pic=piclen=0;}
+    }
     memcpy(data,"ID3\3\0\0",6);
     unsigned n=(unsigned)strlen(t->id);
     memcpy(data+10,"PRIV",4);tag_be(data+14,12+n);
     memcpy(data+20,"zx300-remix",12);memcpy(data+32,t->id,n);
     size_t used=32+n;
+    char track[32],disc[32];
+    tag_pair(track,sizeof(track),t->track,t->track_total);
+    tag_pair(disc,sizeof(disc),t->disc,t->disc_total);
     used+=tag_frame(data+used,"TIT2",t->title);
     used+=tag_frame(data+used,"TPE1",t->artist);
     used+=tag_frame(data+used,"TALB",t->album);
     used+=tag_frame(data+used,"TPE2",t->album_artist);
-    used+=tag_frame(data+used,"TRCK",t->track);
-    used+=tag_frame(data+used,"TPOS",t->disc);
-    if(piclen){memcpy(data+used,"APIC",4);tag_be(data+used+4,piclen);used+=10;}
-    unsigned size=(unsigned)used-10+piclen;
-    if(size>0xfffffff)return false;
+    used+=tag_frame(data+used,"TYER",t->year);
+    used+=tag_frame(data+used,"TRCK",track);
+    used+=tag_frame(data+used,"TPOS",disc);
+    static const unsigned char apic[]={0,'i','m','a','g','e','/','j','p','e','g',0,3,0};
+    unsigned apiclen=cover>=0?(unsigned)sizeof(apic)+coverlen:0;
+    unsigned extra=apiclen?apiclen:piclen;
+    if(extra){memcpy(data+used,"APIC",4);tag_be(data+used+4,extra);used+=10;}
+    unsigned size=(unsigned)used-10+extra;
+    if(size>0xfffffff){if(cover>=0)close(cover);return false;}
     for(int i=9;i>=6;i--){data[i]=(unsigned char)(size&127);size>>=7;}
-    return tag_write(out,data,used)&&tag_copy(in,out,pic,piclen)&&tag_copy(in,out,start,end-start);
+    bool ok=tag_write(out,data,used);
+    if(ok&&apiclen)ok=tag_write(out,apic,sizeof(apic))&&tag_copy(cover,out,0,coverlen);
+    else if(ok)ok=tag_copy(in,out,pic,piclen);
+    if(cover>=0)close(cover);
+    return ok&&tag_copy(in,out,start,end-start);
 }
 static size_t tag_comment(unsigned char *p,const char *name,const char *value){
     size_t a=strlen(name),b=strlen(value);
@@ -193,69 +239,102 @@ static size_t tag_comment(unsigned char *p,const char *name,const char *value){
  * Copy potentially large cover data in chunks instead of allocating it. */
 static bool tag_flac(int in,int out,unsigned bytes,const struct song_tags *t){
     unsigned char first[42],block[4],data[4096]={0};
+    bool ok=false;int cover=-1;unsigned coverlen=0;
     if(bytes<=42||!tag_read(in,0,first,42)||memcmp(first,"fLaC",4)||
-       (first[4]&127)||first[5]||first[6]||first[7]!=34)return false;
+       (first[4]&127)||first[5]||first[6]||first[7]!=34)goto done;
     bool last=!!(first[4]&128);first[4]=0;
-    const char *keys[]={"NETEASE_ID","TITLE","ARTIST","ALBUM","ALBUMARTIST","TRACKNUMBER","DISCNUMBER"};
-    const char *values[]={t->id,t->title,t->artist,t->album,t->album_artist,t->track,t->disc};
+    if(*t->cover_path){
+        struct stat st;
+        cover=open(t->cover_path,O_RDONLY|O_CLOEXEC);
+        if(cover>=0&&(fstat(cover,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||
+                      (uint64_t)st.st_size>0x7fffffff)){close(cover);cover=-1;}
+        if(cover>=0)coverlen=(unsigned)st.st_size;
+    }
+    const char *keys[]={"NETEASE_ID","TITLE","ARTIST","ALBUM","ALBUMARTIST",
+        "TRACKNUMBER","TRACKTOTAL","TOTALTRACKS","DISCNUMBER","DISCTOTAL","TOTALDISCS","DATE"};
+    const char *values[]={t->id,t->title,t->artist,t->album,t->album_artist,
+        t->track,t->track_total,t->track_total,t->disc,t->disc_total,t->disc_total,t->year};
+    const unsigned key_count=(unsigned)(sizeof(keys)/sizeof(keys[0]));
     unsigned used=23,count=0;
     tag_le(data+4,11);memcpy(data+8,"ZX300 Remix",11);
-    for(unsigned k=0;k<7;k++)if(*values[k]){
+    for(unsigned k=0;k<key_count;k++)if(*values[k]){
         used+=(unsigned)tag_comment(data+used,keys[k],values[k]);count++;
     }
     unsigned payload=used-4,at=42,blocks=0,comment=0,comment_size=0,other=0;
     while(!last){
-        if(++blocks>512||bytes-at<4||!tag_read(in,at,block,4))return false;
+        if(++blocks>512||bytes-at<4||!tag_read(in,at,block,4))goto done;
         unsigned size=(block[1]<<16)|(block[2]<<8)|block[3],kind=block[0]&127;
         last=!!(block[0]&128);at+=4;
-        if(size>bytes-at||kind==0||kind==127)return false;
-        if(kind==4){if(comment)return false;comment=at;comment_size=size;}
-        else other++;
+        if(size>bytes-at||kind==0||kind==127)goto done;
+        if(kind==4){if(comment)goto done;comment=at;comment_size=size;}
+        else if(!(cover>=0&&kind==6))other++;
         at+=size;
     }
-    if(at>=bytes||!tag_write(out,first,42))return false;
+    if(at>=bytes||!tag_write(out,first,42))goto done;
     off_t header=lseek(out,0,SEEK_CUR);
-    if(header<0||!tag_write(out,data,used))return false;
+    if(header<0||!tag_write(out,data,used))goto done;
     if(comment){
         unsigned limit=comment+comment_size,pos=comment;
         unsigned char raw[4];
-        if(limit-pos<8||!tag_read(in,pos,raw,4))return false;
+        if(limit-pos<8||!tag_read(in,pos,raw,4))goto done;
         unsigned vendor=tag_u32le(raw);
-        if(vendor>limit-pos-8)return false;
+        if(vendor>limit-pos-8)goto done;
         pos+=4+vendor;
-        if(!tag_read(in,pos,raw,4))return false;
+        if(!tag_read(in,pos,raw,4))goto done;
         unsigned fields=tag_u32le(raw);pos+=4;
-        if(fields>4096)return false;
+        if(fields>4096)goto done;
         for(unsigned i=0;i<fields;i++){
-            if(limit-pos<4||!tag_read(in,pos,raw,4))return false;
+            if(limit-pos<4||!tag_read(in,pos,raw,4))goto done;
             unsigned len=tag_u32le(raw);pos+=4;
-            if(len>limit-pos)return false;
+            if(len>limit-pos)goto done;
             char prefix[32]={0};
-            if(!tag_read(in,pos,prefix,len<31?len:31))return false;
+            if(!tag_read(in,pos,prefix,len<31?len:31))goto done;
             bool replace=false;
-            for(unsigned k=0;k<7;k++){
+            for(unsigned k=0;k<key_count;k++){
                 size_t z=strlen(keys[k]);
                 if(*values[k]&&prefix[z]=='='&&!strncasecmp(prefix,keys[k],z))replace=true;
             }
             if(!replace){
-                if(payload+len+4>0xffffff||!tag_copy(in,out,pos-4,len+4))return false;
+                if(payload+len+4>0xffffff||!tag_copy(in,out,pos-4,len+4))goto done;
                 count++;payload+=len+4;
             }
             pos+=len;
         }
     }
-    tag_be(data,payload);data[0]=other?4:0x84;tag_le(data+19,count);
-    if(lseek(out,header,SEEK_SET)<0||!tag_write(out,data,23)||lseek(out,0,SEEK_END)<0)return false;
+    tag_be(data,payload);data[0]=(other||cover>=0)?4:0x84;tag_le(data+19,count);
+    if(lseek(out,header,SEEK_SET)<0||!tag_write(out,data,23)||lseek(out,0,SEEK_END)<0)goto done;
+    if(cover>=0){
+        unsigned long long total=42ULL+coverlen;
+        if(total>0xffffff){close(cover);cover=-1;goto done;}
+        unsigned char ph[4]={(unsigned char)(6|(other?0:128)),
+                             (unsigned char)(total>>16),(unsigned char)(total>>8),(unsigned char)total};
+        unsigned char f[4];
+        if(!tag_write(out,ph,4))goto done;
+        tag_be(f,3);if(!tag_write(out,f,4))goto done;
+        tag_be(f,10);if(!tag_write(out,f,4))goto done;
+        if(!tag_write(out,"image/jpeg",10))goto done;
+        tag_be(f,0);if(!tag_write(out,f,4))goto done;
+        tag_be(f,0);if(!tag_write(out,f,4))goto done;
+        tag_be(f,0);if(!tag_write(out,f,4))goto done;
+        tag_be(f,0);if(!tag_write(out,f,4))goto done;
+        tag_be(f,0);if(!tag_write(out,f,4))goto done;
+        tag_be(f,coverlen);if(!tag_write(out,f,4))goto done;
+        if(!tag_copy(cover,out,0,coverlen))goto done;
+    }
     for(unsigned pos=42;pos<at;){
-        if(!tag_read(in,pos,block,4))return false;
+        if(!tag_read(in,pos,block,4))goto done;
         unsigned n=(block[1]<<16)|(block[2]<<8)|block[3];
-        if((block[0]&127)!=4){
-            block[0]=(block[0]&127)|(--other?0:128);
-            if(!tag_write(out,block,4)||!tag_copy(in,out,pos+4,n))return false;
+        unsigned kind=block[0]&127;
+        if(kind!=4&&!(cover>=0&&kind==6)){
+            block[0]=(unsigned char)(kind|(--other?0:128));
+            if(!tag_write(out,block,4)||!tag_copy(in,out,pos+4,n))goto done;
         }
         pos+=4+n;
     }
-    return tag_copy(in,out,at,bytes-at);
+    ok=tag_copy(in,out,at,bytes-at);
+done:
+    if(cover>=0)close(cover);
+    return ok;
 }
 static bool tag_audio(int in,int out,unsigned bytes,const struct song_tags *t){
     unsigned char magic[4];

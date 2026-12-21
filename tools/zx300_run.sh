@@ -7,6 +7,19 @@ STATE=/data/rockbox-zx300
 ROOT=/tmp/zx300-ui
 LOCK=/tmp/zx300-launch-session
 LIBRARY=/contents/.astrapod-zx300
+# The local full AstraPod payload is larger than the stock 32M /tmp.
+$B mount -o remount,size=96M /tmp 2>/dev/null || true
+# Walkman One may export internal storage; only reconfigure USB when it is
+# actually unmounted.
+if ! $B grep -q " /contents vfat " /proc/mounts; then
+    /bin/setprop sys.sony.config adb 2>/dev/null || true
+    i=0
+    while test "$i" -lt 20; do
+        $B grep -q " /contents vfat " /proc/mounts && break
+        $B sleep 1
+        i=$((i+1))
+    done
+fi
 $B mkdir "$LOCK" 2>/dev/null || exit 1
 trap '$B rmdir "$LOCK" 2>/dev/null || true' EXIT
 test ! -e "$ROOT" || exit 1
@@ -28,7 +41,7 @@ done
 $B ln -s /system/usr "$ROOT/root/usr"
 # This link exposes music to the file browser without copying it into RAM.
 test ! -d /contents/MUSIC || $B ln -s /contents/MUSIC "$ROOT/root/Music"
-for file in config.cfg .resume.cfg; do
+for file in config.cfg .resume.cfg zx300-output.txt; do
     test ! -f "$STATE/$file" || $B cp "$STATE/$file" "$ROOT/root/.rockbox/$file"
 done
 # A Sony desktop launch enters only the cloud app and returns to Sony on Back.
@@ -47,7 +60,7 @@ wait "$SUP" || result=$?
 # If interrupted while waiting, wait again for restoration to complete.
 if kill -0 "$SUP" 2>/dev/null; then wait "$SUP" || result=$?; fi
 $B rm -f /tmp/zx300-launch-supervisor.pid
-for file in config.cfg .resume.cfg; do
+for file in config.cfg .resume.cfg zx300-output.txt; do
     # AstraPod may leave its newer settings in the atomic-write file.
     src="$ROOT/root/.rockbox/$file"
     test ! -f "$src.new" || src="$src.new"

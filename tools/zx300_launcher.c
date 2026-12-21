@@ -200,6 +200,7 @@ int main(void)
                 if(inject_child<0)inject_child=0;
             }
         }
+        native_db_scan_reap();
         native_prefetch_tick();native_tick();
         az_drain();wave_tick();
         /* Do not allow /open to race an existing UI reload. */

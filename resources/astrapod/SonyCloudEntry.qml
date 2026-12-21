@@ -8,8 +8,8 @@ Rectangle {
  property var nativeApp
  property var homeItem: null
  property string launchUrl:""
- property string message: nativeApp && nativeApp.opening ? "正在打开" : "网易云音乐"
- x:250;y:4;width:115;height:100;z:90;color:hit.pressed?"#202020":"#000000"
+ // Transparent outside the function icon so nothing below the icon is covered.
+ x:250;y:4;width:115;height:72;z:90;color:"transparent"
  visible: homeItem!==null && homeItem.visible && nativeApp && !nativeApp.visible
  function refresh(){
   try{var c=swipe.children[0].children[0].children;for(var i=0;i<c.length;i++){
@@ -32,7 +32,6 @@ Rectangle {
    c.save();c.translate(25,24);c.scale(1.3,.85);c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();c.restore();
   }}
  }
- Text {x:0;y:76;width:101;horizontalAlignment:Text.AlignHCenter;text:entry.message;color:"#eeeeee";font.pixelSize:14;wrapMode:Text.Wrap}
  MouseArea {id:hit;anchors.fill:parent;enabled:nativeApp&&!nativeApp.opening&&(!externalApp||!externalApp.busy);onClicked:nativeApp.openApp()}
  Rectangle {visible:nativeApp&&nativeApp.notice!==""&&!nativeApp.visible;x:-240;y:88;width:460;height:64;color:"#282c33";z:200
   Text {anchors.fill:parent;anchors.margins:10;text:nativeApp?nativeApp.notice:"";wrapMode:Text.Wrap;color:"white";font.pixelSize:20}

@@ -34,8 +34,12 @@ static void native_open_account(void){
  bool saved=account_cookie_present(fp);if(!ferror(fp))cloud_login.saved=saved;
  fclose(fp);
 }
+static bool local_lyrics_read(const char*,char*,size_t);
+static cJSON *local_source_info(const char*);
+static bool local_cover_install(const char*,const char*);
 #include "playback_service.h"
 #include "cache_delete.h"
+#include "local_music.h"
 static void native_lookup_like(const char *id){native_job_start(3,"liked","ui-liked",id,false);}
 static bool native_can_forget_phone(const char *phone){
  /* A paused local decoder can remain open. No active network producer,
@@ -50,7 +54,10 @@ static bool native_can_forget_phone(const char *phone){
 }
 static bool native_confirm_phone(const cJSON *j,const char *arg){
  if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"confirm"))||!native_can_forget_phone(arg))return false;
- if(!access("/tmp/zx300-wiliwili/active",F_OK)||!access("/tmp/zx300-launch-session",F_OK)||
+#ifndef ZX300_NO_WILIWILI
+ if(!access("/tmp/zx300-wiliwili/active",F_OK))return false;
+#endif
+ if(!access("/tmp/zx300-launch-session",F_OK)||
     !access("/tmp/zx300-sony-dispatch.lock",F_OK)||(!native.player&&!audio_idle()))return false;
  /* Bind confirmation to the selected peer. The controller checks again
   * under its lock before removing the selection. */
@@ -95,6 +102,35 @@ static void native_status_quality(cJSON *j,bool incremental){
 #endif
  if(!cJSON_AddItemToObject(j,"sourceQuality",q))cJSON_Delete(q);
 }
+#ifndef CLOUD_LYRIC_SIZE_FILE
+#define CLOUD_LYRIC_SIZE_FILE "/data/rockbox-zx300/cloud-lyric-size"
+#endif
+static int native_lyric_size_cache=-1;
+static int native_lyric_size(void){
+ if(native_lyric_size_cache>=28)return native_lyric_size_cache;
+ int value=42;
+ int fd=open(CLOUD_LYRIC_SIZE_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+ if(fd>=0){
+  char b[16]={0};ssize_t n=read(fd,b,sizeof(b)-1);close(fd);
+  if(n>0){char*end;long parsed=strtol(b,&end,10);if(end&&!*end&&parsed>=28&&parsed<=60)value=(int)parsed;}
+ }
+ native_lyric_size_cache=value;
+ return value;
+}
+static bool native_lyric_size_store(int value){
+ if(value<28)value=28;
+ if(value>60)value=60;
+ char tmp[256];
+ snprintf(tmp,sizeof(tmp),"%s.tmp.%ld",CLOUD_LYRIC_SIZE_FILE,(long)getpid());
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+ if(fd<0)return false;
+ char line[16];int n=snprintf(line,sizeof(line),"%d\n",value);
+ bool ok=n>0&&write(fd,line,(size_t)n)==n&&!fsync(fd);
+ if(close(fd))ok=false;
+ if(!ok||rename(tmp,CLOUD_LYRIC_SIZE_FILE)){unlink(tmp);return false;}
+ native_lyric_size_cache=value;
+ return true;
+}
 static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor){
  cJSON*j=cJSON_CreateObject();char net[64],phone[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));native_line(NPHONE,phone,sizeof(phone));
  cJSON_AddBoolToObject(j,"canForgetPhone",native_can_forget_phone(phone));
@@ -113,6 +149,10 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  char phone_name[256];headphone_name(NPHONE,"/data/rockbox-zx300/network/phone-info","/tmp/zx300-pan-r22/scan.log",phone_name,sizeof(phone_name));
  cJSON_AddStringToObject(j,"phoneName",phone_name);
  cJSON_AddStringToObject(j,"quality",native_quality());native_status_quality(j,queue_cursor!=NULL);
+ cJSON_AddStringToObject(j,"downloadFolder",library_download_current());
+ cJSON_AddStringToObject(j,"localFolder",library_local_current());
+ cJSON_AddBoolToObject(j,"autoCache",native_auto_cache_enabled());
+ cJSON_AddNumberToObject(j,"lyricSize",native_lyric_size());
  cJSON_AddNumberToObject(j,"sourceRate",native.source_rate);cJSON_AddNumberToObject(j,"sourceBits",native.source_bits);cJSON_AddNumberToObject(j,"sourceChannels",native.source_channels);cJSON_AddNumberToObject(j,"outputBits",native.output_bits);
  cJSON_AddNumberToObject(j,"pcmBufferMs",native.pcm_buffer_ms);
  cJSON_AddNumberToObject(j,"pcmXruns",native.pcm_xruns);cJSON_AddNumberToObject(j,"pcmSuspends",native.pcm_suspends);
@@ -221,6 +261,27 @@ static bool native_cache_job(bool clear,unsigned offset,const cJSON *ids){
  }
  if(j->pid<0){j->pid=0;native.clearing=false;return false;}return true;
 }
+static pid_t native_db_scan_pid;
+static void native_db_scan_reap(void){
+ if(native_db_scan_pid>0){
+  pid_t p=waitpid(native_db_scan_pid,NULL,WNOHANG);
+  if(p==native_db_scan_pid||(p<0&&errno==ECHILD))native_db_scan_pid=0;
+ }
+}
+static bool native_sony_db_update(void){
+ /* Ask MediaStoreService to scan in place. Restarting appmgrservice or any
+  * other hagodaemon sub-service trips the watchdog and reboots this device. */
+ pid_t pid=fork();
+ if(pid<0)return false;
+ if(pid==0){
+  for(int fd=3;fd<256;fd++)close(fd);
+  setenv("LD_LIBRARY_PATH","/system/lib:/system/vendor/sony/lib:/lib",1);
+  execl(BASE "/network/sony-db-scan","sony-db-scan","12",(char*)NULL);
+  _exit(1);
+ }
+ native_db_scan_pid=pid;
+ return true;
+}
 static bool native_action(cJSON*j){
  const char*cmd=nstr(j,"command"),*arg=nstr(j,"arg");if(strlen(arg)>256)return false;
  if(!strcmp(cmd,"close")){native_close();return true;}
@@ -229,11 +290,34 @@ static bool native_action(cJSON*j){
  if(!strcmp(cmd,"batch-stop")){batch_stop();return true;}
  if(batch.running&&(!strcmp(cmd,"logout")||!strcmp(cmd,"quality")||!strcmp(cmd,"disconnect")||!strcmp(cmd,"audio-output")))return false;
  if(!strcmp(cmd,"audio-output"))return native_select_output(arg);
+ if(!strcmp(cmd,"sony-db-update")){
+  if(batch.running||native.clearing||native.jobs[0].pid)return false;
+  return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&native_sony_db_update();
+ }
  if(!native.active)return false;
+ if(!strcmp(cmd,"download-folder")){
+  if(batch.running||!library_download_store(arg))return false;
+  native.message[0]=0;return true;
+ }
+ if(!strcmp(cmd,"local-folder")){
+  if(batch.running||!library_local_store(arg))return false;
+  native_local_tracks_invalidate();
+  native.message[0]=0;return true;
+ }
+ if(!strcmp(cmd,"auto-cache")){
+  if(strcmp(arg,"0")&&strcmp(arg,"1"))return false;
+  return native_auto_cache_store(!strcmp(arg,"1"));
+ }
+ if(!strcmp(cmd,"lyric-size")){
+  char*end;long n=strtol(arg,&end,10);
+  if(!end||*end)return false;
+  return native_lyric_size_store((int)n);
+ }
  if(!strcmp(cmd,"forget-phone"))
   return native_confirm_phone(j,arg)&&native_job_start(0,cmd,"forget-phone",arg,true);
  if(native.output_resume&&strcmp(cmd,"toggle")&&strcmp(cmd,"volume")&&strcmp(cmd,"seek"))return false;
  if(!strcmp(cmd,"cache-batch"))return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&batch_start(arg);
+ if(!strcmp(cmd,"cache-current"))return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&batch_start_current();
  if(!strcmp(cmd,"delete-cache")){
   int offset=nint(j,"offset");
   cJSON *ids=cJSON_GetObjectItemCaseSensitive(j,"ids");
@@ -303,7 +387,7 @@ static bool native_action(cJSON*j){
   return native_job_start(0,cmd,"ui-daily",arg,false);
  }
  struct {const char*cmd,*verb;bool network;} verbs[]={
- {"search","ui-search",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"playlist","ui-playlist",false},
+ {"search","ui-search",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"albums","ui-albums",false},{"album","ui-album",false},{"playlist","ui-playlist",false},
  {"login","ui-login",false},{"login-poll","ui-login-poll",false},{"verify","ui-verify",false},{"logout","ui-logout",false},{"like","ui-like",false},{"unlike","ui-unlike",false},
  {"scan","scan",true},{"scan-headphones","scan",true},{"select-headphone","select-headphone",true},{"select-phone","select",true},{"connect","connect",true},{"disconnect","disconnect",true}};
  for(unsigned i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)if(!strcmp(cmd,verbs[i].cmd))return native_job_start(0,cmd,verbs[i].verb,arg,verbs[i].network);

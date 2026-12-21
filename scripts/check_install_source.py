@@ -11,7 +11,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-REMOTE = "https://github.com/kai-wu-cortex/zx300-remix.git"
+REMOTE = "https://github.com/lsq2060373200-tech/zx300-remix.git"
 REF = "refs/heads/main"
 
 
@@ -30,7 +30,7 @@ def current_source():
     head = git("rev-parse", "--verify", "HEAD")
     tip = git("ls-remote", "--exit-code", REMOTE, REF)
     if not re.fullmatch("[0-9a-f]{40}", head) or tip != f"{head}\t{REF}":
-        raise ValueError("HEAD does not match the current upstream main commit")
+        raise ValueError("HEAD does not match the current fork main commit")
     return head
 
 

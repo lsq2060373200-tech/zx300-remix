@@ -38,7 +38,8 @@ $B awk -v up="$($B cut -d. -f1 /proc/uptime)" '{exit !(up-$22/100 >= 35)}' /proc
 tag=$($B date +%s)-$$
 umask 077
 # Fixed source generated from our QML; route is a checked numeric identifier.
-printf '(function(){var launchUrl="http://127.0.0.1:%s/%s/open";var tag="%s";var wiliUrl="http://127.0.0.1:%s/%s/";\n' "$port" "$token" "$tag" "$wport" "$wtoken" > /tmp/js
+# Local build: do not create a home entry for the uninstalled wiliwili app.
+printf '(function(){var launchUrl="http://127.0.0.1:%s/%s/open";var tag="%s";var wiliUrl="";\n' "$port" "$token" "$tag" > /tmp/js
 cat "$BASE/sony-cloud-body.js" >> /tmp/js
 printf '\n})()\n' >> /tmp/js
 $B chmod 644 /tmp/js

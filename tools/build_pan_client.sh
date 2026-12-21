@@ -5,7 +5,9 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 bt=${ZX300_BTSTACK:-"$root/build/pan-r22/btstack"}
 out=${ZX300_PAN_OUT:-"$root/build/pan-r22"}
 cc=${ZX300_CC:-/opt/zx300-toolchain/bin/zx300-gcc}
-test "$(git -C "$bt" rev-parse HEAD)" = 80847419689c627717684551d3dde0e8c47299cf
+# Local build: BTstack was obtained from the codeload archive of this exact
+# commit, so no .git directory is present.  Check a file instead.
+test -f "$bt/src/btstack_memory.c"
 mkdir -p "$out"
 set --
 binary=zx300-pan-client

@@ -184,11 +184,40 @@ static int account_command(const char *command,const char *arg) {
                 putchar('\t');field(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(p,"subscribed"))?"收藏的歌单":"我的歌单");putchar('\n');
             }ok=1;
         }
+    } else if(!strcmp(command,"albums")) {
+        if(!offset_arg(arg,&offset))return 0;
+        snprintf(path,sizeof(path),"/api/album/sublist?limit=20&offset=%d",offset);j=account_get(path);
+        if(response_code(j)==200) {
+            cJSON *list=cJSON_GetObjectItemCaseSensitive(j,"data");
+            if(!cJSON_IsArray(list))list=cJSON_GetObjectItemCaseSensitive(j,"albums");
+            int n=cJSON_GetArraySize(list);
+            cJSON *cnt=cJSON_GetObjectItemCaseSensitive(j,"count");
+            int more=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"hasMore"));
+            int total=cJSON_IsNumber(cnt)?cnt->valueint:offset+n+(more?1:0);
+            if(total<offset+n)total=offset+n;
+            printf("page\t%d\t%d\n",offset,total);
+            for(int i=0;i<n&&i<20;i++) {
+                cJSON *a=cJSON_GetArrayItem(list,i),*id=cJSON_GetObjectItemCaseSensitive(a,"id"),*size=cJSON_GetObjectItemCaseSensitive(a,"size");
+                if(!cJSON_IsNumber(id)||id->valuedouble<=0)continue;
+                printf("%.0f\t%d\t",id->valuedouble,cJSON_IsNumber(size)?size->valueint:0);field(str(a,"name"));putchar('\t');
+                cJSON *artists=cJSON_GetObjectItemCaseSensitive(a,"artists");
+                field(str(cJSON_GetArrayItem(artists,0),"name"));putchar('\n');
+            }ok=1;
+        }
     } else if(!strcmp(command,"playlist")) {
         char id[24];const char *colon=strchr(arg,':');if(!colon||colon-arg>=23)return 0;
         memcpy(id,arg,colon-arg);id[colon-arg]=0;if(!numeric_id(id)||!offset_arg(colon+1,&offset))return 0;
         snprintf(path,sizeof(path),"/api/v6/playlist/detail?id=%s&n=0&s=0",id);j=account_get(path);
         if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"playlist"),"trackIds"),offset);
+    } else if(!strcmp(command,"album")) {
+        char id[24];const char *colon=strchr(arg,':');if(!colon||colon-arg>=23)return 0;
+        memcpy(id,arg,colon-arg);id[colon-arg]=0;if(!numeric_id(id)||!offset_arg(colon+1,&offset))return 0;
+        snprintf(path,sizeof(path),"/api/v1/album/%s",id);j=account_get(path);
+        if(response_code(j)==200) {
+            cJSON *songs=cJSON_GetObjectItemCaseSensitive(j,"songs");
+            printf("page\t%d\t%d\n",offset,cJSON_GetArraySize(songs));
+            ok=song_rows_from(songs,offset);
+        }
     } else if(!strcmp(command,"like")||!strcmp(command,"unlike")) {
         if(!numeric_id(arg))return 0;
         snprintf(path,sizeof(path),"/api/radio/like?alg=itembased&trackId=%s&like=%s&time=3",arg,!strcmp(command,"like")?"true":"false");

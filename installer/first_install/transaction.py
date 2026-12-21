@@ -14,7 +14,7 @@ STATE=/data/zx300-remix-first
 LOCK=/data/zx300-remix-first.lock
 umask 077
 test "$($B id -u)" = 0
-$B grep -Eq '(^| )icx_pm_helper.icx_modelid=0x2300000[467]( |$)' /proc/cmdline
+$B grep -Eq '(^| )icx_pm_helper.icx_modelid=0x(2300000[467]|21000008)( |$)' /proc/cmdline
 for f in /proc/asound/card0/pcm*p/sub0/status; do test "$($B cat "$f")" = closed; done
 test ! -e /tmp/zx300-wiliwili/active
 test ! -e /tmp/zx300-ui

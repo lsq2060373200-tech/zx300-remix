@@ -43,6 +43,7 @@ static void native_line(const char *path,char *out,size_t size){out[0]=0;FILE*f=
 static void native_read(const char *path,char *out,size_t size){out[0]=0;FILE*f=fopen(path,"rb");if(!f)return;size_t n=fread(out,1,size-1,f);fclose(f);out[n]=0;}
 static const char*native_quality(void){static char q[32];native_line(CLOUD_QUALITY_FILE,q,sizeof(q));return cloud_quality_or_default(q);}
 static cJSON*native_source_info(const char*path,const char*id){
+ if(library_local_path_valid(path))return local_source_info(path);
  if(!strncmp(path,NCACHE "/offline/",strlen(NCACHE "/offline/"))){cJSON*m=cache_metadata(id);cJSON*q=cJSON_Duplicate(cJSON_GetObjectItemCaseSensitive(m,"quality"),true);cJSON_Delete(m);return q;}
  return *path?cache_source_info(path):NULL;
 }
@@ -93,6 +94,10 @@ static void native_remove_stream(char *path){
 /* Read producer-published bytes, including the period before the first playable
  * 64 KiB. File size is sparse reservation, never download progress. */
 static int native_stream_progress(const char*path,unsigned*received,unsigned*total){
+ if(library_local_path_valid(path)){
+  struct stat st;if(lstat(path,&st))return -2;
+  *received=*total=(unsigned)st.st_size;return 1;
+ }
 #ifdef ZX300_RUST_LITE
  /* All producers atomically rename the complete state record. A single
   * unbuffered read covers even a 512 MiB prefix and failure status. */
@@ -117,8 +122,36 @@ static cJSON*native_song(void);
 #include "cache_media_files.h"
 #include "cache_media.h"
 #endif
+#ifndef CLOUD_AUTO_CACHE_FILE
+#define CLOUD_AUTO_CACHE_FILE "/data/rockbox-zx300/cloud-auto-cache"
+#endif
+static int native_auto_cache_state=-1;
+static bool native_auto_cache_enabled(void){
+ if(native_auto_cache_state>=0)return native_auto_cache_state!=0;
+ int value=1;
+ int fd=open(CLOUD_AUTO_CACHE_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+ if(fd>=0){
+  char b[8]={0};ssize_t n=read(fd,b,sizeof(b)-1);close(fd);
+  if(n>0&&(b[0]=='0'||b[0]=='1'))value=b[0]-'0';
+ }
+ native_auto_cache_state=value;
+ return value!=0;
+}
+static bool native_auto_cache_store(bool enabled){
+ char tmp[256];
+ snprintf(tmp,sizeof(tmp),"%s.tmp.%ld",CLOUD_AUTO_CACHE_FILE,(long)getpid());
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+ if(fd<0)return false;
+ char line[4];int n=snprintf(line,sizeof(line),"%d\n",enabled?1:0);
+ bool ok=n>0&&write(fd,line,(size_t)n)==n&&!fsync(fd);
+ if(close(fd))ok=false;
+ if(!ok||rename(tmp,CLOUD_AUTO_CACHE_FILE)){unlink(tmp);return false;}
+ native_auto_cache_state=enabled?1:0;
+ return true;
+}
 static struct {pid_t pid;char path[512],id[20];} cache_saves[2];
 static void native_save_audio(const char*path,const cJSON*song,int slot){
+ if(!native_auto_cache_enabled())return;
  if(native.clearing||!song||!*path||cache_saves[slot].pid||!strcmp(cache_saves[slot].path,path)||strncmp(path,NCACHE "/stream-",strlen(NCACHE "/stream-")))return;
  /* A handoff promotes the producer, not its cache writer. The writer keeps
   * its own fd and can finish after the promoted stream has been unlinked. */
@@ -245,6 +278,14 @@ static void native_play(int index){
  for(int i=1;i<=3;i++)native_cancel(&native.jobs[i].pid);
  native_stop_audio();native.index=index;native.elapsed=native.received=native.total=0;native.source_rate=native.source_bits=native.source_channels=native.output_bits=0;native.ended=false;native.liked=false;native.lrc[0]=0;native.lyric_revision++;
  native.message[0]=0;
+ const char*local=nstr(cJSON_GetArrayItem(native.queue,index),"localPath");
+ bool local_track=*local;
+ if(*local){
+  if(!library_local_path_valid(local)){native.waiting=false;native.stream_failed=true;snprintf(native.message,sizeof(native.message),"本地音频文件不可用");return;}
+  native_drop_prefetch();native.offline=true;
+  snprintf(native.stream_path,sizeof(native.stream_path),"%s",local);
+  native.waiting=true;native_stream_progress(local,&native.received,&native.total);
+ }else{
  char cached[512];native.offline=(native.offline_only||native_bluetooth()||cache_matches(id,native_quality()))&&cache_ready(id,cached,sizeof(cached));
  if(native.offline){native_drop_prefetch();snprintf(native.stream_path,sizeof(native.stream_path),"%s",cached);native.waiting=true;native_stream_progress(cached,&native.received,&native.total);}
  else if(native.offline_only||native_bluetooth()){native_drop_prefetch();native.waiting=false;}
@@ -256,15 +297,24 @@ static void native_play(int index){
   native.prefetch_retries=0;native.prefetch_retry_at=0;
  }else{
   native_drop_prefetch();native.waiting=native_start_stream(&native.stream,native.stream_path,sizeof(native.stream_path),id,"stream");
+  }
  }
  native.art_attempts=0;native.art_ready=false;native.art_retry_at=0;
 #ifdef NETEASE_KEEP_SONGS
- native.art_ready=media_cover(id);native.art_revision++;
- if(media_lyrics(id,native.lrc,sizeof(native.lrc)))native.lyric_revision++;
- if(native.offline||native.offline_only||native_bluetooth()){
-  native.art_attempts=3;
-  if(native.offline&&(!native.art_ready||!*native.lrc))media_offer(id,MEDIA_PLAY);
- }else if(native.waiting)native_companion_begin(id);
+ if(local_track){
+  native.art_ready=media_cover(id);
+  if(!native.art_ready&&local_cover_install(id,local))native.art_ready=media_cover(id);
+  native.art_attempts=3;native.art_revision++;
+  local_lyrics_read(local,native.lrc,sizeof(native.lrc));
+  native.lyric_revision++;
+ }else{
+  native.art_ready=media_cover(id);native.art_revision++;
+  if(media_lyrics(id,native.lrc,sizeof(native.lrc)))native.lyric_revision++;
+  if(native.offline||native.offline_only||native_bluetooth()){
+   native.art_attempts=3;
+   if(native.offline&&(!native.art_ready||!*native.lrc))media_offer(id,MEDIA_PLAY);
+  }else if(native.waiting)native_companion_begin(id);
+ }
 #else
  if(native.offline||native.offline_only||native_bluetooth()){char file[512];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);native.art_ready=access(file,R_OK)==0;native.art_attempts=3;native.art_revision++;snprintf(file,sizeof(file),NCACHE "/%s.lrc",id);native_read(file,native.lrc,sizeof(native.lrc));native.lyric_revision++;}
  else {native_art_start();native_job_start(2,"lyrics","ui-lyrics",id,false);native_lookup_like(id);}

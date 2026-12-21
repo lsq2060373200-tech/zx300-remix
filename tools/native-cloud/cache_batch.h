@@ -4,7 +4,7 @@ enum cache_stage { CACHE_READY, CACHE_PAGE, CACHE_AUDIO, CACHE_PUBLISH, CACHE_ME
 static struct {
     struct native_job job;
     enum cache_stage stage;
-    bool running,stopping,loaded;
+    bool running,stopping,loaded,pre_publish;
     char playlist[20],path[512],quality[24],title[256];
     const char *status;
     unsigned offset,total,saved,skipped,failed,at;
@@ -69,8 +69,33 @@ static bool batch_start(const char *list){
     snprintf(batch.quality,sizeof(batch.quality),"%s",native_quality());
     batch.running=true;batch.status="reading";return true;
 }
+static bool batch_start_current(void){
+    if(batch.running||native.clearing||native.jobs[0].pid||native_bluetooth())return false;
+    cJSON *song=native_song();
+    if(!song||!native_id(nstr(song,"id")))return false;
+    char net[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));
+    if(strcmp(net,"connected"))return false;
+    cJSON *page=cJSON_CreateArray(),*copy=cJSON_Duplicate(song,1);
+    if(!page||!copy||!cJSON_AddItemToArray(page,copy)){cJSON_Delete(page);cJSON_Delete(copy);return false;}
+    memset(&batch,0,sizeof(batch));
+    batch.page=page;batch.total=1;batch.loaded=true;batch.at=0;batch.offset=0;
+    snprintf(batch.quality,sizeof(batch.quality),"%s",native_quality());
+    snprintf(batch.title,sizeof(batch.title),"%s",nstr(song,"name"));
+    batch.running=true;batch.status="waiting";return true;
+}
 static void batch_state(cJSON *state){
     if(!batch.status)return;
+    unsigned received=0,bytes=0;
+    int percent=-1;
+    if(batch.running){
+        if(batch.stage==CACHE_AUDIO&&*batch.path){
+            int progress=native_stream_progress(batch.path,&received,&bytes);
+            /* status 0 is a healthy in-progress stream; it still carries
+             * the byte counters needed for the live progress bar. */
+            if((progress==0||progress==1)&&bytes)
+                percent=(int)((uint64_t)received*100/bytes);
+        }else if(batch.stage==CACHE_PUBLISH||batch.stage==CACHE_MEDIA)percent=100;
+    }
     cJSON *j=cJSON_AddObjectToObject(state,"batch");
     cJSON_AddStringToObject(j,"playlist",batch.playlist);
     cJSON_AddStringToObject(j,"quality",batch.quality);
@@ -81,6 +106,9 @@ static void batch_state(cJSON *state){
     cJSON_AddNumberToObject(j,"saved",batch.saved);
     cJSON_AddNumberToObject(j,"skipped",batch.skipped);
     cJSON_AddNumberToObject(j,"failed",batch.failed);
+    cJSON_AddNumberToObject(j,"received",received);
+    cJSON_AddNumberToObject(j,"bytes",bytes);
+    cJSON_AddNumberToObject(j,"percent",percent);
 }
 static bool batch_read_page(void){
     char arg[64];
@@ -115,6 +143,16 @@ static bool batch_publish(void){
     batch.stage=CACHE_PUBLISH;batch.status="saving";batch.job.pid=child;
     return true;
 }
+/* Cover and lyrics are part of the downloaded music, not a later playback
+ * nicety. Fetch them while the audio is still a private stream, then publish
+ * the embedded cover plus same-basename LRC and JPEG sidecars. */
+static bool batch_prepare(void){
+    const char *id=nstr(cJSON_GetArrayItem(batch.page,batch.at),"id");
+    if(!media_offer(id,MEDIA_BATCH))return false;
+    batch.stage=CACHE_MEDIA;batch.pre_publish=true;batch.status="media";
+    snprintf(batch.title,sizeof(batch.title),"%s",nstr(cJSON_GetArrayItem(batch.page,batch.at),"name"));
+    return true;
+}
 /* Count audio only. Finish the playlist after the final companion attempts.
  * Tracks already saved by playback take the same path without redownloading. */
 static void batch_companions(void){
@@ -144,6 +182,10 @@ static void batch_tick(void){
         if(media_waiting(id,MEDIA_ART|MEDIA_LRC)){
             batch.status=low&&!media.pid?"memory":yield?"waiting":"media";return;
         }
+        if(batch.pre_publish){
+            batch.pre_publish=false;
+            if(batch_publish())return;
+        }
         batch.stage=CACHE_READY;batch.at++;
     }
     if(batch.job.pid){
@@ -157,7 +199,10 @@ static void batch_tick(void){
             if(result||!cache_page_parse(data)){batch_finish("list-error");return;}
         }else{
             if(batch.stage==CACHE_AUDIO){
-                if(!result&&batch_publish())return;
+                if(!result){
+                    if(batch_prepare())return;
+                    if(batch_publish())return;
+                }
                 char error[512];native_read(batch.job.err,error,sizeof(error));
                 if(strstr(error,"insufficient_cache_space")){batch_finish("space");return;}
                 if(!result){batch_finish("storage");return;}

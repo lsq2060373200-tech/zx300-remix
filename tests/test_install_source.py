@@ -22,7 +22,7 @@ class SourceChecks(unittest.TestCase):
         ]) as git:
             self.assertEqual(source.current_source(), COMMIT)
             git.assert_called_with("ls-remote", "--exit-code",
-                                   "https://github.com/kai-wu-cortex/zx300-remix.git",
+                                   "https://github.com/lsq2060373200-tech/zx300-remix.git",
                                    "refs/heads/main")
 
     def test_stale_wrong_ref_dirty_or_offline_cannot_claim_latest(self):

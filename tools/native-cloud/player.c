@@ -187,6 +187,7 @@ static bool wired_guard_check(void){
  }
  return true;
 }
+#include "cloud_ai.h"
 #include "wired_pcm.h"
 static void wired_report(void){
  printf("{\"pcmBufferMs\":%u,\"pcmXruns\":%u,\"pcmSuspends\":%u,\"pcmLatency\":%d}\n",
@@ -225,6 +226,7 @@ static int restore(void){
   snd_ctl_close(ctl);ctl=NULL;
  }
  jack_kind=0;
+ ca_close();
  return result;
 }
 static bool player_pause_confirm(const char *command,bool paused){
@@ -236,7 +238,7 @@ static bool player_pause_confirm(const char *command,bool paused){
 }
 /* PCM0 and PCM4 share I2S1. Never reprogram the mixer under a Sony,
  * USB DAC or DSD session, or fall back to PCM0 on a busy device. */
-static int open_pcm_format(int rate,snd_pcm_format_t format){
+static int open_pcm_format_native(int rate,snd_pcm_format_t format){
  if(!lp_device_matches()||!lp_idle_all_closed())return -1;
  if(lp_generation>=2147483647u||stopping||
     !pcm4_mode_acquire(&lp_mode,++lp_generation,player_mode_announce))return -1;
@@ -260,6 +262,16 @@ static int open_pcm_format(int rate,snd_pcm_format_t format){
  if(!errno&&priority>-8)(void)setpriority(PRIO_PROCESS,0,-8);
  return 0;
 }
+static int open_pcm_format(int rate,snd_pcm_format_t format){
+ unsigned bytes=format==SND_PCM_FORMAT_S16_LE?2:format==SND_PCM_FORMAT_S32_LE?4:0;
+ ca_begin((unsigned)rate,bytes);
+ if(ca.started&&ca.live&&!ca_abandoned){
+  if(open_pcm_format_native(rate*4,SND_PCM_FORMAT_S32_LE)==0){ca_log("R257_PCM4X_OPEN",rate*4,32);ca_opened(rate,bytes*8,rate*4,32);return 0;}
+  ca_fail();
+  if(restore()<0||stopping||mixer_error)return -1;
+ }
+ int rc=open_pcm_format_native(rate,format);if(!rc)ca_opened(rate,bytes*8,rate,bytes*8);return rc;
+}
 static int wired_submit(void *data,unsigned frames){
  uint64_t t=clock_ms();
  if(t>=jack_due){
@@ -267,11 +279,13 @@ static int wired_submit(void *data,unsigned frames){
   jack_due=t+100;
  }
  wired_acquire();
- int rc=wired_write(data,frames);
+ int rc=ca_submit(data,frames);
+ if(rc<0&&!stopping&&ca.started&&ca.live)ca_fail();
  if(rc==-ETIMEDOUT)puts("{\"pcm4Stalled\":true}");
  return rc;
 }
 static int available(const char *path,unsigned long *bytes,unsigned long *total){
+ if(library_local_path_valid(path)){struct stat st;if(lstat(path,&st))return -1;*bytes=*total=(unsigned long)st.st_size;return 1;}
  char p[512];snprintf(p,sizeof(p),"%s.state",path);FILE *f=fopen(p,"r");int status=-1;
  if(!f)return -1;int n=fscanf(f,"%lu %lu %d",bytes,total,&status);fclose(f);
  if(n!=3||*bytes>*total||*total>CLOUD_AUDIO_MAX)return -1;return status;
@@ -280,13 +294,15 @@ static int available(const char *path,unsigned long *bytes,unsigned long *total)
 /* Keep the 64 KiB MP3 input, index probe and decoder off the FLAC stack. */
 static int play_mp3(int fd,const char *path) __attribute__((noinline));
 int main(int argc,char **argv){
+ atexit(ca_restore_dmp);
  if(argc!=3&&argc!=4)return 2;
  if(argc==4){balanced=!strcmp(argv[3],"balanced");pan_bluetooth=!strcmp(argv[3],"pan-bluetooth");bluetooth=pan_bluetooth||!strcmp(argv[3],"sony-bluetooth");if(!balanced&&!bluetooth)return 2;}
  char *end;long v=strtol(argv[2],&end,10);if(*end||v<0||v>120)return 2;volume=v;
  const char *path=argv[1];const char *prefix="/contents/.astrapod-zx300/cloud/stream-";
  const char *offline=OFFLINE "/";
  bool local=false;if(!strncmp(path,offline,strlen(offline))){const char*id=path+strlen(offline);size_t n=strspn(id,"0123456789");local=n>0&&n<=18&&!strcmp(id+n,".mp3");}
- if((!local&&strncmp(path,prefix,strlen(prefix)))||strstr(path,"..")||strlen(path)>450)return 2;
+ bool direct=library_local_path_valid(path);
+ if((!local&&!direct&&strncmp(path,prefix,strlen(prefix)))||strstr(path,"..")||strlen(path)>450)return 2;
  pid_t parent=getppid();if(parent==1||prctl(PR_SET_PDEATHSIG,SIGTERM)||getppid()!=parent)return 2;
  az_connect();
  signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGPIPE,stop);setvbuf(stdout,NULL,_IOLBF,0);
@@ -379,6 +395,7 @@ static int play_mp3(int fd,const char *path){
   if(rate!=info.hz||channels!=info.channels){fprintf(stderr,"player_failure=format_change offset=%llu rate=%d next_rate=%d channels=%d next_channels=%d\n",(unsigned long long)offset,rate,info.hz,channels,info.channels);failed=1;break;}
   if(samples*1000/rate<seek_ms){samples+=frames;continue;}
   az_submit(output,frames,rate,channels,16,0,kbps);
+  ca_source_kbps=kbps;
   if(bluetooth){
    if(bt_fd<0&&(pan_bluetooth?pan_bt_open():bt_open(rate))<0){fprintf(stderr,"Bluetooth PCM unavailable (rate=%d)\n",rate);if(!stopping&&(pan_bluetooth||rate==44100||rate==48000))puts("{\"transportError\":true}");failed=1;break;}
    int n=pan_bluetooth?pan_bt_write(output,frames,channels,rate,volume):bt_write(output,frames,channels,rate,volume);if(n<0){if(!stopping)puts("{\"transportError\":true}");failed=!stopping;break;}samples+=n;continue;

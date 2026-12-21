@@ -50,6 +50,8 @@ static void cache_song_tags(struct song_tags *t,const char *id,const cJSON *song
   close(fd);
  }
  tag_collect(t,id,song,detail);cJSON_Delete(detail);
+char cover[512];snprintf(cover,sizeof(cover),NCACHE "/%s.jpg",id);
+if(access(cover,R_OK)==0)snprintf(t->cover_path,sizeof(t->cover_path),"%s",cover);
 }
 #endif
 /* Run in a worker. The source fd stays valid if playback unlinks its stream. */
@@ -90,15 +92,20 @@ static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
   v=cJSON_GetObjectItemCaseSensitive(song,"duration");cJSON_AddNumberToObject(j,"duration",cJSON_IsNumber(v)?v->valuedouble:0);cJSON_AddNumberToObject(j,"bytes",bytes);cJSON_AddBoolToObject(j,"cached",true);v=cJSON_GetObjectItemCaseSensitive(song,"quality");if(cJSON_IsObject(v))cJSON_AddItemToObject(j,"quality",cJSON_Duplicate(v,true));}
  char*json=j?cJSON_PrintUnformatted(j):NULL;char progress[80];snprintf(progress,sizeof(progress),"%u %u 1\n",bytes,bytes);
 #ifdef NETEASE_MUSIC_ROOT
- char name[LIBRARY_NAME_SIZE],record[320],statepart[540];
+ char name[LIBRARY_NAME_SIZE],record[1024],statepart[540],folder[160],root[512];
  snprintf(statepart,sizeof(statepart),OFFLINE "/%s.state.part.%ld",id,(long)getpid());
  if(ok)ok=json&&strlen(json)<4095&&cache_write(metapart,json)&&
    library_publish(out,part,id,cache_requested(song),
                    cJSON_GetStringValue(cJSON_GetObjectItem(j,"artist")),
                    cJSON_GetStringValue(cJSON_GetObjectItem(j,"name")),bytes,name);
+ if(ok&&name[0]){
+   library_download_root(root,sizeof(root),library_download_current());
+   ok=library_sidecars(root,name,id);
+ }
  if(close(out))ok=false;
  if(ok){
-   snprintf(record,sizeof(record),"%s%s\nRX2\n",progress,name);
+   snprintf(folder,sizeof(folder),"%s",library_download_current());
+   snprintf(record,sizeof(record),"%s%s\nRX3\n%s\n",progress,name,folder);
    ok=cache_write(statepart,record)&&!rename(statepart,state)&&!rename(metapart,meta);
  }
  unlink(statepart);
