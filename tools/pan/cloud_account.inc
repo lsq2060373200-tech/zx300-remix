@@ -199,6 +199,8 @@ static int account_command(const char *command,const char *arg) {
             for(int i=0;i<n&&i<20;i++) {
                 cJSON *a=cJSON_GetArrayItem(list,i),*id=cJSON_GetObjectItemCaseSensitive(a,"id"),*size=cJSON_GetObjectItemCaseSensitive(a,"size");
                 if(!cJSON_IsNumber(id)||id->valuedouble<=0)continue;
+                char album_id[24];snprintf(album_id,sizeof(album_id),"%.0f",id->valuedouble);
+                album_cover_store(album_id,str(a,"picUrl"));
                 printf("%.0f\t%d\t",id->valuedouble,cJSON_IsNumber(size)?size->valueint:0);field(str(a,"name"));putchar('\t');
                 cJSON *artists=cJSON_GetObjectItemCaseSensitive(a,"artists");
                 field(str(cJSON_GetArrayItem(artists,0),"name"));putchar('\n');

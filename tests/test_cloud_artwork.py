@@ -18,18 +18,22 @@ class Artwork(unittest.TestCase):
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../native-cloud/artwork_file.h"
+#define ALBUM_META CACHE "/albums"
 struct sink {char *data;size_t size,max;FILE *file;};
-static int details,downloads,fail,format;
+static int details,downloads,fail,format,param_expected=480;
 static const char *str(cJSON *j,const char *key){cJSON*v=cJSON_GetObjectItemCaseSensitive(j,key);return cJSON_IsString(v)?v->valuestring:NULL;}
 static cJSON *json_get(const char *u){assert(strstr(u,"/api/song/detail/"));details++;return cJSON_Parse("{\"songs\":[{\"album\":{\"picUrl\":\"http://p1.music.126.net/fallback.jpg\"}}]}");}
-static int fetch(const char*u,struct sink*s,long seconds){(void)seconds;downloads++;assert(strstr(u,"https://p1.music.126.net/"));assert(strstr(u,"param=480y480"));if(fail)return 0;
+static cJSON *json_get_timeout(const char *u,long seconds){(void)seconds;assert(strstr(u,"/api/v1/album/"));details++;return cJSON_Parse("{\"album\":{\"picUrl\":\"http://p1.music.126.net/album.jpg\"}}");}
+static int fetch(const char*u,struct sink*s,long seconds){(void)seconds;downloads++;assert(strstr(u,"https://p1.music.126.net/"));assert(strstr(u,param_expected==240?"param=240y240":"param=480y480"));if(fail)return 0;
  static const unsigned char jpeg[]={255,216,255,217};
  static const unsigned char png[]={137,80,78,71,13,10,26,10,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
- assert(s->file&&!s->data&&s->max==1048576);
+ assert(s->file&&!s->data&&s->max==CLOUD_ART_MAX);
  s->size=format?sizeof(png):sizeof(jpeg);
  if(format==2)s->size-=1;
  return fwrite(format?png:jpeg,1,s->size,s->file)==s->size;}
 static void meta(const char*id,const char*text){char path[1024];snprintf(path,sizeof(path),CACHE "/%s.json",id);FILE*f=fopen(path,"w");assert(f);fputs(text,f);fclose(f);}
+static void cover(const char*id,const char*url){char d[1024];snprintf(d,sizeof(d),ALBUM_META);mkdir(d,0700);char path[1200];snprintf(path,sizeof(path),ALBUM_META "/%s.cover",id);FILE*f=fopen(path,"w");assert(f);fputs(url,f);fclose(f);}
 '''
    main=r'''
 int main(void){
@@ -43,6 +47,12 @@ int main(void){
  meta("7","{\"al\":{\"picUrl\":\"http://p1.music.126.net.evil.test/image\"}}");assert(!artwork("7"));assert(downloads==before);
  assert(!symlink(CACHE "/1.jpg",CACHE "/8.jpg.new"));assert(!artwork("8"));assert(artwork("1"));
  format=2;assert(!artwork("9"));assert(access(CACHE "/9.jpg",F_OK));assert(access(CACHE "/9.jpg.new",F_OK));
+ format=0;downloads=details=0;param_expected=240;
+ cover("123","http://p1.music.126.net/album.jpg");
+ assert(artwork("a123"));assert(downloads==1&&details==0);
+ assert(artwork("a123"));assert(downloads==1);
+ assert(artwork("a456"));assert(downloads==2&&details==1);
+ assert(!artwork("a"));assert(!artwork("a12x"));assert(downloads==2&&details==1);
  return 0;
 }
 '''

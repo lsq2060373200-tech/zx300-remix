@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT. Shared service, included once per launcher.
  * Each app supplies its own storage roots and like lookup before use. */
 #include "cache.h"
+#include "artwork_file.h"
 #include "playback_state.h"
 #ifdef ZX300_RUST_LITE
 #include "rust-lite/pressure.h"
@@ -149,6 +150,33 @@ static bool native_auto_cache_store(bool enabled){
  native_auto_cache_state=enabled?1:0;
  return true;
 }
+#ifndef CLOUD_NEXT_CACHE_FILE
+#define CLOUD_NEXT_CACHE_FILE "/data/rockbox-zx300/cloud-next-cache"
+#endif
+static int native_next_cache_state=-1;
+static bool native_next_cache_enabled(void){
+ if(native_next_cache_state>=0)return native_next_cache_state!=0;
+ int value=1;
+ int fd=open(CLOUD_NEXT_CACHE_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+ if(fd>=0){
+  char b[8]={0};ssize_t n=read(fd,b,sizeof(b)-1);close(fd);
+  if(n>0&&(b[0]=='0'||b[0]=='1'))value=b[0]-'0';
+ }
+ native_next_cache_state=value;
+ return value!=0;
+}
+static bool native_next_cache_store(bool enabled){
+ char tmp[256];
+ snprintf(tmp,sizeof(tmp),"%s.tmp.%ld",CLOUD_NEXT_CACHE_FILE,(long)getpid());
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+ if(fd<0)return false;
+ char line[4];int n=snprintf(line,sizeof(line),"%d\n",enabled?1:0);
+ bool ok=n>0&&write(fd,line,(size_t)n)==n&&!fsync(fd);
+ if(close(fd))ok=false;
+ if(!ok||rename(tmp,CLOUD_NEXT_CACHE_FILE)){unlink(tmp);return false;}
+ native_next_cache_state=enabled?1:0;
+ return true;
+}
 static struct {pid_t pid;char path[512],id[20];} cache_saves[2];
 static void native_save_audio(const char*path,const cJSON*song,int slot){
  if(!native_auto_cache_enabled())return;
@@ -200,11 +228,14 @@ static void native_save_tick(void){
 #endif
  cJSON*next=cJSON_GetArrayItem(native.queue,native.index+1);if(!strcmp(nstr(next,"id"),native.prefetch_id))native_save_audio(native.prefetch_path,next,1);
 }
-static void native_drop_prefetch(void){
- cJSON*next=cJSON_GetArrayItem(native.queue,native.index+1);if(!strcmp(nstr(next,"id"),native.prefetch_id))native_save_audio(native.prefetch_path,next,1);
+static void native_cancel_prefetch(void){
  native_cancel(&native.prefetch.pid);native_remove_stream(native.prefetch_path);
  native.prefetch_id[0]=native.prefetch_cached_id[0]=0;native.prefetch_received=native.prefetch_total=0;native.prefetch_status=-2;native.prefetch_failed=false;
  native.prefetch_retries=0;native.prefetch_retry_at=0;
+}
+static void native_drop_prefetch(void){
+ cJSON*next=cJSON_GetArrayItem(native.queue,native.index+1);if(!strcmp(nstr(next,"id"),native.prefetch_id))native_save_audio(native.prefetch_path,next,1);
+ native_cancel_prefetch();
 }
 static bool native_start_stream(struct native_job*j,char*path,size_t size,const char*id,const char*slot){
  /* Next can promote a still-running prefetch without renaming its pipes.
@@ -235,11 +266,20 @@ static cJSON*native_song(void){return cJSON_GetArrayItem(native.queue,native.ind
 /* Browsing artwork has its own single worker. It must not replace the current
  * song's art job, metadata result, lyric revision or playback queue. */
 static bool native_thumbnail(const char*id){
- if(!native_id(id)||native.jobs[4].pid||native.waiting||native.clearing)return false;
+ if(!artwork_key_valid(id)||native.jobs[4].pid||native.waiting||native.clearing)return false;
+ bool album=id[0]=='a';
 #ifdef NETEASE_KEEP_SONGS
- if(media_thumbnail_busy())return false;
- if(media_cover(id)){media_notify(id,MEDIA_ART);return true;}
- if(native_bluetooth()||media_thumbnail_deferred())return false;
+ if(album){
+  char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
+  int fd=artwork_open(file,NULL,NULL);
+  if(fd>=0){close(fd);media_notify(id,MEDIA_ART);return true;}
+  if(media_thumbnail_busy())return false;
+  if(native_bluetooth()||media_thumbnail_deferred())return false;
+ }else{
+  if(media_thumbnail_busy())return false;
+  if(media_cover(id)){media_notify(id,MEDIA_ART);return true;}
+  if(native_bluetooth()||media_thumbnail_deferred())return false;
+ }
 #else
  char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
  struct stat st;
@@ -449,9 +489,13 @@ static void native_tick(void){
   bool ok=p>0&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
   if(i==4){
 #ifdef NETEASE_KEEP_SONGS
-   if(ok&&media_cover(j->arg))media_notify(j->arg,MEDIA_ART);
+   if(ok&&j->arg[0]=='a'&&artwork_key_valid(j->arg)){
+    char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",j->arg);
+    int art=artwork_open(file,NULL,NULL);
+    if(art>=0){close(art);media_notify(j->arg,MEDIA_ART);}
+   }else if(ok&&media_cover(j->arg))media_notify(j->arg,MEDIA_ART);
 #else
-   if(ok){snprintf(native.thumb_id,sizeof(native.thumb_id),"%.18s",j->arg);native.thumb_revision++;}
+   if(ok){snprintf(native.thumb_id,sizeof(native.thumb_id),"%s",j->arg);native.thumb_revision++;}
 #endif
    continue;
   }
@@ -515,6 +559,10 @@ static void native_tick(void){
 #endif
 }
 static void native_prefetch_tick(void){
+ if(!native_next_cache_enabled()){
+  if(*native.prefetch_id||native.prefetch.pid)native_cancel_prefetch();
+  return;
+ }
  bool stalled=native.buffering||native.download_recovering||native.stream_failed;
  cJSON*next=cJSON_GetArrayItem(native.queue,native.index+1);const char*id=nstr(next,"id");
  if(*native.prefetch_id && strcmp(native.prefetch_id,id))native_drop_prefetch();

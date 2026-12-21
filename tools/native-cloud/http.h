@@ -109,9 +109,9 @@ static void cloud_accept(int server,pid_t child){
   }else if(!strcmp(method,"POST")&&!strcmp(route,"action")){
    cJSON*j=cJSON_Parse(request+body_at);code=j&&native_action(j)?202:409;cJSON_Delete(j);native.heartbeat=now();
   }else if(!strcmp(method,"GET")&&!strncmp(route,"art/",4)){
-   char id[19];size_t digits=strcspn(route+4,"?");
+   char id[24];size_t digits=strcspn(route+4,"?");
    if(digits<sizeof(id)){memcpy(id,route+4,digits);id[digits]=0;}else id[0]=0;
-   if(native_id(id)){
+   if(artwork_key_valid(id)){
     char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
     size_t left;const char *mime;
     int art=artwork_open(file,&left,&mime);

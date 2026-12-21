@@ -54,6 +54,24 @@
 #ifndef ACCOUNT
 #define ACCOUNT "/data/rockbox-zx300/cloud-account"
 #endif
+#ifndef ALBUM_META
+#define ALBUM_META "/data/rockbox-zx300/cloud-albums"
+#endif
+/* The favorites album list already carries picUrl. Keep it beside the album
+ * metadata so a visible thumbnail needs one image request, not an API lookup. */
+static void album_cover_store(const char *id,const char *url){
+    if(!id||!*id||strlen(id)>18||strspn(id,"0123456789")!=strlen(id)||
+       !url||!*url||strlen(url)>1024)return;
+    for(const char *p=url;*p;p++)if((unsigned char)*p<33||(unsigned char)*p>126)return;
+    if(mkdir(ALBUM_META,0700)&&errno!=EEXIST)return;
+    char path[256],tmp[288];
+    snprintf(path,sizeof(path),ALBUM_META "/%s.cover",id);
+    snprintf(tmp,sizeof(tmp),"%s.%ld",path,(long)getpid());
+    int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+    bool ok=fd>=0&&write(fd,url,strlen(url))==(ssize_t)strlen(url);
+    if(fd>=0&&close(fd))ok=false;
+    if(!ok||rename(tmp,path))unlink(tmp);
+}
 #define META_MAX (512u * 1024u)
 #define AUDIO_MAX CLOUD_AUDIO_MAX
 static volatile sig_atomic_t cancelled;
@@ -315,29 +333,49 @@ static const char *cover_url(cJSON *song) {
     return s&&*s?s:str(cJSON_GetObjectItemCaseSensitive(song,"album"),"picUrl");
 }
 static int artwork(const char *id) {
-    char path[256],buf[16384];snprintf(path,sizeof(path),CACHE "/%s.jpg",id);
+    if(!artwork_key_valid(id))return 0;
+    int album=id[0]=='a';
+    const char *songid=album?id+1:id;
+    char path[256],buf[16384],cover[2048]={0};
+    snprintf(path,sizeof(path),CACHE "/%s.jpg",id);
     int fd=artwork_open(path,NULL,NULL);
     if(fd>=0){close(fd);puts(path);return 1;}
-    snprintf(path,sizeof(path),CACHE "/%s.json",id);
-    fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
-    FILE *f=fd>=0?fdopen(fd,"rb"):NULL;size_t n=0;
-    if(!f&&fd>=0)close(fd);
-    if(f){n=fread(buf,1,sizeof(buf)-1,f);fclose(f);}buf[n]=0;
-    cJSON *j=cJSON_Parse(buf),*detail=NULL;
-    const char *src=cover_url(j);
-    // Favorites use al, older search results album; queue rows may have neither.
-    if(!src||!*src){char api[256];snprintf(api,sizeof(api),"https://music.163.com/api/song/detail/?id=%s&ids=%%5B%s%%5D",id,id);
-        detail=json_get(api);src=cover_url(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(detail,"songs"),0));}
+    cJSON *j=NULL,*detail=NULL;
+    const char *src=NULL;
+    if(album){
+        snprintf(path,sizeof(path),ALBUM_META "/%s.cover",songid);
+        fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+        if(fd>=0){
+            ssize_t got=read(fd,cover,sizeof(cover)-1);close(fd);
+            if(got>0){cover[got]=0;cover[strcspn(cover,"\r\n")]=0;if(*cover)src=cover;}
+        }
+        if(!src||!*src){
+            char api[256];snprintf(api,sizeof(api),"https://music.163.com/api/v1/album/%s",songid);
+            detail=json_get_timeout(api,10);
+            src=str(cJSON_GetObjectItemCaseSensitive(detail,"album"),"picUrl");
+        }
+    }else{
+        snprintf(path,sizeof(path),CACHE "/%s.json",songid);
+        fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+        FILE *f=fd>=0?fdopen(fd,"rb"):NULL;size_t n=0;
+        if(!f&&fd>=0)close(fd);
+        if(f){n=fread(buf,1,sizeof(buf)-1,f);fclose(f);}buf[n]=0;
+        j=cJSON_Parse(buf);
+        src=cover_url(j);
+        /* Favorites use al, older search results album; queue rows may have neither. */
+        if(!src||!*src){char api[256];snprintf(api,sizeof(api),"https://music.163.com/api/song/detail/?id=%s&ids=%%5B%s%%5D",songid,songid);
+            detail=json_get(api);src=cover_url(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(detail,"songs"),0));}
+    }
     CURLU *u=curl_url();char *host=NULL,*url=NULL;int ok=0;
-    if(!src||!u||curl_url_set(u,CURLUPART_URL,src,0)||curl_url_get(u,CURLUPART_HOST,&host,0))goto done;
+    if(!src||!*src||!u||curl_url_set(u,CURLUPART_URL,src,0)||curl_url_get(u,CURLUPART_HOST,&host,0))goto done;
     size_t hn=strlen(host);if(hn<=14||strcmp(host+hn-14,".music.126.net"))goto done;
-    if(curl_url_set(u,CURLUPART_SCHEME,"https",0)||curl_url_set(u,CURLUPART_QUERY,"param=480y480",0)||curl_url_get(u,CURLUPART_URL,&url,0))goto done;
+    if(curl_url_set(u,CURLUPART_SCHEME,"https",0)||curl_url_set(u,CURLUPART_QUERY,album?"param=240y240":"param=480y480",0)||curl_url_get(u,CURLUPART_URL,&url,0))goto done;
     /* Stream the response directly to scratch. Reject partial files before
      * publishing, without growing a second whole-image buffer in the worker. */
     char tmp[256];snprintf(path,sizeof(path),CACHE "/%s.jpg",id);snprintf(tmp,sizeof(tmp),CACHE "/%s.jpg.new",id);
     int out=open(tmp,O_RDWR|O_CREAT|O_TRUNC|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC,0600);
     if(out<0)goto done;
-    f=fdopen(out,"w+b");
+    FILE *f=fdopen(out,"w+b");
     if(!f){close(out);unlink(tmp);goto done;}
     struct sink s={.max=CLOUD_ART_MAX,.file=f};
     size_t stored=0;
@@ -780,10 +818,10 @@ int main(int argc,char **argv) {
             cJSON *j=json_get(url);if(j){ok=ui_mode?search_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
         }
         curl_easy_cleanup(c);
-    }else if(!numeric_id(argv[2])) err="invalid_song_id";
+    }else if(!strcmp(argv[1],"art")) ok=artwork(argv[2]);
+    else if(!numeric_id(argv[2])) err="invalid_song_id";
     else if(!strcmp(argv[1],"source-info"))ok=quality_probe(argv[2]);
     else if(stream_mode||!strcmp(argv[1],"cache")) ok=cache_song(argv[2]);
-    else if(!strcmp(argv[1],"art"))ok=artwork(argv[2]);
     else {
         char url[256];snprintf(url,sizeof(url),"https://music.163.com/api/song/lyric?id=%s&lv=-1&kv=-1&tv=-1",argv[2]);
         cJSON *j=json_get(url);if(j){

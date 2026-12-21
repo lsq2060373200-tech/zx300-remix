@@ -151,7 +151,7 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  cJSON_AddStringToObject(j,"quality",native_quality());native_status_quality(j,queue_cursor!=NULL);
  cJSON_AddStringToObject(j,"downloadFolder",library_download_current());
  cJSON_AddStringToObject(j,"localFolder",library_local_current());
- cJSON_AddBoolToObject(j,"autoCache",native_auto_cache_enabled());
+ cJSON_AddBoolToObject(j,"autoCache",native_auto_cache_enabled());cJSON_AddBoolToObject(j,"nextCache",native_next_cache_enabled());
  cJSON_AddNumberToObject(j,"lyricSize",native_lyric_size());
  cJSON_AddNumberToObject(j,"sourceRate",native.source_rate);cJSON_AddNumberToObject(j,"sourceBits",native.source_bits);cJSON_AddNumberToObject(j,"sourceChannels",native.source_channels);cJSON_AddNumberToObject(j,"outputBits",native.output_bits);
  cJSON_AddNumberToObject(j,"pcmBufferMs",native.pcm_buffer_ms);
@@ -307,6 +307,13 @@ static bool native_action(cJSON*j){
  if(!strcmp(cmd,"auto-cache")){
   if(strcmp(arg,"0")&&strcmp(arg,"1"))return false;
   return native_auto_cache_store(!strcmp(arg,"1"));
+ }
+ if(!strcmp(cmd,"next-cache")){
+  if(strcmp(arg,"0")&&strcmp(arg,"1"))return false;
+  bool on=!strcmp(arg,"1");
+  if(!native_next_cache_store(on))return false;
+  if(!on)native_cancel_prefetch();
+  return true;
  }
  if(!strcmp(cmd,"lyric-size")){
   char*end;long n=strtol(arg,&end,10);
