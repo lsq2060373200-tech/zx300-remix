@@ -86,9 +86,10 @@ static bool library_publish(int source,const char *part,const char *id,const cha
     }
     return false;
 }
-/* Sidecars use exactly the audio basename. A missing companion is normal:
- * NetEase may have no lyrics and a song may have no cover. Never overwrite an
- * existing user sidecar; the audio naming loop already picked a unique name. */
+/* The public companion uses exactly the audio basename and is lyrics only:
+ * cover art is embedded in the audio tags by cache_commit. A missing lyric is
+ * normal (NetEase may have no lyrics). Never overwrite an existing user
+ * sidecar; the audio naming loop already picked a unique name. */
 static void library_stem(const char *name,char *out,size_t size){
     snprintf(out,size,"%s",name);
     char *dot=strrchr(out,'.');if(dot)*dot=0;
@@ -155,8 +156,5 @@ static bool library_sidecars(const char *root,const char *name,const char *id){
     snprintf(src,sizeof(src),NCACHE "/%s.lrc",id);
     snprintf(dst,sizeof(dst),"%s/%s.lrc",root,stem);
     ok=library_lrc_copy(src,dst)&&ok;
-    snprintf(src,sizeof(src),NCACHE "/%s.jpg",id);
-    snprintf(dst,sizeof(dst),"%s/%s.jpg",root,stem);
-    ok=library_sidecar_copy(src,dst)&&ok;
     return ok;
 }

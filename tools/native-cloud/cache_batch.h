@@ -146,7 +146,7 @@ static bool batch_publish(void){
 }
 /* Cover and lyrics are part of the downloaded music, not a later playback
  * nicety. Fetch them while the audio is still a private stream, then publish
- * the embedded cover plus same-basename LRC and JPEG sidecars. */
+ * the embedded cover plus the same-basename LRC sidecar. */
 static bool batch_prepare(void){
     const char *id=nstr(cJSON_GetArrayItem(batch.page,batch.at),"id");
     if(!media_offer(id,MEDIA_BATCH))return false;
