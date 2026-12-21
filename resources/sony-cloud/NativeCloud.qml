@@ -1432,8 +1432,10 @@ Rectangle {
   visible:app.boundedArtwork&&!app.analysisOpen
   asynchronous:true;cache:false;fillMode:Image.PreserveAspectCrop
   // A temporary visibility edge during reparenting must not reload the file.
+  // A catalog list can make boundedArtwork true while a network song is
+  // playing; the active song must still show its own cover in that state.
   readonly property string targetArt:app.visible&&app.mediaPage&&app.boundedArtwork&&!app.analysisOpen&&
-       (!!app.player.catalog||(app.streamingFlac&&app.sessionData.artState==="ready"))&&app.song.id?app.art(app.song.id):""
+       app.song.id?app.art(app.song.id):""
   property int pressure:2
   property int decodePixels:0
   property int generation:0

@@ -213,5 +213,13 @@ Item {
    w.pressure=0;tryVerify(function(){return !!item("WaveWall");});
    tryCompare(item("WaveTileArt0"),"status",Image.Ready);
   }
+  function test_catalog_list_background_keeps_online_cover_target(){
+   app.listing="cached";app.rows.catalog="ticket";app.rows.catalogTotal=app.rows.length;
+   app.sessionData={active:true,network:"connected",player:{song:app.rows[0],offline:true},queue:[],artState:"ready"};
+   app.api="http://fixture/";app.page="player";wait(80);
+   compare(app.boundedArtwork,true);verify(!app.player.catalog);
+   var cover=item("CloudCatalogCover");verify(!!cover);
+   verify(String(cover.targetArt).indexOf("id="+app.rows[0].id)>=0);
+  }
  }
 }
