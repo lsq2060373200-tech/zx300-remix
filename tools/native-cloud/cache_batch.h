@@ -4,7 +4,7 @@ enum cache_stage { CACHE_READY, CACHE_PAGE, CACHE_AUDIO, CACHE_PUBLISH, CACHE_ME
 static struct {
     struct native_job job;
     enum cache_stage stage;
-    bool running,stopping,loaded,pre_publish;
+    bool running,stopping,loaded,pre_publish,adopted;
     char playlist[20],path[512],quality[24],title[256];
     const char *status;
     unsigned offset,total,saved,skipped,failed,at;
@@ -44,6 +44,7 @@ static void batch_cleanup(void){
     native_remove_stream(batch.path);
     if(*batch.job.out)unlink(batch.job.out);
     if(*batch.job.err)unlink(batch.job.err);
+    batch.adopted=false;
     batch.stage=CACHE_READY;
 }
 static void batch_finish(const char *status){
@@ -185,8 +186,9 @@ static void batch_tick(void){
         if(batch.pre_publish){
             batch.pre_publish=false;
             if(batch_publish())return;
+            if(batch.adopted)batch_cleanup();
         }
-        batch.stage=CACHE_READY;batch.at++;
+        if(batch.stage==CACHE_MEDIA){batch.stage=CACHE_READY;batch.at++;}
     }
     if(batch.job.pid){
         int status=0;pid_t done=native_poll_child(batch.job.pid,&status);
@@ -236,6 +238,12 @@ static void batch_tick(void){
     char path[512];
     if(cache_ready(id,path,sizeof(path))){batch.skipped++;batch_companions();return;}
     snprintf(batch.title,sizeof(batch.title),"%s",nstr(song,"name"));
+    if(native_adopt_stream(id,batch.quality,batch.path,sizeof(batch.path))){
+        batch.adopted=true;
+        if(batch_prepare())return;
+        if(batch_publish())return;
+        batch_cleanup();
+    }
     if(!native_start_stream(&batch.job,batch.path,sizeof(batch.path),id,"batch")){
         batch_finish("network");return;
     }

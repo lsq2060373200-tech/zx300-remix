@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT. Shared service, included once per launcher.
  * Each app supplies its own storage roots and like lookup before use. */
+#include <dirent.h>
 #include "cache.h"
 #include "artwork_file.h"
 #include "playback_state.h"
@@ -262,14 +263,96 @@ static bool power_write(bool hold,const char *key){
 #include "decoder_transport.h"
 #include "playback_recovery.h"
 static cJSON*native_song(void){return cJSON_GetArrayItem(native.queue,native.index);}
+/* A finished, verified private stream already contains the bytes a manual
+ * download needs. The device's /contents filesystem does not support hard
+ * links, so copy the audio with its tiny state/quality sidecars under a
+ * batch-owned stream name. Only status==1 (full size + MD5 verified),
+ * quality-matched, regular files are accepted. Orphaned finished streams are
+ * eligible too, so a download can reuse a file left by an earlier playback. */
+static bool native_copy_file(const char *from,const char *to){
+ int in=open(from,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+ if(in<0)return false;
+ int out=open(to,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+ if(out<0){close(in);return false;}
+ char buf[65536];bool ok=true;
+ for(;;){
+  ssize_t n=read(in,buf,sizeof(buf));
+  if(n<0){if(errno==EINTR)continue;ok=false;break;}
+  if(!n)break;
+  ssize_t off=0;
+  while(off<n){ssize_t w=write(out,buf+off,(size_t)(n-off));
+   if(w<0){if(errno==EINTR)continue;ok=false;break;}off+=w;}
+  if(!ok)break;
+ }
+ if(close(in))ok=false;
+ if(close(out))ok=false;
+ if(!ok)unlink(to);
+ return ok;
+}
+static bool native_adopt_candidate(const char *source,const char *id,const char *quality,const char *target){
+ char prefix[96];snprintf(prefix,sizeof(prefix),NCACHE "/stream-%s-",id);
+ if(strncmp(source,prefix,strlen(prefix)))return false;
+ unsigned received=0,total=0;
+ if(native_stream_progress(source,&received,&total)!=1||!total||received!=total)return false;
+ struct stat st;if(lstat(source,&st)||!S_ISREG(st.st_mode)||st.st_size!=(off_t)total)return false;
+ cJSON *q=cache_source_info(source);if(!q)return false;
+ const char *requested=nstr(q,"requested");
+ bool quality_ok=requested&&*requested&&!strcmp(requested,quality);
+ cJSON_Delete(q);if(!quality_ok)return false;
+ char source_state[560],source_quality[560],target_state[560],target_quality[560];
+ snprintf(source_state,sizeof(source_state),"%s.state",source);
+ snprintf(source_quality,sizeof(source_quality),"%s.quality",source);
+ snprintf(target_state,sizeof(target_state),"%s.state",target);
+ snprintf(target_quality,sizeof(target_quality),"%s.quality",target);
+ unlink(target_state);unlink(target_quality);
+ if(!native_copy_file(source_state,target_state)||
+    !native_copy_file(source_quality,target_quality)||
+    !native_copy_file(source,target)){
+  unlink(target_state);unlink(target_quality);unlink(target);return false;
+ }
+ return true;
+}
+static bool native_adopt_stream(const char *id,const char *quality,char *out,size_t size){
+ if(!id||!*id||!quality||!*quality||!out||!size)return false;
+ char target[512];snprintf(target,sizeof(target),NCACHE "/stream-%s-%ld.mp3",id,(long)getpid());
+ char target_state[560],target_quality[560];
+ snprintf(target_state,sizeof(target_state),"%s.state",target);
+ snprintf(target_quality,sizeof(target_quality),"%s.quality",target);
+ unlink(target);unlink(target_state);unlink(target_quality);
+ const char *sources[2]={native.stream_path,native.prefetch_path};
+ const char *current=nstr(cJSON_GetArrayItem(native.queue,native.index),"id");
+ for(int i=0;i<2;i++){
+  const char *source=sources[i];
+  if(!source||!*source)continue;
+  if(i==0&&(!current||strcmp(current,id)))continue;
+  if(!strcmp(source,target))continue;
+  if(native_adopt_candidate(source,id,quality,target)){snprintf(out,size,"%s",target);return true;}
+ }
+ DIR *d=opendir(NCACHE);
+ if(!d)return false;
+ char prefix[96];snprintf(prefix,sizeof(prefix),"stream-%s-",id);
+ size_t plen=strlen(prefix);
+ struct dirent *e;
+ while((e=readdir(d))){
+  size_t n=strlen(e->d_name);
+  if(n<=plen+4||strncmp(e->d_name,prefix,plen)||strcmp(e->d_name+n-4,".mp3"))continue;
+  size_t digits=n-4-plen;
+  if(strspn(e->d_name+plen,"0123456789")!=digits)continue;
+  char source[600];snprintf(source,sizeof(source),NCACHE "/%s",e->d_name);
+  if(!strcmp(source,target))continue;
+  if(native_adopt_candidate(source,id,quality,target)){closedir(d);snprintf(out,size,"%s",target);return true;}
+ }
+ closedir(d);
+ return false;
+}
 #include "playback_companions.h"
 /* Browsing artwork has its own single worker. It must not replace the current
  * song's art job, metadata result, lyric revision or playback queue. */
 static bool native_thumbnail(const char*id){
  if(!artwork_key_valid(id)||native.jobs[4].pid||native.waiting||native.clearing)return false;
- bool album=id[0]=='a';
+ bool thumb=id[0]=='a'||id[0]=='s';
 #ifdef NETEASE_KEEP_SONGS
- if(album){
+ if(thumb){
   char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
   int fd=artwork_open(file,NULL,NULL);
   if(fd>=0){close(fd);media_notify(id,MEDIA_ART);return true;}
@@ -489,7 +572,7 @@ static void native_tick(void){
   bool ok=p>0&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
   if(i==4){
 #ifdef NETEASE_KEEP_SONGS
-   if(ok&&j->arg[0]=='a'&&artwork_key_valid(j->arg)){
+   if(ok&&(j->arg[0]=='a'||j->arg[0]=='s')&&artwork_key_valid(j->arg)){
     char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",j->arg);
     int art=artwork_open(file,NULL,NULL);
     if(art>=0){close(art);media_notify(j->arg,MEDIA_ART);}

@@ -132,6 +132,7 @@ Rectangle {
  property bool polling: false
  property bool opening: false
  property bool pending: false
+ property var actionQueue: []
  property var inflight: []
  // Old Qt can omit DONE on abort; release request state before aborting.
  Timer {interval:500;running:inflight.length>0;repeat:true;onTriggered:expireRequests(Date.now())}
@@ -158,7 +159,7 @@ Rectangle {
  ]
  function qualityName(id){for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)return qualityOptions[i].name;return id==="unknown"?"未提供音质等级":"默认音质";}
  function chooseQuality(id){
-  if(pending||requestedQuality)return;
+  if(requestedQuality)return;
   var valid=false;for(var i=0;i<qualityOptions.length;i++)if(qualityOptions[i].id===id)valid=true;if(!valid)return;
   if((sessionData.quality||"default")===id){showToast("已选择"+qualityName(id));return;}
   requestedQuality=id;action("quality",id);
@@ -563,7 +564,7 @@ Rectangle {
  function fetchThumbnail(track,t){
   if(!track)return false;
   var id=coverKey(track);
-  if(id===String(song.id)||thumbnailVersions[id]||!/^(?:a)?\d{1,18}$/.test(id)||
+  if(id===String(song.id)||thumbnailVersions[id]||!/^(?:[as])?\d{1,18}$/.test(id)||
      (track.artLocal===true&&!(imageRetries[id]>=2))||t<(thumbnailTried[id]||0))return false;
   if(!thumbnailTried[id]){
    if(thumbnailTrialOrder.length>=128)delete thumbnailTried[thumbnailTrialOrder.shift()];
@@ -578,7 +579,7 @@ Rectangle {
  }
  function fetchVisibleArtwork(){
   if(results.listBank&&(!results.coversAllowed||results.healthStalled))return;
-  if(!api||!visible||catalogJob||batchRunning||thumbnailPending||sessionData.thumbnailBusy||!networkConnected||player.waiting||
+  if(!api||!visible||pending||catalogJob||batchRunning||thumbnailPending||sessionData.thumbnailBusy||!networkConnected||player.waiting||
      (page!=="queue"&&listing==="playlists")||(song.id&&sessionData.artState==="loading"))return;
   var t=Date.now(),start=0,end=0;
   if(waveActive){
@@ -816,7 +817,7 @@ Rectangle {
  }
  function openApp(){
   if(opening)return;
-  outputMenu=false;volumeSeen=-1;volumeVisible=false;artRequested="";opening=true;
+  actionQueue=[];outputMenu=false;volumeSeen=-1;volumeVisible=false;artRequested="";opening=true;
   request("POST","open",{},function(code){
    opening=false;
    if(code!==202){notice="请先暂停 Sony 播放，再打开网易云音乐";return;}
@@ -875,7 +876,7 @@ Rectangle {
  }
  function closeApp(){
   if(closing)return;
-  closing=true;resetPoll();
+  closing=true;resetPoll();actionQueue=[];
   forgetTarget=null;cancelRestore();firstStatus=false;accountAfterConnect=false;cachePrompt=null;exitCacheSelection();closeAnalyzer();clearCacheConfirm=false;coverMode=false;loginPolling=false;keyboard=false;
   // Keep the Sony controls covered until the service confirms audio release.
   function finish(ok){
@@ -893,6 +894,22 @@ Rectangle {
   });
  }
  function action(cmd,arg,extra){
+  var body=extra||{};body.command=cmd;body.arg=arg||"";
+  var item={cmd:cmd,body:body};
+  if(pending){
+   if(cmd==="volume"||cmd==="seek"||cmd==="play"){
+    var kept=[];for(var i=0;i<actionQueue.length;i++)if(actionQueue[i].cmd!==cmd)kept.push(actionQueue[i]);
+    actionQueue=kept;
+   }
+   item.body=JSON.parse(JSON.stringify(body));
+   actionQueue=actionQueue.concat([item]);
+   return;
+  }
+  actionQueue=[];
+  dispatchAction(item);
+ }
+ function dispatchAction(item){
+  var cmd=item.cmd,body=item.body;
   if(["connect","disconnect","forget-phone","scan","select-phone","scan-headphones","select-headphone","audio-output","cancel"].indexOf(cmd)>=0)cancelRestore();
   if(cmd==="logout"||cmd==="login"||cmd==="verify")accountAfterConnect=false;
   if(cmd==="audio-output"||cmd==="scan-headphones"||cmd==="select-headphone"){accountAfterConnect=false;networkReturnPending=false;}
@@ -900,24 +917,28 @@ Rectangle {
   if(cmd==="disconnect"||cmd==="forget-phone"){accountAfterConnect=false;networkReturnPending=false;}
   var phoneRequest=phonePanel&&(cmd==="scan"||cmd==="select-phone"||cmd==="connect"||cmd==="disconnect");
   if(phoneRequest){phoneJob=cmd;notice="";}
-  var body=extra||{};body.command=cmd;body.arg=arg||"";pending=true;
+  pending=true;
   request("POST","action",body,function(code){
-   pending=false;
-   if(code===202){if(cmd==="sony-db-update"){notice="已开始在线刷新原生播放器曲库…";poll();return;}if(cmd==="cache-current"){notice="已开始缓存当前歌曲";poll();return;}if(cmd==="local-folder"&&listing==="local"&&page==="list")fetchLocal();poll();return;}
-   if(cmd==="daily"){
-    if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="每日推荐暂时不可用，请稍后重试";}
-    return;
+   try{
+    if(code===202){if(cmd==="sony-db-update"){notice="已开始在线刷新原生播放器曲库…";poll();return;}if(cmd==="cache-current"){notice="已开始缓存当前歌曲";poll();return;}if(cmd==="local-folder"&&listing==="local"&&page==="list")fetchLocal();poll();return;}
+    if(cmd==="daily"){
+     if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="每日推荐暂时不可用，请稍后重试";}
+     return;
+    }
+    if(cmd==="play"&&body.catalog&&code===409){notice="缓存目录已更新，请重新打开本地下载";return;}
+    if(phoneRequest){
+     if(phoneJob!==cmd)return;
+     phoneJob="";phoneTarget="";networkReturnPending=false;accountAfterConnect=false;
+     if(cmd==="scan"){phoneScanError=batchRunning?"请先停止批量缓存":"搜索未启动，请稍后重试";return;}
+    }
+    notice=cmd==="forget-phone"?"未能忽略热点，请检查当前手机和播放状态":batchRunning?"请先停止批量缓存再执行此操作":cmd==="delete-cache"?"正在写入缓存，请稍后再删除":cmd==="cache-batch"?"无法开始缓存，请检查网络和当前任务":"操作未完成，请稍后重试";
+    if(cmd==="connect")networkReturnPending=false;
+    if(cmd==="audio-output")requestedOutput="";if(cmd==="quality")requestedQuality="";
+    if(cmd==="scan-headphones"||(cmd==="audio-output"&&audioScanPending)){audioScanPending=false;scanState="error";scanError=notice;}
+   }finally{
+    if(actionQueue.length){var next=actionQueue[0];actionQueue=actionQueue.slice(1);dispatchAction(next);}
+    else pending=false;
    }
-   if(cmd==="play"&&body.catalog&&code===409){notice="缓存目录已更新，请重新打开本地下载";return;}
-   if(phoneRequest){
-    if(phoneJob!==cmd)return;
-    phoneJob="";phoneTarget="";networkReturnPending=false;accountAfterConnect=false;
-    if(cmd==="scan"){phoneScanError=batchRunning?"请先停止批量缓存":"搜索未启动，请稍后重试";return;}
-   }
-   notice=cmd==="forget-phone"?"未能忽略热点，请检查当前手机和播放状态":batchRunning?"请先停止批量缓存再执行此操作":cmd==="delete-cache"?"正在写入缓存，请稍后再删除":cmd==="cache-batch"?"无法开始缓存，请检查网络和当前任务":"操作未完成，请稍后重试";
-   if(cmd==="connect")networkReturnPending=false;
-   if(cmd==="audio-output")requestedOutput="";if(cmd==="quality")requestedQuality="";
-   if(cmd==="scan-headphones"||(cmd==="audio-output"&&audioScanPending)){audioScanPending=false;scanState="error";scanError=notice;}
   });
  }
  function syncSharedNetwork(s){
@@ -942,7 +963,12 @@ Rectangle {
  function art(id){return id && api ? api+"art/"+id+"?v="+artVersion(id)+"r"+(imageRetries[id]||0) : "";}
  function coverKey(track){
   if(!track||track.id===undefined||track.id===null||String(track.id)==="")return "";
-  return listing==="albums"?"a"+String(track.id):String(track.id);
+  var id=String(track.id);
+  if(page==="list"&&listing==="albums")return "a"+id;
+  if(page==="list"||page==="search"){
+   if(listing==="daily"||listing==="playlist"||listing==="album"||listing==="favorites"||listing==="search")return "s"+id;
+  }
+  return id;
  }
  function load(kind,title,id){cancelCatalog();catalogRefreshTried=false;go("list",title);listing=kind;playlistId=id||"";rows=[];offset=0;total=0;fetchRows();}
  readonly property bool dailyList:page==="list"&&listing==="daily"
@@ -951,7 +977,7 @@ Rectangle {
  property int dailyRequest:-1
  onDailyListChanged:if(!dailyList)dailyRequest=-1
  function openDaily(start){
-  if(dailyRequest>=0||pending||firstStatus||sessionData.busy){showToast("正在加载，请稍候");return;}
+  if(dailyRequest>=0||firstStatus||sessionData.busy){showToast("正在加载，请稍候");return;}
   if(!networkConnected){openSetting("connection");return;}
   if(clockNeedsSync){showToast("请先校准播放器时间");return;}
   if(loginState===8821){go("login","登录网易云");return;}
@@ -1327,7 +1353,7 @@ Rectangle {
    polling=false;
    if(!visible)return;
    resyncStatus=true;
-   if(code!==200){notice="连接暂时中断，正在重试";return;}
+   if(code!==200){if(!pending)notice="连接暂时中断，正在重试";return;}
    try{
     var state=JSON.parse(text);
     if(!hydrateQueue(state,base,pulse)){notice="状态读取失败";return;}
@@ -1649,7 +1675,7 @@ Rectangle {
    }
    Rectangle {x:338;y:16;width:88;height:46;radius:23;color:stopTap.pressed?menuPressed:menuSurface
     Text {anchors.centerIn:parent;color:primary;font.family:app.uiFont;font.pixelSize:18;text:batchRunning?"停止":"收起"}
-    MouseArea {id:stopTap;objectName:"CloudBatchStop";anchors.fill:parent;enabled:!pending;onClicked:app.action(batchRunning?"batch-stop":"batch-hide")}
+    MouseArea {id:stopTap;objectName:"CloudBatchStop";anchors.fill:parent;onClicked:app.action(batchRunning?"batch-stop":"batch-hide")}
    }
   }
   ListView {id:results;objectName:"CloudResults";x:0;y:page==="search"?78:app.showBatch?90:0;width:parent.width;height:parent.height-y-(app.selectingCache?106:0);clip:true;visible:page==="list"||page==="search"||(page==="network"||page==="headphones")||page==="queue";model:visible?app.rows.length:0;cacheBuffer:0;boundsBehavior:Flickable.StopAtBounds;flickDeceleration:1800;maximumFlickVelocity:2000;pixelAligned:true
@@ -1748,7 +1774,7 @@ Rectangle {
      color:dailyPlay.pressed?menuPressed:menuSurface;border.color:menuEdge;border.width:1
      Loader {x:14;y:11;width:22;height:22;active:parent.visible;sourceComponent:glyph;property string symbol:"play";property color ink:app.accent}
      Text {anchors.centerIn:parent;anchors.horizontalCenterOffset:12;font.family:app.uiFont;font.pixelSize:18;color:primary;text:total>20?"播放本页":"播放全部"}
-     MouseArea {id:dailyPlay;objectName:"CloudDailyPlay";anchors.fill:parent;enabled:dailyRequest<0&&!pending&&!sessionData.busy;onClicked:app.playAt(0)}
+     MouseArea {id:dailyPlay;objectName:"CloudDailyPlay";anchors.fill:parent;enabled:dailyRequest<0&&!sessionData.busy;onClicked:app.playAt(0)}
     }
     Rectangle {
      x:app.selectingCache?358:app.batchList?198:238;y:2;width:app.batchList?140:100;height:44;radius:22
@@ -1897,7 +1923,7 @@ Rectangle {
    footer:Item {width:results.width;visible:height>0;height:app.coverList?150:(page==="network"||page==="headphones"||paged)?80:0
     property bool paged:(page==="search"||page==="list")&&!app.cachedList&&!app.localList&&total>20
     Text {opacity:scanAgainHit.enabled?1:0.4;font.family:app.uiFont;visible:parent.paged||page==="network"||page==="headphones";anchors.horizontalCenter:parent.horizontalCenter;y:18;text:(page==="network"||page==="headphones")?(page==="headphones"?"重新扫描附近耳机":"重新扫描附近手机"):(offset+rows.length<total?"加载下一页":"返回第一页");color:accent;font.pixelSize:23}
-    MouseArea {id:scanAgainHit;objectName:"CloudScanAgain";anchors.fill:parent;enabled:page==="network"?!app.phoneControlsBusy:!pending&&!sessionData.busy&&!scanBusy&&dailyRequest<0&&(parent.paged||page==="headphones");onClicked:{if(page==="headphones")scanHeadphones();else if(page==="network")app.networkAction("scan");else if(app.dailyList)app.openDaily(offset+rows.length<total?offset+20:0);else{offset=offset+rows.length<total?offset+20:0;fetchRows();}}}
+    MouseArea {id:scanAgainHit;objectName:"CloudScanAgain";anchors.fill:parent;enabled:page==="network"?!app.phoneControlsBusy:page==="headphones"?(!pending&&!sessionData.busy&&!scanBusy):(!sessionData.busy&&!scanBusy&&dailyRequest<0&&parent.paged);onClicked:{if(page==="headphones")scanHeadphones();else if(page==="network")app.networkAction("scan");else if(app.dailyList)app.openDaily(offset+rows.length<total?offset+20:0);else{offset=offset+rows.length<total?offset+20:0;fetchRows();}}}
    }
   }
   Column {visible:page==="library";width:432;spacing:16
@@ -2106,7 +2132,7 @@ Rectangle {
         Text {x:18;y:44;width:348;font.family:app.uiFont;font.pixelSize:app.detailType;color:secondary;text:requestedQuality===modelData.id?"正在保存…":modelData.detail;wrapMode:Text.Wrap}
         Text {objectName:"CloudQualitySelected_"+modelData.id;x:386;y:23;font.family:app.uiFont;font.pixelSize:26;color:accent;text:"✓";visible:(sessionData.quality||"default")===modelData.id}
         Rectangle {x:18;y:83;width:396;height:1;color:line;visible:index<app.qualityOptions.length-1}
-        MouseArea {id:qualityHit;objectName:"CloudQuality_"+modelData.id;anchors.fill:parent;enabled:!pending&&!requestedQuality;onClicked:chooseQuality(modelData.id)}
+        MouseArea {id:qualityHit;objectName:"CloudQuality_"+modelData.id;anchors.fill:parent;enabled:!requestedQuality;onClicked:chooseQuality(modelData.id)}
        }
       }
      }
@@ -2188,7 +2214,7 @@ Rectangle {
     Rectangle {x:352;y:30;width:58;height:32;radius:16;color:app.sessionData.autoCache===false?menuEdge:accent
      Rectangle {x:app.sessionData.autoCache===false?2:28;y:2;width:28;height:28;radius:14;color:"white";Behavior on x {NumberAnimation{duration:150}}}
     }
-    MouseArea {id:autoCacheHit;objectName:"CloudAutoCacheToggle";anchors.fill:parent;enabled:!pending&&!sessionData.busy;onClicked:action("auto-cache",app.sessionData.autoCache===false?"1":"0")}
+    MouseArea {id:autoCacheHit;objectName:"CloudAutoCacheToggle";anchors.fill:parent;enabled:!sessionData.busy;onClicked:action("auto-cache",app.sessionData.autoCache===false?"1":"0")}
    }
    Rectangle {objectName:"CloudNextCacheEntry";width:432;height:92;radius:app.groupRadius;color:nextCacheHit.pressed?menuPressed:menuSurface;border.color:menuEdge;border.width:1
     Loader {x:18;y:30;width:30;height:30;sourceComponent:glyph;property string symbol:"queue";property color ink:accent}
@@ -2197,7 +2223,7 @@ Rectangle {
     Rectangle {x:352;y:30;width:58;height:32;radius:16;color:app.sessionData.nextCache===false?menuEdge:accent
      Rectangle {x:app.sessionData.nextCache===false?2:28;y:2;width:28;height:28;radius:14;color:"white";Behavior on x {NumberAnimation{duration:150}}}
     }
-    MouseArea {id:nextCacheHit;objectName:"CloudNextCacheToggle";anchors.fill:parent;enabled:!pending&&!sessionData.busy;onClicked:action("next-cache",app.sessionData.nextCache===false?"1":"0")}
+    MouseArea {id:nextCacheHit;objectName:"CloudNextCacheToggle";anchors.fill:parent;enabled:!sessionData.busy;onClicked:action("next-cache",app.sessionData.nextCache===false?"1":"0")}
    }
    Text {font.family:app.uiFont;x:18;width:396;text:"下载的歌曲保存在 "+app.folderLabel(sessionData.downloadFolder||"NetEase")+"；本地音乐使用独立文件夹，并按目录分专辑显示。更新 Sony 音乐库后，已下载歌曲也能在原厂播放器中找到。";color:secondary;font.pixelSize:app.detailType;wrapMode:Text.Wrap;lineHeight:1.26}
    Rectangle {objectName:"CloudSonyDbUpdate";width:432;height:64;radius:app.groupRadius;color:dbUpdateHit.pressed?menuPressed:menuSurface;border.color:menuEdge;border.width:1
@@ -2763,7 +2789,7 @@ Rectangle {
   });
  }
  onVisibleChanged:{if(analysisOpen&&visible===!!analysisSony)closeAnalyzer();if(!visible){
-  cancelCatalog();cacheFetchPending=false;cachePrompt=null;exitCacheSelection();
+  actionQueue=[];cancelCatalog();cacheFetchPending=false;cachePrompt=null;exitCacheSelection();
   history=[];if(rows.catalog)rows=[];
  }}
  Loader {

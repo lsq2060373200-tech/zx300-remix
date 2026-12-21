@@ -53,6 +53,11 @@ int main(void){
  assert(artwork("a123"));assert(downloads==1);
  assert(artwork("a456"));assert(downloads==2&&details==1);
  assert(!artwork("a"));assert(!artwork("a12x"));assert(downloads==2&&details==1);
+ meta("321","{\"al\":{\"picUrl\":\"http://p1.music.126.net/thumb.jpg\"}}");
+ assert(artwork("s321"));assert(downloads==3&&details==1);
+ assert(artwork("s321"));assert(downloads==3);
+ assert(artwork("s456"));assert(downloads==4&&details==2);
+ assert(!artwork("s"));assert(!artwork("s12x"));assert(downloads==4&&details==2);
  return 0;
 }
 '''

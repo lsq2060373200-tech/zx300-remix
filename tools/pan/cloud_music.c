@@ -334,8 +334,8 @@ static const char *cover_url(cJSON *song) {
 }
 static int artwork(const char *id) {
     if(!artwork_key_valid(id))return 0;
-    int album=id[0]=='a';
-    const char *songid=album?id+1:id;
+    int album=id[0]=='a',songthumb=id[0]=='s',thumb=album||songthumb;
+    const char *songid=thumb?id+1:id;
     char path[256],buf[16384],cover[2048]={0};
     snprintf(path,sizeof(path),CACHE "/%s.jpg",id);
     int fd=artwork_open(path,NULL,NULL);
@@ -369,7 +369,7 @@ static int artwork(const char *id) {
     CURLU *u=curl_url();char *host=NULL,*url=NULL;int ok=0;
     if(!src||!*src||!u||curl_url_set(u,CURLUPART_URL,src,0)||curl_url_get(u,CURLUPART_HOST,&host,0))goto done;
     size_t hn=strlen(host);if(hn<=14||strcmp(host+hn-14,".music.126.net"))goto done;
-    if(curl_url_set(u,CURLUPART_SCHEME,"https",0)||curl_url_set(u,CURLUPART_QUERY,album?"param=240y240":"param=480y480",0)||curl_url_get(u,CURLUPART_URL,&url,0))goto done;
+    if(curl_url_set(u,CURLUPART_SCHEME,"https",0)||curl_url_set(u,CURLUPART_QUERY,thumb?"param=240y240":"param=480y480",0)||curl_url_get(u,CURLUPART_URL,&url,0))goto done;
     /* Stream the response directly to scratch. Reject partial files before
      * publishing, without growing a second whole-image buffer in the worker. */
     char tmp[256];snprintf(path,sizeof(path),CACHE "/%s.jpg",id);snprintf(tmp,sizeof(tmp),CACHE "/%s.jpg.new",id);

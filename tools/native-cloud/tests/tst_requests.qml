@@ -5,14 +5,14 @@ Item {
  width:480;height:800
  Cloud.NativeCloud {
   id:app;visible:false
-  function createRequest(){var r={readyState:0,status:0,responseText:"",onreadystatechange:null,aborts:0,open:function(method,url){this.url=url;if(test.throwOpen)throw new Error("transport unavailable");},setRequestHeader:function(){},send:function(){},abort:function(){this.aborts++;},complete:function(code,text){this.status=code;this.responseText=text;this.readyState=4;if(this.onreadystatechange)this.onreadystatechange();}};test.requests.push(r);return r;}
+  function createRequest(){var r={readyState:0,status:0,responseText:"",onreadystatechange:null,aborts:0,open:function(method,url){this.url=url;if(test.throwOpen)throw new Error("transport unavailable");},setRequestHeader:function(){},send:function(body){this.body=body||"";},abort:function(){this.aborts++;},complete:function(code,text){this.status=code;this.responseText=text;this.readyState=4;if(this.onreadystatechange)this.onreadystatechange();}};test.requests.push(r);return r;}
   function ensureArt(){}
  }
  TestCase {
   id:test;name:"RequestRecovery";when:windowShown
   property var requests:[]
   property bool throwOpen:false
-  function init(){app.visible=false;app.expireRequests(Date.now()+60000);requests=[];throwOpen=false;app.polling=false;app.pending=false;app.opening=false;app.api="http://fixture/";app.notice="";app.backendNotice="";app.seen=1;app.lyricSeen=1;app.accountAfterConnect=false;app.sessionData={active:true,network:"disconnected",player:{volume:24},queue:[]};}
+  function init(){app.visible=false;app.actionQueue=[];app.expireRequests(Date.now()+60000);app.actionQueue=[];requests=[];throwOpen=false;app.polling=false;app.pending=false;app.opening=false;app.api="http://fixture/";app.notice="";app.backendNotice="";app.seen=1;app.lyricSeen=1;app.accountAfterConnect=false;app.sessionData={active:true,network:"disconnected",player:{volume:24},queue:[]};}
   function status(){return {active:true,revision:1,lyricRevision:1,network:"disconnected",message:"",player:{volume:24,running:true,elapsed:1500,song:{id:"12",name:"缓存歌曲",artist:"歌手",duration:10000}},queue:[]};}
   function frame(rev,lrc){
    var s=status();s.statusDelta=1;s.revision=rev;s.lyricRevision=lrc;
@@ -155,6 +155,30 @@ Item {
    requests[2].complete(200,"not-json");verify(app.visible);verify(!app.closing);
   }
   function test_action_timeout_releases_pending(){app.action("play","",{queue:[],index:0});verify(app.pending);app.expireRequests(Date.now()+13000);verify(!app.pending);compare(app.inflight.length,0);}
+  function test_action_queue_serializes_and_preserves_order(){
+   app.action("play","",{queue:[],index:0});compare(requests.length,1);verify(app.pending);
+   app.action("toggle","");compare(requests.length,1);compare(app.actionQueue.length,1);
+   requests[0].complete(202,"");compare(requests.length,2);verify(app.pending);
+   compare(JSON.parse(requests[1].body).command,"toggle");
+   requests[1].complete(202,"");verify(!app.pending);compare(app.actionQueue.length,0);
+  }
+  function test_queued_high_rate_actions_coalesce(){
+   app.action("play","",{queue:[],index:0});
+   app.action("volume","",{value:1});app.action("volume","",{value:2});
+   app.action("seek","",{value:10});app.action("seek","",{value:20});
+   compare(app.actionQueue.length,2);
+   requests[0].complete(202,"");compare(requests.length,2);
+   var volume=JSON.parse(requests[1].body);compare(volume.command,"volume");compare(volume.value,2);
+   requests[1].complete(202,"");compare(requests.length,3);
+   var seek=JSON.parse(requests[2].body);compare(seek.command,"seek");compare(seek.value,20);
+   requests[2].complete(202,"");verify(!app.pending);compare(app.actionQueue.length,0);
+  }
+  function test_action_timeout_advances_queue(){
+   app.action("play","",{queue:[],index:0});app.action("toggle","");
+   app.expireRequests(Date.now()+13000);compare(requests.length,2);verify(app.pending);
+   compare(JSON.parse(requests[1].body).command,"toggle");
+   requests[1].complete(202,"");verify(!app.pending);
+  }
   function test_error_clears_without_revision_change(){var s=status();s.message="音频输出失败，请返回后重试";app.consume(s);compare(app.notice,s.message);app.consume(status());compare(app.notice,"");compare(app.song.id,"12");app.notice="本地操作提示";app.consume(status());compare(app.notice,"本地操作提示");}
  }
 }

@@ -65,6 +65,7 @@ static pid_t native_spawn(const char *script,const char *cmd,const char *arg,con
 static int native_stream_progress(const char *p,unsigned *a,unsigned *b){(void)p;*a=*b=3;return 1;}
 static int cache_open(const char *p){(void)p;return -1;}
 static cJSON *cache_source_info(const char *p){(void)p;return NULL;}
+static bool native_adopt_stream(const char *id,const char *quality,char *out,size_t n){(void)id;(void)quality;(void)out;(void)n;return false;}
 static bool cache_directory(void){return false;}
 static bool cache_commit_unlocked(int fd,cJSON *song,unsigned total){(void)fd;(void)song;(void)total;return false;}
 static bool cache_ready(const char *id,char *key,size_t size){(void)key;(void)size;return !strcmp(id,"1");}
