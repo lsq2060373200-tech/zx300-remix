@@ -12,6 +12,15 @@ static bool cache_selection_valid(const cJSON *ids){
     }
     return true;
 }
+static void cache_remove_lyric(const char *audio){
+    const char *name=strrchr(audio,'/');
+    if(!name)return;
+    const char *dot=strrchr(name+1,'.');
+    if(!dot)return;
+    char sidecar[560];
+    int n=snprintf(sidecar,sizeof(sidecar),"%.*s.lrc",(int)(dot-audio),audio);
+    if(n>0&&(size_t)n<sizeof(sidecar))unlink(sidecar);
+}
 static bool cache_delete_one(const char *id){
     if(!cache_id(id))return false;
     cJSON *meta=cache_metadata(id);
@@ -60,6 +69,7 @@ static bool cache_delete_one(const char *id){
     if(ok)ok=!lstat(path,&current)&&S_ISREG(current.st_mode)&&
              current.st_dev==opened.st_dev&&current.st_ino==opened.st_ino&&
              current.st_size==opened.st_size&&!unlink(path);
+    if(ok&&strcmp(path,key))cache_remove_lyric(path);
     close(fd);
     if(!ok)return false;
     int a=unlink(state),b=unlink(record);

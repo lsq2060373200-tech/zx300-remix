@@ -37,6 +37,7 @@ Rectangle {
  }
  property var sessionData: ({player:{volume:31},queue:[]})
  property int lyricFontSize: 42
+ readonly property int lyricTranslationFontSize: Math.max(22, Math.round(lyricFontSize * 0.78))
  onSessionDataChanged: {if(sessionData&&typeof sessionData.lyricSize==="number"){var n=Math.max(28,Math.min(60,Math.round(sessionData.lyricSize)));if(n!==lyricFontSize)lyricFontSize=n;}}
  property string page: "home"
  property string pageTitle: "网易云音乐"
@@ -2374,7 +2375,7 @@ Rectangle {
   Text {id:playerLyricTranslation;objectName:"CloudPlayerLyricTranslation";x:34;y:529;width:412;height:20
    visible:playerLyric.visible&&!!playerLyric.translation
    text:playerLyric.translation
-   font.family:app.uiFont;font.pixelSize:16;color:"#b3ffffff";textFormat:Text.PlainText
+   font.family:app.uiFont;font.pixelSize:18;color:"#b3ffffff";textFormat:Text.PlainText
    elide:Text.ElideRight;maximumLineCount:1;verticalAlignment:Text.AlignVCenter
   }
   Rectangle {id:playerMore;x:394;y:452;width:50;height:50;radius:25;color:menuSurface
@@ -2436,7 +2437,7 @@ Rectangle {
        Behavior on y {enabled:app.visible&&page==="lyrics"&&!lyricEntering&&!lyricAnimating;NumberAnimation {duration:420;easing.type:Easing.OutCubic}}
       }
      }
-     Text {objectName:"CloudLyricTranslationRow"+index;font.family:app.uiFont;visible:!!modelData.translation;width:360;text:modelData.translation||"";textFormat:Text.PlainText;color:"#b3ffffff";font.pixelSize:Math.max(18,Math.round(app.lyricFontSize*0.68));wrapMode:Text.Wrap}
+     Text {objectName:"CloudLyricTranslationRow"+index;font.family:app.uiFont;visible:!!modelData.translation;width:360;text:modelData.translation||"";textFormat:Text.PlainText;color:"#b3ffffff";font.pixelSize:app.lyricTranslationFontSize;wrapMode:Text.Wrap}
     }
         MouseArea {anchors.fill:parent;onClicked:{lyricReturn.stop();lyricFollowing=true;action("seek","",{value:Math.round(modelData.at)});}}
    }

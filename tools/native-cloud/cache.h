@@ -100,7 +100,7 @@ static bool cache_commit_unlocked(int source,const cJSON*song,unsigned bytes){
                    cJSON_GetStringValue(cJSON_GetObjectItem(j,"name")),bytes,name);
  if(ok&&name[0]){
    library_download_root(root,sizeof(root),library_download_current());
-   ok=library_sidecars(root,name,id);
+   ok=library_lyric_sidecar(root,name,id);
  }
  if(close(out))ok=false;
  if(ok){

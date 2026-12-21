@@ -149,7 +149,7 @@ static bool library_lrc_copy(const char *src,const char *dst){
     free(normalized);free(raw);
     return ok;
 }
-static bool library_sidecars(const char *root,const char *name,const char *id){
+static bool library_lyric_sidecar(const char *root,const char *name,const char *id){
     char stem[LIBRARY_NAME_SIZE],src[512],dst[1024];
     library_stem(name,stem,sizeof(stem));
     bool ok=true;

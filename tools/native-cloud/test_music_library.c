@@ -60,8 +60,8 @@ int main(void){
  fixture(NCACHE "/901.lrc","[00:01.000]第一句\n[00:02.5]第二句\n");
  thumbnail_fixture(NCACHE "/901.jpg");
  assert(!mkdir("./lyric-root",0700));
- assert(library_sidecars("./lyric-root","Test Song","901"));
- assert(!access("./lyric-root/Test Song.jpg",F_OK));
+ assert(library_lyric_sidecar("./lyric-root","Test Song","901"));
+ assert(access("./lyric-root/Test Song.jpg",F_OK));
  char lyric_sidecar[128]={0};int lyric_fd=open("./lyric-root/Test Song.lrc",O_RDONLY);
  assert(lyric_fd>=0&&read(lyric_fd,lyric_sidecar,sizeof(lyric_sidecar)-1)>0);close(lyric_fd);
  assert(!strcmp(lyric_sidecar,"[00:01.00]第一句\n[00:02.50]第二句\n"));
@@ -115,6 +115,21 @@ int main(void){
  assert(!access(LIBRARY_DIR "/歌手 - a_b.flac",F_OK));
  assert(!access(LIBRARY_DIR "/mine.mp3",F_OK)&&!access(NCACHE "/account.json",F_OK));
  check_cached_playback();
+ {
+  fixture("sidecar-song","\xff\xfb\x90\x64test");
+  fixture(NCACHE "/990.lrc","[00:01.000]歌词\n");
+  int sf=open("sidecar-song",O_RDONLY);assert(sf>=0);
+  cJSON *sj=cJSON_Parse("{\"name\":\"SidecarLyrics\",\"artist\":\"Artist\",\"id\":\"990\"}");
+  assert(sj&&cache_commit(sf,sj,8));close(sf);cJSON_Delete(sj);
+  assert(!access(LIBRARY_DIR "/Artist - SidecarLyrics.mp3",F_OK));
+  assert(!access(LIBRARY_DIR "/Artist - SidecarLyrics.lrc",F_OK));
+  cJSON *one=cJSON_Parse("[\"990\"]");
+  cJSON *deleted=cache_delete_selected(one,0,"","");
+  assert(deleted&&nint(deleted,"removed")==1&&!nint(deleted,"failed"));
+  assert(access(LIBRARY_DIR "/Artist - SidecarLyrics.mp3",F_OK));
+  assert(access(LIBRARY_DIR "/Artist - SidecarLyrics.lrc",F_OK));
+  cJSON_Delete(deleted);cJSON_Delete(one);
+ }
  puts("Music library persistence, collisions, offline lookup and scoped cleanup passed");
  return 0;
 }
