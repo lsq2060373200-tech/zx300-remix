@@ -479,12 +479,10 @@ Rectangle {
  readonly property color secondary:"#cbc8d8"
  readonly property color line:"#21ffffff"
  readonly property color accent:"#9ce5d3"
- readonly property color surface:menuSurface
  readonly property color muted:"#b2adbf"
  function deviceFont(){var families=Qt.fontFamilies();for(var i=0;i<families.length;i++)if(families[i]==="DFHeiW5-A-SONY")return families[i];return "sans-serif";}
  FontLoader {id:completeFont;source:deviceFont()==="DFHeiW5-A-SONY"?"file:///system/vendor/sony/fonts-zx300/NotoSansCJKsc-Regular.otf":""}
  property string uiFont:completeFont.status===FontLoader.Ready?completeFont.name:deviceFont()
- property int textSize: 24
  property var song: sessionData.player && sessionData.player.song ? sessionData.player.song : ({id:"",name:"尚未播放",artist:"选择一首歌曲",duration:0})
  property var player: sessionData.player || ({volume:31})
  property bool coverMode: false
@@ -493,10 +491,9 @@ Rectangle {
  property int popupVolume: 31
  property string artRequested: ""
  property double artRequestedAt:0
- property string badArtSeen: ""
  property var imageRetries:({})
  property var imageRetryQueue:[]
- function queueArtRetry(id){id=String(id||"");if(!/^\d+$/.test(id)||(imageRetries[id]||0)>=2||imageRetryQueue.indexOf(id)>=0||imageRetryQueue.length>=20)return;imageRetryQueue=imageRetryQueue.concat([id]);}
+ function queueArtRetry(id){id=String(id||"");if(!/^(?:[as])?\d{1,18}$/.test(id)||(imageRetries[id]||0)>=2||imageRetryQueue.indexOf(id)>=0||imageRetryQueue.length>=20)return;imageRetryQueue=imageRetryQueue.concat([id]);}
  function cancelArtRetry(id){
   var index=imageRetryQueue.indexOf(String(id));if(index<0)return;
   var queue=imageRetryQueue.slice();queue.splice(index,1);imageRetryQueue=queue;

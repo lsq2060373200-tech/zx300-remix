@@ -66,6 +66,11 @@ static void album_cover_store(const char *id,const char *url){
     if(mkdir(ALBUM_META,0700)&&errno!=EEXIST)return;
     char path[256],tmp[288];
     snprintf(path,sizeof(path),ALBUM_META "/%s.cover",id);
+    int old=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
+    if(old>=0){
+        char before[1025];ssize_t n=read(old,before,sizeof(before)-1);close(old);
+        if(n==(ssize_t)strlen(url)&&!memcmp(before,url,(size_t)n))return;
+    }
     snprintf(tmp,sizeof(tmp),"%s.%ld",path,(long)getpid());
     int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
     bool ok=fd>=0&&write(fd,url,strlen(url))==(ssize_t)strlen(url);
@@ -391,9 +396,6 @@ done:
 /* Album artist and album-level tags are missing from search/list rows. Look
  * them up once while a song is downloaded and cache the album object so a
  * whole album needs only one lookup. Failure never blocks the audio download. */
-#ifndef ALBUM_META
-#define ALBUM_META "/data/rockbox-zx300/cloud-albums"
-#endif
 static const cJSON *album_object(const cJSON *song){
     const cJSON *al=cJSON_GetObjectItemCaseSensitive(song,"al");
     return cJSON_IsObject(al)?al:cJSON_GetObjectItemCaseSensitive(song,"album");

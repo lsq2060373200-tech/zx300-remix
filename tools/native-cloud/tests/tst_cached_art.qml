@@ -221,5 +221,10 @@ Item {
    var cover=item("CloudCatalogCover");verify(!!cover);
    verify(String(cover.targetArt).indexOf("id="+app.rows[0].id)>=0);
   }
+  function test_art_retry_accepts_thumbnail_keys(){
+   app.imageRetries={};app.imageRetryQueue=[];
+   app.queueArtRetry("a123");app.queueArtRetry("s456");
+   compare(app.imageRetryQueue.length,2);
+  }
  }
 }
