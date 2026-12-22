@@ -26,10 +26,8 @@
 #define CA_FLAG "/contents/zx300-dsee-cloud/r257/enabled"
 #define CA_FX_DN CA_DIR "/dn"
 #define CA_FX_EQ CA_DIR "/eq"
-#define CA_FX_VPT CA_DIR "/vpt"
 #define CA_FX_DC CA_DIR "/dc"
 #define CA_FX_VINYL CA_DIR "/vinyl"
-#define CA_FX_VPTMODE CA_DIR "/vpt_mode"
 #define CA_FX_DCTYPE CA_DIR "/dc_type"
 #define CA_FX_VINYLTYPE CA_DIR "/vinyl_type"
 #define CA_FX_DSEEMODE CA_DIR "/dsee_mode"
@@ -134,14 +132,13 @@ static void ca_http_tick(uint64_t now){
   char *kp=strstr(ca_http_request,"kind=");char *vp=strstr(ca_http_request,"value=");
   if(kp&&vp){
    char kind[16]={0};sscanf(kp+5,"%15[^& \r\n]",kind);int v=atoi(vp+6);
-   if(!strcmp(kind,"vpt")){if(v<1)v=1;if(v>4)v=4;ca_type_set(CA_FX_VPTMODE,v);}
-   else if(!strcmp(kind,"dc")){if(v<1)v=1;if(v>6)v=6;ca_type_set(CA_FX_DCTYPE,v);}
+   if(!strcmp(kind,"dc")){if(v<1)v=1;if(v>6)v=6;ca_type_set(CA_FX_DCTYPE,v);}
    else if(!strcmp(kind,"vinyl")){if(v<1)v=1;if(v>4)v=4;ca_type_set(CA_FX_VINYLTYPE,v);}
    else if(!strcmp(kind,"dsee")){if(v<1)v=1;if(v>5)v=5;ca_type_set(CA_FX_DSEEMODE,v);}
   }
-  int vpt=ca_type_get(CA_FX_VPTMODE,3),dc=ca_type_get(CA_FX_DCTYPE,2);
+  int dc=ca_type_get(CA_FX_DCTYPE,2);
   int vinyl=ca_type_get(CA_FX_VINYLTYPE,2),dsee=ca_type_get(CA_FX_DSEEMODE,1);
-  char body[160];int m=snprintf(body,sizeof body,"{\"vptMode\":%d,\"dcFilter\":%d,\"vinylType\":%d,\"dseeMode\":%d}\n",vpt,dc,vinyl,dsee);
+  char body[160];int m=snprintf(body,sizeof body,"{\"dcFilter\":%d,\"vinylType\":%d,\"dseeMode\":%d}\n",dc,vinyl,dsee);
   char reply[256];int len=snprintf(reply,sizeof reply,"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",m,body);
   if(len>0&&len<(int)sizeof reply)(void)send(ca_http_client,reply,(size_t)len,MSG_DONTWAIT|MSG_NOSIGNAL);
   ca_http_drop();return;
@@ -150,15 +147,12 @@ static void ca_http_tick(uint64_t now){
   char *d=strstr(ca_http_request,"dn=");char *e=strstr(ca_http_request,"eq=");
   if(d)ca_flag_set(CA_FX_DN,d[3]=='1');
   if(e)ca_flag_set(CA_FX_EQ,e[3]=='1');
-  char *v=strstr(ca_http_request,"vpt=");
   char *p=strstr(ca_http_request,"dc=");char *y=strstr(ca_http_request,"vinyl=");
-  if(v)ca_flag_set(CA_FX_VPT,v[4]=='1');
    if(p)ca_flag_set(CA_FX_DC,p[3]=='1');
   if(y)ca_flag_set(CA_FX_VINYL,y[6]=='1');
   int dn=access(CA_FX_DN,F_OK)==0,eq=access(CA_FX_EQ,F_OK)==0;
-  int vpt=access(CA_FX_VPT,F_OK)==0;
   int dc=access(CA_FX_DC,F_OK)==0,vinyl=access(CA_FX_VINYL,F_OK)==0;
-  char body[96];int m=snprintf(body,sizeof body,"{\"dn\":%d,\"eq\":%d,\"vpt\":%d,\"dc\":%d,\"vinyl\":%d}\n",dn,eq,vpt,dc,vinyl);
+  char body[96];int m=snprintf(body,sizeof body,"{\"dn\":%d,\"eq\":%d,\"dc\":%d,\"vinyl\":%d}\n",dn,eq,dc,vinyl);
   char reply[256];int len=snprintf(reply,sizeof reply,"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s",m,body);
   if(len>0&&len<(int)sizeof reply)(void)send(ca_http_client,reply,(size_t)len,MSG_DONTWAIT|MSG_NOSIGNAL);
   ca_http_drop();return;
@@ -177,7 +171,7 @@ static void ca_publish(unsigned mode,int force){
  if(!force&&now>=ca_status_at&&now-ca_status_at<500){ca_http_tick(now);return;}
  ca_status_at=now;char line[768];
  int eq[10];ca_eq_get(eq);
- int n=snprintf(line,sizeof line,"{\"mode\":%u,\"sourceRate\":%u,\"kbps\":%u,\"outputRate\":%u,\"enabled\":%d,\"dn\":%d,\"eq\":%d,\"vpt\":%d,\"dc\":%d,\"vinyl\":%d,\"vptMode\":%d,\"dcFilter\":%d,\"vinylType\":%d,\"dseeMode\":%d,\"eqBands\":[%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]}\n",mode,ca_source_rate,ca_source_kbps,ca_hw_rate,access(CA_FLAG,F_OK)==0,access(CA_FX_DN,F_OK)==0,access(CA_FX_EQ,F_OK)==0,access(CA_FX_VPT,F_OK)==0,access(CA_FX_DC,F_OK)==0,access(CA_FX_VINYL,F_OK)==0,ca_type_get(CA_FX_VPTMODE,3),ca_type_get(CA_FX_DCTYPE,2),ca_type_get(CA_FX_VINYLTYPE,2),ca_type_get(CA_FX_DSEEMODE,1),eq[0],eq[1],eq[2],eq[3],eq[4],eq[5],eq[6],eq[7],eq[8],eq[9]);
+ int n=snprintf(line,sizeof line,"{\"mode\":%u,\"sourceRate\":%u,\"kbps\":%u,\"outputRate\":%u,\"enabled\":%d,\"dn\":%d,\"eq\":%d,\"dc\":%d,\"vinyl\":%d,\"dcFilter\":%d,\"vinylType\":%d,\"dseeMode\":%d,\"eqBands\":[%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]}\n",mode,ca_source_rate,ca_source_kbps,ca_hw_rate,access(CA_FLAG,F_OK)==0,access(CA_FX_DN,F_OK)==0,access(CA_FX_EQ,F_OK)==0,access(CA_FX_DC,F_OK)==0,access(CA_FX_VINYL,F_OK)==0,ca_type_get(CA_FX_DCTYPE,2),ca_type_get(CA_FX_VINYLTYPE,2),ca_type_get(CA_FX_DSEEMODE,1),eq[0],eq[1],eq[2],eq[3],eq[4],eq[5],eq[6],eq[7],eq[8],eq[9]);
  if(n<=0||n>=(int)sizeof line)return;
  memcpy(ca_http_json,line,(size_t)n+1);ca_http_tick(now);
 }
@@ -271,7 +265,9 @@ static int ca_storage_ready(void){
 }
 static void ca_begin(unsigned fs,unsigned bytes){
  ca_close();if(ca_abandoned)return;memset(&ca,0,sizeof ca);ca.fd=ca.pid=ca.lockfd=-1;ca.fs=fs;ca.bytes=bytes;ca.id=bytes==2?2:3;
- if(!ca_storage_ready()||access(CA_SHADOW,F_OK)||(fs!=44100&&fs!=48000)||(bytes!=2&&bytes!=4))return;
+ /* The legacy shadow marker is advisory only: the worker must always run
+  * so isolation can bypass the native DMP chain even when DSEE is off. */
+ if(!ca_storage_ready()||(fs!=44100&&fs!=48000)||(bytes!=2&&bytes!=4))return;
  ca.lockfd=open(CA_DIR "/session.lock",O_RDWR|O_CREAT|O_CLOEXEC|O_NOFOLLOW,0600);
  if(ca.lockfd<0)return;if(flock(ca.lockfd,LOCK_EX|LOCK_NB)){close(ca.lockfd);return;}
  int pending=0;if(ca_state_read(&ca.failures,&pending)){close(ca.lockfd);return;}
@@ -307,7 +303,7 @@ static int ca_emit(unsigned n){
   have=r257_wet_get(tag,wet);pthread_mutex_unlock(&ca.lock);
  }
  int32_t s32[CA_N*8];
- /* No C-side attenuation/pad.  The stale native DMP effects (VPT/DSEECUST/
+ /* No C-side attenuation/pad.  The stale native DMP effects (DSEECUST/
   * DC/Vinyl/EQ10) were the cause of the louder all-off path; the worker now
   * clears them when the cloud switches are off.  Keep the C path level raw. */
  float master_pad=1.f;
@@ -335,8 +331,8 @@ static int ca_submit(void *data,unsigned frames){
 }
 static int ca_finish(void){if(!ca.started||ca_abandoned||!ca.live)return 0;return ca_flush(ca.accepted);}
 static uint64_t ca_unplayed(uint64_t hardware){return ca.started&&!ca_abandoned&&ca.live?(hardware/4+(hardware%4!=0))+ca.accepted-ca.emitted:hardware;}
-/* Normal cloud-process exit restores the DMP snapshot saved by the worker
- * (Wampy/native effects + Direct Source state) after the worker has stopped. */
+/* Restore the DMP snapshot saved by the worker.  Called when cloud audio
+ * pauses/stops and at process exit; the worker must be stopped first. */
 static void ca_restore_dmp(void){
  if(access(CA_DMP_SAVED,F_OK)!=0)return;
  pid_t p=fork();

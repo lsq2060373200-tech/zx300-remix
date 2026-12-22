@@ -12,7 +12,7 @@ import shlex
 import tempfile
 
 from .archive import inspect, file_sha
-from .layout import WAMPY, APPCFG, WAMPY_SHA256
+from .layout import WAMPY, APPCFG, QEGLFS, QEGLFS_WAMPY_SHA256, QEGLFS_STOCK_SHA256, WAMPY_SHA256
 from .transaction import script, B
 from .services import stop_wampy_script
 from device_text import write_lf
@@ -57,12 +57,13 @@ def receipt_for(d, bundle, root, model):
     require(r.get('model_id')==model and r.get('device_sha256')==sha(d.prefix[-1].encode()), 'Receipt belongs to another player')
     require(r.get('bundle_sha256')==file_sha(bundle), 'Original full bundle bytes changed; retain the original prepared ZIP')
     require(r.get('backup')=='/contents/ZX300-Remix-Backups/'+r['transaction'], 'Invalid original device backup path')
-    require(isinstance(r.get('originals'),dict) and set(r['originals'])=={'wampy','appcfg'}, 'Invalid original backup inventory')
+    require(isinstance(r.get('originals'),dict) and set(r['originals'])=={'wampy','appcfg','qeglfs'}, 'Invalid original backup inventory')
     for name, digest in r['originals'].items():
         require(isinstance(digest,str) and re.fullmatch('[0-9a-f]{64}',digest), 'Invalid original checksum')
         p = root/name
         require(p.is_file() and not p.is_symlink() and file_sha(p)==digest, 'Original host entry backup changed')
     require(r['originals']['wampy']==WAMPY_SHA256, 'Original Wampy is not the pinned bootstrap')
+    require(r['originals']['qeglfs']==QEGLFS_WAMPY_SHA256, 'Original libqeglfs is not the Wampy bootstrap library')
     return r
 
 
@@ -74,6 +75,7 @@ def completed(d, m, r, root):
     expected.update({r['backup']+'/'+n:h for n,h in r['originals'].items()})
     expected[STATE+'/receipt.json'] = sha(json.dumps(r).encode())
     expected['/'+WAMPY+'.zx300-original'] = r['originals']['wampy']
+    expected['/'+QEGLFS] = QEGLFS_STOCK_SHA256
     original = (root/'appcfg').read_bytes()
     # Matches BusyBox sed, including preserving the original final newline.
     expected['/'+APPCFG] = sha(b'\n'.join(b'command: ZX300NativeUI' if line==b'command: HgrmMediaPlayerApp' else line for line in original.split(b'\n')))
@@ -86,7 +88,8 @@ def guards(stage, r, m):
     paths = [stage+'/payload/'+n for n in m['files']]
     sums = ''.join(s['sha256']+'  payload/'+n+'\n' for n,s in m['files'].items()).encode()
     expected = {stage+'/payload.sha256':sha(sums), stage+'/receipt.json':sha(json.dumps(r).encode()),
-                '/'+WAMPY:r['originals']['wampy'], '/'+APPCFG:r['originals']['appcfg']}
+                '/'+WAMPY:r['originals']['wampy'], '/'+APPCFG:r['originals']['appcfg'],
+                '/'+QEGLFS:r['originals']['qeglfs']}
     text = 'test ! -L "$STATE" && test ! -L "$BACKUP" && test ! -L "$STAGE"\n'
     text += 'test -d "$STAGE/payload" && test ! -L "$STAGE/payload"\n'
     text += 'test -z "$($B find "$STAGE/payload" ! -type d ! -type f)"\n'

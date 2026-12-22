@@ -86,7 +86,8 @@ static bool native_job_start(int slot,const char *kind,const char *verb,const ch
  struct native_job*j=&native.jobs[slot];if(j->pid)return false;
  snprintf(j->kind,sizeof(j->kind),"%s",kind);snprintf(j->arg,sizeof(j->arg),"%s",arg);
  snprintf(j->out,sizeof(j->out),NROOT "/job%d.out",slot);snprintf(j->err,sizeof(j->err),NROOT "/job%d.err",slot);
- j->pid=native_spawn(network?BASE "/network/networkctl.sh":BASE "/network/worker.sh",verb,arg,j->out,j->err);
+ const char *script=network?(strncmp(kind,"wifi-",5)==0?BASE "/network/wifictl.sh":BASE "/network/networkctl.sh"):BASE "/network/worker.sh";
+ j->pid=native_spawn(script,verb,arg,j->out,j->err);
  if(j->pid<0){j->pid=0;return false;}return true;
 }
 static void native_remove_stream(char *path){

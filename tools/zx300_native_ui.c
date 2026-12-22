@@ -23,6 +23,15 @@ int main(int argc,char **argv) {
         int n=snprintf(preload,sizeof(preload),"%s/system/vendor/sony/lib/libzx300_pacing.so%s%s",gate,old&&*old?":":"",old?old:"");
         if(n>0&&(size_t)n<sizeof(preload))setenv("LD_PRELOAD",preload,1);
     }
+    if(access("/system/vendor/rockbox-zx300/libremix_qml_probe.so",R_OK)==0) {
+        const char *probe="/system/vendor/rockbox-zx300/libremix_qml_probe.so";
+        const char *old=getenv("LD_PRELOAD");
+        if(!old||!strstr(old,probe)) {
+            char preload[2048];
+            int n=snprintf(preload,sizeof(preload),"%s%s%s",old&&*old?old:"",old&&*old?":":"",probe);
+            if(n>0&&(size_t)n<sizeof(preload))setenv("LD_PRELOAD",preload,1);
+        }
+    }
     argv[0]="HgrmMediaPlayerApp";
     execv(original,argv);
     perror("Sony UI exec");return 127;

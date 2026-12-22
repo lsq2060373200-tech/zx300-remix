@@ -105,8 +105,9 @@ class Transactions(unittest.TestCase):
    (r/'proc/cmdline').write_text('icx_pm_helper.icx_modelid='+('0x10000000' if bad_model else '0x23000006')+' rest\n')
    (r/'proc/asound/card0/pcm0p/sub0/status').write_text('closed\n')
    (r/'init.wampy.rc').write_text('service wampy /bin/logwrapper '+str(r)+'/'+l.WAMPY+'\n  oneshot\n')
-   for n,data in [(l.WAMPY,b'original-wampy'),(l.APPCFG,b'name: HgrmMediaPlayerApp\ncommand: HgrmMediaPlayerApp\n')]:
+   for n,data in [(l.WAMPY,b'original-wampy'),(l.APPCFG,b'name: HgrmMediaPlayerApp\ncommand: HgrmMediaPlayerApp\n'),(l.QEGLFS,b'original-qeglfs')]:
     p=r/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+   p=r/l.QEGLFS_VENDOR;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'stock-qeglfs')
    original={n:(r/n).read_bytes() for n in l.ORIGINALS}
    stage=r/'contents/stage';stage.mkdir();(stage/'receipt.json').write_text('{}')
    names=[n+'/fixture' for n in l.ROOTS]+l.SYSTEM_FILES+[l.WAMPY];m={'files':{}}
@@ -114,7 +115,7 @@ class Transactions(unittest.TestCase):
     p=stage/'payload'/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'new');m['files'][n]={'sha256':a.sha(b'new'),'mode':493,'size':3}
    (stage/'payload.sha256').write_text(''.join(a.sha(b'new')+'  payload/'+n+'\n' for n in names))
    def run(rollback=False):
-    with patch.object(t,'HASHES',{}),patch.object(t,'RADIO_MD5',{}),patch.object(t,'WAMPY_SHA256',a.sha(b'original-wampy')):s=t.script('/contents/stage','/contents/backup',m,rollback)
+    with patch.object(t,'HASHES',{}),patch.object(t,'RADIO_MD5',{}),patch.object(t,'WAMPY_SHA256',a.sha(b'original-wampy')),patch.object(t,'QEGLFS_WAMPY_SHA256',a.sha(b'original-qeglfs')),patch.object(t,'QEGLFS_STOCK_SHA256',a.sha(b'stock-qeglfs')):s=t.script('/contents/stage','/contents/backup',m,rollback)
     s=s.replace(t.B,'__BB__').replace('/payload/system','/payload/__SYSREL__').replace('/payload/contents','/payload/__CONTREL__')
     mapping={p:'__PATH'+str(i)+'__' for i,p in enumerate(['/system','/contents','/data','/proc','/tmp','/init.wampy.rc'])}
     for p,k in mapping.items():s=s.replace(p,k)
@@ -126,12 +127,13 @@ class Transactions(unittest.TestCase):
    result=run();self.assertEqual(result.returncode==0,not(fail or bad_model),result.stdout+result.stderr)
    if bad_model:self.assertFalse((r/'contents/backup').exists());return
    self.assertIn('remount,ro',(r/'mount.log').read_text());self.assertTrue((r/'data/zx300-remix-first.lock').is_file())
-   for n,label in [(l.WAMPY,'wampy'),(l.APPCFG,'appcfg')]:self.assertEqual((r/'contents/backup'/label).read_bytes(),original[n])
+   for n,label in [(l.WAMPY,'wampy'),(l.APPCFG,'appcfg'),(l.QEGLFS,'qeglfs')]:self.assertEqual((r/'contents/backup'/label).read_bytes(),original[n])
    if fail:
     for n in l.ORIGINALS:self.assertEqual((r/n).read_bytes(),original[n])
     self.assertFalse((r/'data/rockbox-zx300/enabled').exists())
    else:
     self.assertTrue((r/'data/zx300-remix-first/complete').exists());self.assertIn(b'ZX300NativeUI',(r/l.APPCFG).read_bytes())
+    self.assertEqual((r/l.QEGLFS).read_bytes(),b'stock-qeglfs')
    # Rollback works both after successful install and a partial activation.
    user=r/'contents/.astrapod-zx300/cloud/my-music.mp3';user.parent.mkdir(parents=True,exist_ok=True);user.write_bytes(b'user')
    account=r/'data/rockbox-zx300/account';account.parent.mkdir(parents=True,exist_ok=True);account.write_bytes(b'private')

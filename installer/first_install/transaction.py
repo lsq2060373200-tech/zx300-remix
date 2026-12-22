@@ -1,5 +1,5 @@
 """Build a fixed, device-local installation transaction; no boot/NVP writes."""
-from .layout import ROOTS,SYSTEM_FILES,WAMPY,APPCFG,HASHES,WAMPY_SHA256,RADIO_MD5
+from .layout import ROOTS,SYSTEM_FILES,WAMPY,APPCFG,QEGLFS,QEGLFS_VENDOR,QEGLFS_WAMPY_SHA256,QEGLFS_STOCK_SHA256,HASHES,WAMPY_SHA256,RADIO_MD5
 from .services import stop_wampy_script
 B='/system/xbin/busybox'
 
@@ -31,7 +31,8 @@ cleanup() {{
    if test "$mounted" = 0; then $B mount -o remount,rw /system && mounted=1 || rc=1; fi
    $B cp -p "$BACKUP/wampy" /{WAMPY}.remix-restore && $B mv /{WAMPY}.remix-restore /{WAMPY} || rc=1
    $B cp -p "$BACKUP/appcfg" /{APPCFG}.remix-restore && $B mv /{APPCFG}.remix-restore /{APPCFG} || rc=1
-   $B chmod 755 /{WAMPY}; $B chmod 644 /{APPCFG}
+   $B cp -p "$BACKUP/qeglfs" /{QEGLFS}.remix-restore && $B mv /{QEGLFS}.remix-restore /{QEGLFS} || rc=1
+   $B chmod 755 /{WAMPY}; $B chmod 644 /{APPCFG} /{QEGLFS}
    $B rm -f /data/rockbox-zx300/enabled
  fi
  $B sync
@@ -73,6 +74,9 @@ $B mv /{WAMPY}.remix-new /{WAMPY}
 $B cp "$BACKUP/appcfg" /{APPCFG}.remix-new
 $B chmod 644 /{APPCFG}.remix-new
 $B mv /{APPCFG}.remix-new /{APPCFG}
+$B cp "$BACKUP/qeglfs" /{QEGLFS}.remix-new
+$B chmod 644 /{QEGLFS}.remix-new
+$B mv /{QEGLFS}.remix-new /{QEGLFS}
 $B rm -f /{WAMPY}.zx300-original /data/rockbox-zx300/enabled
 '''
   # File-only rollback; retain accounts, pairing, cache, and original backups.
@@ -91,7 +95,11 @@ cd "$STAGE"
 $B sha256sum -c payload.sha256
 '''
  for p,h in HASHES.items():pre+=f'test "$($B sha256sum {p} | $B cut -d " " -f1)" = {h}\n'
- pre+=f'test "$($B sha256sum /{WAMPY} | $B cut -d " " -f1)" = {WAMPY_SHA256}\n'
+ pre+=f'''test -f /{QEGLFS} && test ! -L /{QEGLFS}
+case "$($B sha256sum /{QEGLFS} | $B cut -d " " -f1)" in {QEGLFS_WAMPY_SHA256}|{QEGLFS_STOCK_SHA256}) ;; *) echo 'Unexpected libqeglfs build' >&2; exit 1;; esac
+test "$($B sha256sum /{QEGLFS_VENDOR} | $B cut -d " " -f1)" = {QEGLFS_STOCK_SHA256}
+test "$($B sha256sum /{WAMPY} | $B cut -d " " -f1)" = {WAMPY_SHA256}
+'''
  for p,h in RADIO_MD5.items():pre+=f'test "$($B md5sum {p} | $B cut -d " " -f1)" = {h}\n'
  for n in ROOTS+SYSTEM_FILES+[WAMPY+'.zx300-original','data/rockbox-zx300']:
   pre+='test ! -e /'+n+' && test ! -L /'+n+'\n'
@@ -105,9 +113,11 @@ test ! -e "$BACKUP"
 $B mkdir -p "$BACKUP" "$STATE"
 $B cp -p /{WAMPY} "$BACKUP/wampy"
 $B cp -p /{APPCFG} "$BACKUP/appcfg"
-(cd "$BACKUP"; $B sha256sum wampy appcfg > originals.sha256)
+$B cp -p /{QEGLFS} "$BACKUP/qeglfs"
+(cd "$BACKUP"; $B sha256sum wampy appcfg qeglfs > originals.sha256)
 $B cmp /{WAMPY} "$BACKUP/wampy"
 $B cmp /{APPCFG} "$BACKUP/appcfg"
+$B cmp /{QEGLFS} "$BACKUP/qeglfs"
 printf '%s\\n' "$BACKUP" > "$STATE/backup"
 $B cp "$STAGE/receipt.json" "$STATE/receipt.json"
 $B touch "$STATE/prepared"
@@ -126,6 +136,10 @@ changed=1
   pre+=f'$B find /{n} -type d -exec $B chmod 755 {{}} \\;\n'
  pre+=f'''$B cp "$BACKUP/wampy" /{WAMPY}.zx300-original
 $B chmod 755 /{WAMPY}.zx300-original
+$B cp -p /{QEGLFS_VENDOR} /{QEGLFS}.remix-new
+$B chmod 644 /{QEGLFS}.remix-new
+test "$($B sha256sum /{QEGLFS}.remix-new | $B cut -d ' ' -f1)" = {QEGLFS_STOCK_SHA256}
+$B mv /{QEGLFS}.remix-new /{QEGLFS}
 $B sed 's/^command: HgrmMediaPlayerApp$/command: ZX300NativeUI/' "$BACKUP/appcfg" > /{APPCFG}.remix-new
 $B chmod 644 /{APPCFG}.remix-new
 $B mv /{APPCFG}.remix-new /{APPCFG}

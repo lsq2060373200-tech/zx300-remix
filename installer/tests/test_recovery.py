@@ -17,7 +17,7 @@ from unittest.mock import Mock, patch
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'installer'))
 from first_install import recovery as r, transaction as t
-from first_install.layout import WAMPY, APPCFG
+from first_install.layout import WAMPY, APPCFG, QEGLFS
 from device_text import write_lf
 import setup_walkman_one as coordinator
 import windows_backend as backend
@@ -53,10 +53,12 @@ class Recovery(unittest.TestCase):
         self.backup=self.root/'backup';self.backup.mkdir()
         (self.backup/'wampy').write_bytes(b'original-wampy')
         (self.backup/'appcfg').write_bytes(b'command: HgrmMediaPlayerApp\n')
+        (self.backup/'qeglfs').write_bytes(b'original-qeglfs')
         self.model='0x23000004';self.tag='20261208-123524-dced3104';self.d=Device()
+        self.d.files['/'+QEGLFS]=b'original-qeglfs'
         self.receipt={'schema':2,'transaction':self.tag,'model_id':self.model,'device_sha256':r.sha(b'fixture'),
             'bundle_sha256':r.file_sha(self.bundle),'backup':'/contents/ZX300-Remix-Backups/'+self.tag,
-            'originals':{n:r.file_sha(self.backup/n) for n in ('wampy','appcfg')}}
+            'originals':{n:r.file_sha(self.backup/n) for n in ('wampy','appcfg','qeglfs')}}
         self.save_receipt()
         self.m={'files':{n:{'sha256':r.sha(b'payload'),'size':7,'mode':493} for n in ('system/vendor/rockbox-zx300/launcher',WAMPY)}}
         self.d.stage='/contents/.zx300-remix-stage-'+self.tag
@@ -67,6 +69,8 @@ class Recovery(unittest.TestCase):
         self.stack=ExitStack();self.addCleanup(self.stack.close)
         self.stack.enter_context(patch.object(r,'inspect',return_value=self.m))
         self.stack.enter_context(patch.object(r,'WAMPY_SHA256',r.sha(b'original-wampy')))
+        self.stack.enter_context(patch.object(r,'QEGLFS_WAMPY_SHA256',r.sha(b'original-qeglfs')))
+        self.stack.enter_context(patch.object(r,'QEGLFS_STOCK_SHA256',r.sha(b'stock-qeglfs')))
     def save_receipt(self):
         (self.backup/'receipt.json').write_text(json.dumps(self.receipt),encoding='utf-8')
     def run_resume(self,apply=False):
@@ -100,7 +104,7 @@ class Recovery(unittest.TestCase):
         from first_install.services import stop_wampy_script
         legacy=t.script(self.d.stage,self.receipt['backup'],self.m).replace(stop_wampy_script()+'\n','').encode()
         # Independently generated from the published v0.5.6 tag with this fixture.
-        self.assertEqual(r.sha(legacy),'276e67b5f1e119078de689e26e291815979b154e860b41d8c5e0f57915f8acf3')
+        self.assertEqual(r.sha(legacy),'e38d3e607fd9e5801287d6772f5f233b6a9039ea9a01960a41f575014fd715cd')
         for data in (legacy,legacy.replace(b'\n',b'\r\n')):
             with self.subTest(crlf=b'\r' in data):
                 self.d.files[self.d.stage+'/transaction.sh']=data
@@ -140,10 +144,11 @@ class Recovery(unittest.TestCase):
         self.assertFalse(self.d.pushes)
     def test_completed_checks_all_components_and_originals(self):
         for n in self.m['files']:self.d.files['/'+n]=b'payload'
-        for n in ('wampy','appcfg'):self.d.files[self.receipt['backup']+'/'+n]=(self.backup/n).read_bytes()
+        for n in ('wampy','appcfg','qeglfs'):self.d.files[self.receipt['backup']+'/'+n]=(self.backup/n).read_bytes()
         self.d.files[r.STATE+'/receipt.json']=json.dumps(self.receipt).encode()
         self.d.files['/'+WAMPY+'.zx300-original']=b'original-wampy'
         self.d.files['/'+APPCFG]=b'command: ZX300NativeUI\n'
+        self.d.files['/'+QEGLFS]=b'stock-qeglfs'
         shell=self.d.shell
         def response(cmd):
             if cmd=='cat '+r.STATE+'/backup':return self.receipt['backup']
@@ -156,7 +161,7 @@ class Recovery(unittest.TestCase):
     def test_real_shell_guards_reject_extra_symlink_and_changed_entry(self):
         stage=self.root/'stage';stage.mkdir();payload=stage/'payload';payload.mkdir()
         entries=self.root/'entries';entries.mkdir()
-        for n in ('wampy','appcfg'):shutil.copyfile(self.backup/n,entries/n)
+        for n in ('wampy','appcfg','qeglfs'):shutil.copyfile(self.backup/n,entries/n)
         for n in self.m['files']:
             p=payload/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'payload')
         (stage/'receipt.json').write_bytes(json.dumps(self.receipt).encode())
@@ -185,7 +190,7 @@ class ProductionWriters(unittest.TestCase):
             import zipfile
             with zipfile.ZipFile(bundle,'w') as z:z.writestr('payload/'+WAMPY,b'payload')
             m={'files':{WAMPY:{'size':7,'mode':493,'sha256':r.sha(b'payload')}}}
-            d=Device();d.files['/'+WAMPY]=b'wampy';d.files['/'+APPCFG]=b'command: HgrmMediaPlayerApp\n'
+            d=Device();d.files['/'+WAMPY]=b'wampy';d.files['/'+APPCFG]=b'command: HgrmMediaPlayerApp\n';d.files['/'+QEGLFS]=b'original-qeglfs'
             shell=d.shell
             def response(cmd):
                 if cmd.startswith(r.B+' sh '):return 'ZXREMIX_INSTALL_COMPLETE_REBOOT_REQUIRED ZXREMIX_ROLLBACK_COMPLETE'

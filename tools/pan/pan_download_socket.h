@@ -22,7 +22,7 @@ static int pan_flac_sockopt(void *unused,curl_socket_t fd,curlsocktype purpose) 
 #endif
 
 static inline void pan_download_socket(CURL *c,int flac_audio) {
-    if (curl_easy_setopt(c,CURLOPT_INTERFACE,"bnep0")!=CURLE_OK) return;
+    if (curl_easy_setopt(c,CURLOPT_INTERFACE,"wlan0")!=CURLE_OK) return;
 #ifdef TCP_MAXSEG
     if (flac_audio) (void)curl_easy_setopt(c,CURLOPT_SOCKOPTFUNCTION,pan_flac_sockopt);
 #else

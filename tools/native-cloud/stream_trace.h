@@ -28,7 +28,7 @@ static void native_trace_tick(void){
    native_trace_number("/sys/devices/system/cpu/cpufreq/hotplug/cpu_num_base"),
    native_trace_number("/sys/devices/system/cpu/cpufreq/hotplug/cpu_num_limit"),
    native_trace_number("/sys/devices/system/cpu/cpu1/online"),
-   native_trace_number("/sys/class/net/bnep0/statistics/rx_bytes"),
+   native_trace_number("/sys/class/net/wlan0/statistics/rx_bytes"),
    native.pcm_buffer_ms,native.pcm_xruns,native.pcm_suspends,pcm_live&&native.pcm_latency,
    native_trace_number("/sys/class/power_supply/usb/online"),
    native_trace_number("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"));

@@ -19,5 +19,5 @@ if [ -n "$inc" ]; then set -- "$@" -I"$inc"; fi
 "$cxx" "$@" "$root/tools/native-cloud/r20-worker.cpp" \
     -L"$libdir" -lSoundServiceFw -lpstcore -lDmpConfig -lDmpFeature -lEffectCtrlDmp -lConfigurationService -lPlayerServiceClient -lc++ -lcxxrt \
     -Wl,--disable-new-dtags \
-    -Wl,-rpath,/system/vendor/sony/lib:/system/lib:/lib:/system/vendor/unknown321/lib \
+    -Wl,-rpath,/system/vendor/sony/lib:/system/lib:/lib \
     -o "$out/r20-worker"

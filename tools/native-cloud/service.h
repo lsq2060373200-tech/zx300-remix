@@ -10,6 +10,12 @@
 #ifndef NPHONE
 #define NPHONE "/data/rockbox-zx300/network/phone"
 #endif
+#ifndef NPHONEINFO
+#define NPHONEINFO "/data/rockbox-zx300/network/phone-info"
+#endif
+#ifndef WIFI_CONF
+#define WIFI_CONF "/data/wifi-zx300/wpa.conf"
+#endif
 #ifndef NROOT
 #define NROOT "/tmp/zx300-native-cloud"
 #endif
@@ -51,6 +57,63 @@ static bool native_can_forget_phone(const char *phone){
  if(strlen(phone)!=17)return false;
  char peer[18];memcpy(peer,phone,sizeof(peer));
  return headphone_address(peer)&&strcmp(peer,"00:00:00:00:00:00")&&strcmp(peer,"FF:FF:FF:FF:FF:FF");
+}
+static bool native_wifi_write(const char *path,const char *data,size_t len){
+ char tmp[512];if(strlen(path)+8>sizeof(tmp))return false;
+ snprintf(tmp,sizeof(tmp),"%s.new",path);
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0600);if(fd<0)return false;
+ size_t off=0;bool ok=true;
+ while(off<len){
+  ssize_t n=write(fd,data+off,len-off);
+  if(n<0&&errno==EINTR)continue;
+  if(n<=0){ok=false;break;}
+  off+=(size_t)n;
+ }
+ if(close(fd)||!ok){unlink(tmp);return false;}
+ if(rename(tmp,path)){unlink(tmp);return false;}
+ return true;
+}
+static bool native_wifi_quote(const char *in,char *out,size_t cap){
+ if(!in)return false;size_t used=0;
+ for(const unsigned char *p=(const unsigned char*)in;*p;p++){
+  if(*p<0x20||*p==0x7f)return false;
+  if(*p=='"'||*p=='\\'){
+   if(used+2>=cap)return false;out[used++]='\\';out[used++]=(char)*p;
+  }else{
+   if(used+1>=cap)return false;out[used++]=(char)*p;
+  }
+ }
+ out[used]=0;return true;
+}
+static bool native_wifi_save(const char *ssid,const char *password,bool have_password){
+ if(!ssid||!*ssid||strlen(ssid)>32)return false;
+ for(const unsigned char *p=(const unsigned char*)ssid;*p;p++)if(*p<0x20||*p==0x7f)return false;
+ if(have_password&&password&&*password&&(strlen(password)<8||strlen(password)>63))return false;
+ char quoted_ssid[160],quoted_password[384]={0};
+ if(!native_wifi_quote(ssid,quoted_ssid,sizeof(quoted_ssid)))return false;
+ if(have_password&&password&&*password&&!native_wifi_quote(password,quoted_password,sizeof(quoted_password)))return false;
+ if(have_password){
+  char config[1024];int n;
+  if(password&&*password)
+   n=snprintf(config,sizeof(config),"ctrl_interface=/tmp/cinder-wifi/ctrl\nupdate_config=1\nnetwork={\n    ssid=\"%s\"\n    psk=\"%s\"\n}\n",quoted_ssid,quoted_password);
+  else
+   n=snprintf(config,sizeof(config),"ctrl_interface=/tmp/cinder-wifi/ctrl\nupdate_config=1\nnetwork={\n    ssid=\"%s\"\n    key_mgmt=NONE\n}\n",quoted_ssid);
+  if(n<=0||(size_t)n>=sizeof(config)||!native_wifi_write(WIFI_CONF,config,(size_t)n))return false;
+ }
+ char phone[96],info[192];int pn=snprintf(phone,sizeof(phone),"%s\n",ssid),in=snprintf(info,sizeof(info),"%s\n%s\n",ssid,ssid);
+ if(pn<=0||(size_t)pn>=sizeof(phone)||in<=0||(size_t)in>=sizeof(info))return false;
+ if(!native_wifi_write(NPHONE,phone,(size_t)pn)||!native_wifi_write(NPHONEINFO,info,(size_t)in))return false;
+ return true;
+}
+static void native_wifi_display_name(const char *peer,char *out,size_t cap){
+ out[0]=0;if(!peer||!*peer)return;
+ FILE *f=fopen(NPHONEINFO,"r");if(!f)return;
+ char first[256],second[256];
+ if(fgets(first,sizeof(first),f)&&fgets(second,sizeof(second),f)){
+  first[strcspn(first,"\r\n")]=0;second[strcspn(second,"\r\n")]=0;
+  if(!strcmp(first,peer))snprintf(out,cap,"%s",second);
+ }
+ fclose(f);
 }
 static bool native_confirm_phone(const cJSON *j,const char *arg){
  if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"confirm"))||!native_can_forget_phone(arg))return false;
@@ -146,7 +209,9 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  cJSON_AddStringToObject(j,"panAudioStatus",native_pan_audio()&&native_pan_owned()?audio_status:"");
  char headphone[256];headphone_name("/data/rockbox-zx300/network/headphone","/data/rockbox-zx300/network/headphone-info","/tmp/zx300-pan-r22/scan.log",headphone,sizeof(headphone));
  cJSON_AddStringToObject(j,"headphoneName",headphone);
- char phone_name[256];headphone_name(NPHONE,"/data/rockbox-zx300/network/phone-info","/tmp/zx300-pan-r22/scan.log",phone_name,sizeof(phone_name));
+ char phone_name[256];
+ if(native_can_forget_phone(phone))headphone_name(NPHONE,"/data/rockbox-zx300/network/phone-info","/tmp/zx300-pan-r22/scan.log",phone_name,sizeof(phone_name));
+ else native_wifi_display_name(phone,phone_name,sizeof(phone_name));
  cJSON_AddStringToObject(j,"phoneName",phone_name);
  cJSON_AddStringToObject(j,"quality",native_quality());native_status_quality(j,queue_cursor!=NULL);
  cJSON_AddStringToObject(j,"downloadFolder",library_download_current());
@@ -295,6 +360,16 @@ static bool native_action(cJSON*j){
   return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&native_sony_db_update();
  }
  if(!native.active)return false;
+ if(!strcmp(cmd,"wifi-connect")){
+  cJSON *pw=cJSON_GetObjectItemCaseSensitive(j,"password");
+  if(pw&&!cJSON_IsString(pw))return false;
+  if(!native_wifi_save(arg,pw?pw->valuestring:NULL,pw!=NULL))return false;
+  return native_job_start(0,cmd,"wifi-connect",arg,true);
+ }
+ if(!strcmp(cmd,"wifi-scan"))return native_job_start(0,cmd,"wifi-scan","",true);
+ if(!strcmp(cmd,"wifi-disconnect"))return native_job_start(0,cmd,"wifi-disconnect","",true);
+ if(!strcmp(cmd,"wifi-forget"))
+  return cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"confirm"))&&native_job_start(0,cmd,"wifi-forget",arg,true);
  if(!strcmp(cmd,"download-folder")){
   if(batch.running||!library_download_store(arg))return false;
   native.message[0]=0;return true;

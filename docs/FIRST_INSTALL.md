@@ -4,6 +4,8 @@
 
 安装入口为 [kai-wu-cortex/zx300-remix 的 main](https://github.com/kai-wu-cortex/zx300-remix/tree/main)。它已包含 1.3 的全部改动。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。
 
+> **本 fork 的 qeglfs/probe 与 Wampy 最终清理**：首次安装事务会把 Wampy `libqeglfs.so` 换成库存 `libqeglfs.so_vendor`，安装 `libremix_qml_probe.so`，入口脚本改用 probe 的 trigger/result 协议。Wampy 仍用于首装阶段开启 root ADB；`first_install.py verify` 通过后可执行 `finalize`，切换为 Remix 自己的 init 服务、移除 Wampy payload，并恢复 Sony `*_vendor` 文件。ADB 由标准 adbd/USB 配置保留。该完整首装链仍须真机验收。
+
 ## 先判断是否适用
 
 本页用于 Sony 原厂系统经匹配的 Wampy 引导后**首次部署** Remix。默认保留 Sony，原厂无需刷 Walkman One。已装 Wampy 时须先核对版本和文件哈希。已装 Remix、已回退、存在旧事务或固件来源不明时，先核对原记录和兼容路径，勿执行下方首装命令。若仍显示 WALKMAN 更新条，保持接线和供电，按[只读检查](UPDATE_STALLED.md)处理。
@@ -60,7 +62,20 @@ python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL verify
 
 `verify` 检查安装标记、服务和 Sony 显示库。另行确认 Sony 两页首页、网易云、wiliwili、耳机输出、热点重连、锁屏唤醒和退出返回。将完整提交号、文件摘要、安装和验收结果及备份位置保存在本机。
 
-## 4. 中断、回退和后续升级
+## 4. 首次验收后的最终清理
+
+Wampy 在首装阶段承担两项临时工作：开启 root ADB，以及通过 Wampy 的启动服务调用 Remix 包装器。确认 `verify` 通过后，执行最终清理，把启动镜像切到 Remix 自己的 init 服务，并删除 Wampy payload；ADB 由系统标准 `adbd`/USB 配置保留，不再依赖 Wampy。请使用一个新的备份目录；前一条命令只预检，后一条才写入。
+
+```sh
+python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL finalize --backup-dir ../remix-backups/my-zx300-finalize
+python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL finalize --backup-dir ../remix-backups/my-zx300-finalize --apply
+```
+
+清理会先把当前完整 boot 分区、Wampy payload 和当前 Sony 文件备份到主机及播放器的 `/contents/ZX300-Remix-Finalize/<事务编号>/`；写入新 boot 成功后，删除 `/system/vendor/unknown321/{bin,lib,usr,modules}`、`/system/usr/lib/locale`、`/contents/wampy` 和 `/system/vendor/sony/lib/libprotobuf.so.32`，并从 `libqeglfs.so_vendor`、`libAudioAnalyzerService.so_vendor`、`libTunerPlayerService.so_vendor`、`HgrmMediaPlayerApp_vendor` 恢复 Sony 原件。`dsee-r20` 保留。成功提示后正常重启；重启后重新确认 ADB、Launcher 和播放。`finalize` 不会自动重启。
+
+**注意**：清理完成后，`first_install.py rollback` 会被明确拒绝；`finalize` 自己的主机/设备备份仍保留，用于诊断或手动恢复。清理失败在 boot 已写入时不会回滚 boot，而是保留 Remix boot 和新旧文件备份，可修正后重跑 `finalize`。`finalize` 需要已安装的 `/system/vendor/rockbox-zx300/remix-boot.sh`；旧的已安装基线缺少该文件时先更新载荷再清理。
+
+## 5. 中断、回退和后续升级
 
 - 失败或断线时保留电脑与播放器的全部事务、暂存和备份。恢复连接后只读核对写入阶段。`resume-install` 仅适用于它能验证的原事务，不能通过删除目录或重复 `install` 继续。
 - 仅对本流程生成的匹配事务，先执行 `python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL rollback --backup-dir ../remix-backups/my-zx300` 检查回退条件。确认备份一致、播放器空闲且获得回退授权后，才可在同一命令末尾加 `--apply`。回退恢复安装 Remix 前的 Wampy 和 Sony 配置。进一步卸载 Wampy 要另按上游流程使用对应卸载材料。

@@ -36,6 +36,8 @@
 
 1.3 包中的 sony-cloud-entry.sh 和 sony-handoff.sh 均检查同一个旧显示库哈希。直接替换新库会影响运行时。下一步需从源码适配这两个入口与实际显示接口，重新构建并测试，不能删掉哈希检查。旧资产匹配也不能证明原厂机能成功启动。
 
+> **2026-12-23 本 fork 进展**：运行时入口已改为 Remix 自有 `libremix_qml_probe.so`，`first_install` 与 r15 更新路径的 qeglfs 基线已改为库存库。Wampy 仍用于首装阶段开启 root ADB；`first_install.py finalize` 可把 boot init 切到 Remix、移除 Wampy payload，并从 `*_vendor` 恢复 Sony 文件。下面关于 1.3 旧资产和 nw overlay 的描述保留为上游参考，不代表新的完全无 Wampy 首装流程已经真机验收。
+
 ## 离线复现
 
 在仓库根目录使用 Python 3、Git for Windows Bash 和可读 Ext 文件系统的可信 7-Zip。所有输入均为本地路径。NW 是上述固定提交的 nw-installer 源码根目录，FULL 是已经验证的 1.3 完整应用包，WAMPY 是核对用作者原版 Windows 发布文件。SONY 为公开的 Sony 2.02 系统镜像。输出目录必须是新目录，不能指向播放器或音乐盘。

@@ -12,7 +12,7 @@ def add(n,data,mode=0o644):
 def copy(n,path,mode=0o644):add(n,Path(path).read_bytes(),mode)
 for name in ['launcher','supervisor','sony-qt-probe-patch','sony-probe-send','wiliwili-controller']:
  copy(B+name,a.native/name,0o755)
-for name,source in {'run.sh':'zx300_run.sh','sony-handoff.sh':'zx300_sony_handoff.sh','sony-cloud-entry.sh':'zx300_sony_cloud_entry.sh','autostart.sh':'zx300_autostart.sh'}.items():copy(B+name,R/'tools'/source,0o755)
+for name,source in {'run.sh':'zx300_run.sh','remix-boot.sh':'remix_boot.sh','sony-handoff.sh':'zx300_sony_handoff.sh','sony-cloud-entry.sh':'zx300_sony_cloud_entry.sh','autostart.sh':'zx300_autostart.sh'}.items():copy(B+name,R/'tools'/source,0o755)
 for dest,source in {'cloud-player':'cloud-player','state':'state','btmw-handoff':'btmw-handoff'}.items():copy(B+'network/'+dest,a.native/source,0o755)
 copy(B+'network/client',a.pan_client,0o755)
 copy(B+'network/client-audio',a.pan_audio,0o755)
@@ -27,6 +27,7 @@ for f in sorted((R/'sources/wiliwili/resources').rglob('*')):
  if f.is_file():copy('contents/.wiliwili-zx300/resources/'+f.relative_to(R/'sources/wiliwili/resources').as_posix(),f)
 for name in ['ZX300NativeUI','libzx300_display_r7.so','libzx300_pacing.so']:
  copy('system/vendor/sony/'+('bin/' if name=='ZX300NativeUI' else 'lib/')+name,a.native/name,0o755)
+copy(B+'libremix_qml_probe.so',R/'resources/remix-qml-probe/libremix_qml_probe.so')
 add('system/vendor/sony/bin/ZX300NativeUI.mode',b'basic-paced\n')
 copy('system/vendor/unknown321/bin/wampy',R/'resources/astrapod/wampy-launch-wrapper.sh',0o755)
 for dest,source in [('NotoSansCJKsc-Regular.otf','NotoSansCJKsc-Regular.otf'),('LICENSE.txt','LICENSE.txt')]:copy('system/vendor/sony/fonts-zx300/'+dest,R/'resources/sony-cloud/fonts'/source)

@@ -227,6 +227,9 @@ static int restore(void){
  }
  jack_kind=0;
  ca_close();
+ /* Do not leave the cloud DMP bypass active while paused, stopped, or
+  * switching back to the native Walkman player. */
+ ca_restore_dmp();
  return result;
 }
 static bool player_pause_confirm(const char *command,bool paused){

@@ -15,8 +15,16 @@ TARGETS = {
  'setting_zx300.xml': STORE + '/activity/setting_zx300.xml',
  'home_tab_zx300.xml': STORE + '/fragment/home_tab_zx300.xml',
 }
+PROBE = BASE + '/libremix_qml_probe.so'
+# The reference device still has the unstripped build. The repository ships a
+# stripped build of the same code to avoid publishing local build paths.
+PROBE_SHA256 = {
+ 'e7569e980f2cdd038267aaa6d83710073c884b81977baa7d74e77517af57bca9',
+ '37bcc5f9871e8c4439f653ec0515f4134b87dc82a1523a158db5826d7eb67356',
+}
 REQUIRED = {
- '/system/vendor/sony/plugins/platforms/libqeglfs.so': 'd7aab403c763b7e90e137c4eef31087853bbe00464c0308b4aa8a8fe03cc83e6',
+ '/system/vendor/sony/plugins/platforms/libqeglfs.so': '3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878a08f7',
+ BASE + '/libremix_qml_probe.so': 'e7569e980f2cdd038267aaa6d83710073c884b81977baa7d74e77517af57bca9',
  BASE + '/launcher': '198114b0ae9d91157ffc0f576e97660ac463dadc5378183211c1e68c143c0d4c',
  BASE + '/wiliwili-controller': '0184b03f7f3d84d74742ae02939709d3e871b538fd56616d875ed8355a876711',
  BASE + '/network/cloud-player': '5351de9a903d7f728a8ae0dacd3afa3c2652d23151a9dc9d70883f3121f5366a',
@@ -73,7 +81,10 @@ def doctor(d):
     require('icx_pm_helper.icx_modelid=0x23000004' in cmdline.split(), 'Only validated ZX300A model 0x23000004 is supported')
     for p, expected in REQUIRED.items():
         got = d.shell(B + ' sha256sum ' + shlex.quote(p)).split()[0]
-        require(got == expected, 'Unsupported/missing prerequisite: ' + p + '. This is an r15 UI update, not a clean installer.')
+        if p == PROBE:
+            require(got in PROBE_SHA256, 'Unsupported/missing prerequisite: ' + p + '. This is an r15 UI update, not a clean installer.')
+        else:
+            require(got == expected, 'Unsupported/missing prerequisite: ' + p + '. This is an r15 UI update, not a clean installer.')
     for p in TARGETS.values(): d.shell('test -f ' + shlex.quote(p) + ' && test ! -L ' + shlex.quote(p))
     mounts = d.shell('cat /proc/mounts')
     require(any(len(x.split()) >= 4 and x.split()[1] == '/system' and 'ro' in x.split()[3].split(',') for x in mounts.splitlines()), '/system must start read-only')

@@ -38,7 +38,7 @@ static CURLcode set_option(CURLoption key,...){
  va_list args;va_start(args,key);
  switch(key){
  case CURLOPT_INTERFACE:
-  assert(!strcmp(va_arg(args,char*),"bnep0"));break;
+  assert(!strcmp(va_arg(args,char*),"wlan0"));break;
  case CURLOPT_SOCKOPTFUNCTION:
   sockopt_cb=va_arg(args,curl_sockopt_callback);break;
  case CURLOPT_CONNECTTIMEOUT:connect_s=va_arg(args,long);break;

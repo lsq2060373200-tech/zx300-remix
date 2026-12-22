@@ -58,7 +58,7 @@ static int start_verification(void) {
 #ifdef CLOUD_HOST_TEST
     address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
 #else
-    struct ifreq iface={0};strcpy(iface.ifr_name,"bnep0");
+    struct ifreq iface={0};strcpy(iface.ifr_name,"wlan0");
     if(ioctl(fd,SIOCGIFADDR,&iface)){close(fd);err="verification_network_failed";return 0;}
     address.sin_addr=((struct sockaddr_in*)&iface.ifr_addr)->sin_addr;
 #endif

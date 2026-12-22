@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""First deployment after the pinned Wampy bootstrap; no partition flashing."""
+"""First deployment after the pinned Wampy bootstrap; finalization writes boot."""
 from pathlib import Path
 import argparse,hashlib,io,json,os,re,shlex,subprocess,sys,tarfile,tempfile,time,zipfile
 from first_install.archive import inspect,assemble,download,file_sha
 from first_install import offline
-from first_install.layout import MODEL_IDS,HASHES,ROOTS,SYSTEM_FILES,ORIGINALS,WAMPY,APPCFG,WAMPY_SHA256,RADIO_MD5
+from first_install.layout import MODEL_IDS,HASHES,ROOTS,SYSTEM_FILES,ORIGINALS,WAMPY,APPCFG,QEGLFS,QEGLFS_VENDOR,QEGLFS_WAMPY_SHA256,QEGLFS_STOCK_SHA256,WAMPY_SHA256,RADIO_MD5,FINALIZED
 from first_install.transaction import script
 from device_text import write_lf
 from remix import Device,B,require
@@ -29,11 +29,15 @@ def check(d,fresh=True):
  require(len(ids)==1 and ids[0] in MODEL_IDS,'Unsupported physical model; do not override the guard')
  for p,h in HASHES.items():
   require(d.shell(B+' sha256sum '+p).split()[0]==h,'Unsupported firmware/API build: '+p)
+ qeglfs=d.shell(B+' sha256sum /'+QEGLFS).split()[0]
+ require(qeglfs in (QEGLFS_WAMPY_SHA256,QEGLFS_STOCK_SHA256),'Unsupported libqeglfs build')
+ vendor=d.shell(B+' sha256sum /'+QEGLFS_VENDOR).split()[0]
+ require(vendor==QEGLFS_STOCK_SHA256,'Missing verified stock libqeglfs vendor backup')
  for p,h in RADIO_MD5.items():
   require(d.shell(B+' md5sum '+p).split()[0]==h,'Unsupported Bluetooth firmware: '+p)
  mounts=d.shell('cat /proc/mounts')
  require(any(x.split()[1]=='/system' and 'ro' in x.split()[3].split(',') for x in mounts.splitlines() if len(x.split())>3),'/system must be read-only')
- d.shell('test -r /system/lib/libMali_linux.so && test -x /system/vendor/unknown321/bin/wampy')
+ d.shell('test -r /system/lib/libMali_linux.so')
  d.shell(B+" --list | "+B+" grep -qx flock")
  if fresh:
   require(d.shell(B+' sha256sum /'+WAMPY).split()[0]==WAMPY_SHA256,'Install the pinned Wampy v1.14.1 bootstrap first')
@@ -80,7 +84,7 @@ def install(d,bundle,backup_dir,apply):
  stage='/contents/.zx300-remix-stage-'+tag;remote_backup='/contents/ZX300-Remix-Backups/'+tag
  receipt={'schema':2,'transaction':tag,'model_id':model,'device_sha256':hashlib.sha256(d.prefix[-1].encode()).hexdigest(),
   'bundle_sha256':file_sha(bundle),'backup':remote_backup,'originals':{}}
- for n,label in [(WAMPY,'wampy'),(APPCFG,'appcfg')]:
+ for n,label in [(WAMPY,'wampy'),(APPCFG,'appcfg'),(QEGLFS,'qeglfs')]:
   d.pull('/'+n,backup_dir/label)
   digest=file_sha(backup_dir/label)
   require(d.shell(B+' sha256sum /'+n).split()[0]==digest,'Original backup hash mismatch')
@@ -111,6 +115,7 @@ def install(d,bundle,backup_dir,apply):
   require('ZXREMIX_INSTALL_COMPLETE_REBOOT_REQUIRED' in result,'No completion marker; retain backup and stage for recovery')
  d.shell(B+' rm -rf '+stage)
  print('Full installation complete. Backups retained on computer and player. Reboot normally to activate.')
+ print('After verify succeeds, run first_install.py finalize to remove the Wampy boot service and payload.')
  print('Emergency bypass: create an empty ZX300_REMIX_DISABLE file at internal storage root.')
 
 def resume_install(d,bundle,backup_dir,apply):
@@ -118,12 +123,14 @@ def resume_install(d,bundle,backup_dir,apply):
  return resume(d,bundle,backup_dir,apply,check,storage_ready,idle)
 
 def rollback(d,backup_dir,apply):
+ finalized=d.shell('if test -e '+FINALIZED+'; then echo present; else echo absent; fi')
+ require(finalized=='absent','Finalization is complete; first_install rollback is no longer valid; use the finalization backup.')
  model=check(d,False);storage_ready(d);root=Path(backup_dir);receipt=json.loads((root/'receipt.json').read_text())
  require(receipt['model_id']==model and receipt['device_sha256']==hashlib.sha256(d.prefix[-1].encode()).hexdigest(),'Backup belongs to another device')
  tag=receipt['transaction'];require(re.fullmatch(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{8}',tag),'Bad transaction ID')
  remote='/contents/ZX300-Remix-Backups/'+tag
  require(receipt['backup']==remote,'Bad backup path')
- for n in ['wampy','appcfg']:
+ for n in ['wampy','appcfg','qeglfs']:
   require(file_sha(root/n)==receipt['originals'][n],'Host backup corrupted')
   require(d.shell(B+' sha256sum '+remote+'/'+n).split()[0]==receipt['originals'][n],'Computer/device backups differ')
  d.shell('test "$(cat /data/zx300-remix-first/backup)" = '+remote+' && cd '+remote+' && '+B+' sha256sum -c originals.sha256')
@@ -158,7 +165,7 @@ def prepare(base,core,out,cache):
  (out/'SHA256SUMS').write_text(''.join(file_sha(p)+'  '+p.name+'\n' for p in sorted(out.iterdir()) if p.is_file() and p.name!='SHA256SUMS'))
  print('Prepared complete payload:',full)
  print('Selected base:',base,'; stock ZX300 does not require Walkman One.')
- print('Back up first; install Wampy v1.14.1 for this base, enable ADB and reboot, then run first_install.py install. See docs/FIRST_INSTALL.md.')
+ print('Back up first; install Wampy v1.14.1 for this base, enable ADB and reboot, then run first_install.py install. See docs/FIRST_INSTALL.md. After verify, run finalize to remove Wampy.')
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--serial',default=os.getenv('ZX300_SERIAL'));p.add_argument('--adb',default='adb')
@@ -168,6 +175,7 @@ def main():
  a=sub.add_parser('install');a.add_argument('bundle',type=Path);a.add_argument('--backup-dir',type=Path,required=True);a.add_argument('--apply',action='store_true')
  a=sub.add_parser('resume-install');a.add_argument('bundle',type=Path);a.add_argument('--backup-dir',type=Path,required=True);a.add_argument('--apply',action='store_true')
  a=sub.add_parser('rollback');a.add_argument('--backup-dir',type=Path,required=True);a.add_argument('--apply',action='store_true')
+ a=sub.add_parser('finalize');a.add_argument('--backup-dir',type=Path,required=True);a.add_argument('--apply',action='store_true')
  sub.add_parser('verify')
  a=p.parse_args()
  if a.action=='prepare':prepare(a.base,a.core,a.out,a.cache);return
@@ -176,6 +184,9 @@ def main():
  elif a.action=='install':install(d,a.bundle,a.backup_dir,a.apply)
  elif a.action=='resume-install':resume_install(d,a.bundle,a.backup_dir,a.apply)
  elif a.action=='rollback':rollback(d,a.backup_dir,a.apply)
+ elif a.action=='finalize':
+  from first_install.finalize import run as finalize_run
+  finalize_run(d,a.backup_dir,a.apply,check,storage_ready,idle)
  else:
   check(d,False)
   d.shell('test -f /data/zx300-remix-first/complete && test ! -f /data/zx300-remix-first/rolled-back')
