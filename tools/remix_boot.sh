@@ -1,12 +1,10 @@
 #!/bin/sh
 # Start Remix from its own init service. Wampy is not used.
-# The stock 480x200 icx_bootanimation has no normal-boot stop action on this
-# image. Stop it at the earliest Remix boot point instead of leaving the wave
-# over the UI while waiting for the Walkman app/bridge.
+# Do not stop bootanimation here. The Walkman app stops it itself through
+# libeaselcore once FullLoading reaches OpenInputContextPlugin.
 /system/xbin/busybox mkdir -p /tmp/zx300-qml-ipc 2>/dev/null || true
 /system/xbin/busybox chmod 777 /tmp/zx300-qml-ipc 2>/dev/null || true
 /system/xbin/busybox rm -f /tmp/zx300-qml-ipc/ui-ready 2>/dev/null || true
-/bin/setprop ctl.stop bootanimation 2>/dev/null || true
 if test -f /data/wifi-zx300/start-wifi.sh; then
     # A transient WMT failure must not disable Wi-Fi until a manual marker removal.
     /system/xbin/busybox rm -f /data/wifi-zx300/attempted 2>/dev/null || true

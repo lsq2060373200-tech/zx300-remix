@@ -15,6 +15,11 @@ is preloaded into `HgrmMediaPlayerApp` together with the player bridge.
 
 ## How it works
 
+- A constructor clears `LD_PRELOAD` from the app environment after both preload
+  libraries are loaded. Children must not inherit the Qt preloads: the Walkman
+  app's native `StopBootAnimation` execs `/xbin/killall`, and that child cannot
+  resolve the bridge's Sony symbols (or, without the Qt library path,
+  `libicui18n.so.61`). Without this cleanup, the stock boot animation never ends.
 - A `Q_COREAPP_STARTUP_FUNCTION` registers after Qt's application object exists.
 - A detached worker thread polls the trigger file. It posts a custom `QEvent`
   to a `QObject` that lives on the Qt main thread.
@@ -57,12 +62,12 @@ zig c++ -target arm-linux-gnueabihf.2.23 -shared -fPIC -std=gnu++11 -O2 \
   -o libremix_qml_probe.so
 ```
 
-The unstripped reference-device build is 193,388 bytes, SHA-256
-`e7569e980f2cdd038267aaa6d83710073c884b81977baa7d74e77517af57bca9`.
-The repository asset is stripped with `zig objcopy --strip-all`: 25,732 bytes,
-SHA-256 `37bcc5f9871e8c4439f653ec0515f4134b87dc82a1523a158db5826d7eb67356`.
-`installer/remix.py` accepts both so the reference device can update without
-first reinstalling the probe.
+The unstripped reference-device build for this revision is 193,852 bytes,
+SHA-256 `1aae38eccbb91123916e3b9f3b57d98feee349231f963588585d298c5de1fc1b`.
+The repository asset is stripped with `zig objcopy --strip-all`: 25,836 bytes,
+SHA-256 `7d3499b06469a3959e9de10ccbc916645931c74f49e89f8f83d432cc954efab4`.
+`installer/remix.py` also accepts the previous unstripped and stripped builds
+(`e7569e98...` and `37bcc5f9...`) so older installations can update in place.
 
 ## Verification
 
@@ -72,6 +77,10 @@ first reinstalling the probe.
 - Bridge is healthy; libqeglfs is stock; no Wampy process is running.
 - First evaluation takes about 10 seconds; after increasing the entry-script
   timeout to 20 seconds, one reboot produced exactly one injection.
+- With the early `ctl.stop bootanimation` removed from `remix-boot.sh`, the
+  boot animation stayed running during `FullLoading` and stopped by itself
+  after `OpenInputContextPlugin`; the previous
+  `/xbin/killall: ... libicui18n.so.61` error was gone.
 
 ## Integration status
 

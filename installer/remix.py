@@ -16,15 +16,17 @@ TARGETS = {
  'home_tab_zx300.xml': STORE + '/fragment/home_tab_zx300.xml',
 }
 PROBE = BASE + '/libremix_qml_probe.so'
-# The reference device still has the unstripped build. The repository ships a
-# stripped build of the same code to avoid publishing local build paths.
+# Older installations may still carry the previous unstripped or stripped
+# builds. Keep those hashes accepted so an in-place update can replace the
+# probe with the current build.
 PROBE_SHA256 = {
  'e7569e980f2cdd038267aaa6d83710073c884b81977baa7d74e77517af57bca9',
  '37bcc5f9871e8c4439f653ec0515f4134b87dc82a1523a158db5826d7eb67356',
+ '7d3499b06469a3959e9de10ccbc916645931c74f49e89f8f83d432cc954efab4',
 }
 REQUIRED = {
  '/system/vendor/sony/plugins/platforms/libqeglfs.so': '3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878a08f7',
- BASE + '/libremix_qml_probe.so': 'e7569e980f2cdd038267aaa6d83710073c884b81977baa7d74e77517af57bca9',
+ BASE + '/libremix_qml_probe.so': '7d3499b06469a3959e9de10ccbc916645931c74f49e89f8f83d432cc954efab4',
  BASE + '/launcher': '198114b0ae9d91157ffc0f576e97660ac463dadc5378183211c1e68c143c0d4c',
  BASE + '/wiliwili-controller': '0184b03f7f3d84d74742ae02939709d3e871b538fd56616d875ed8355a876711',
  BASE + '/network/cloud-player': '5351de9a903d7f728a8ae0dacd3afa3c2652d23151a9dc9d70883f3121f5366a',

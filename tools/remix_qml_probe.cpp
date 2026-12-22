@@ -21,9 +21,19 @@
 #include <unistd.h>
 #include <cstdio>
 #include <cstdarg>
+#include <cstdlib>
 #include <ctime>
 
 namespace {
+
+/* Do not leak the preloads into child processes. HagoromoApp's native
+ * StopBootAnimation execs /xbin/killall, and the player bridge cannot
+ * resolve its Sony symbols in that child. The probe is loaded after both
+ * preloads, so unsetting LD_PRELOAD here keeps later children clean. */
+__attribute__((constructor)) static void clearPreloadedEnvironment()
+{
+    ::unsetenv("LD_PRELOAD");
+}
 
 const char *const kTrigger = "/tmp/zx300-qml-ipc/trigger";
 const char *const kResult = "/tmp/zx300-qml-ipc/result";
