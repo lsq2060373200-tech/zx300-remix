@@ -1,6 +1,6 @@
 # 历史 v0.1 增量 UI 更新与回退
 
-> **历史资料，仅供核对已有安装与事务。** 当前安装与更新请从远程 `main` 获取源码，遵循 [AI 调用规则](../AGENTS.md)和[源码安装指南](../Agent_Install_Gudie.md)。请勿按下文启动旧版安装或下载历史 Remix 包。
+> **历史资料，仅供核对已有安装与事务。** 当前安装与更新请从远程 `main` 获取源码，遵循 [AI 调用规则](../AGENTS.md)、[当前配置安装资料](CURRENT_INSTALL.md)和[AI 更新指南](../Agent_Install_Gudie.md)。请勿按下文启动旧版安装或下载历史 Remix 包。
 
 当前完整首次安装请看 [FIRST_INSTALL.md](FIRST_INSTALL.md)：默认原厂系统 → Wampy v1.14.1 → Remix，不要求 Walkman One。下文只描述旧 v0.1 UI 更新器，不用于安装全部功能。
 

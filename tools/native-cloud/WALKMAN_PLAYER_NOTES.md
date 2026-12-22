@@ -1,5 +1,9 @@
 # NetEase → Walkman PlayerService integration
 
+当前参考配置的安装入口、组件去向和完整 overlay 见
+[当前配置安装资料](../../docs/CURRENT_INSTALL.md) 与
+[AI 更新指南](../../Agent_Install_Gudie.md)。
+
 ## Final working design (installed 2026-12-22)
 
 The cloud UI remains an overlay injected into Sony's Qt Home app
@@ -66,33 +70,50 @@ unbounded reboot loop. `failed` is sticky until manually cleared.
 - Reboot persistence: `healthy` was rewritten on two consecutive boots and the
   bridge socket was listening in the stock Home process.
 
-## Build commands (host, MSYS2)
+## Build and install (host)
 
-Bridge library (note: prevent MSYS path conversion of the Android RUNPATH):
+These commands use placeholder paths. Provide the target device's matching
+Sony headers/libraries and ARM toolchain; do not borrow them from another
+device. On MSYS2, set `MSYS2_ARG_CONV_EXCL="-Wl,-rpath"` for the command so the
+Android RUNPATH is not rewritten as a Windows path.
 
 ```sh
-MSYS2_ARG_CONV_EXCL="-Wl,-rpath" /opt/zx300-toolchain/bin/zx300-g++ \
-  -std=c++17 -O2 -fPIC -shared \
-  -I/d/zx300-build/src/tools/native-cloud \
-  zx300_player_bridge.cpp \
-  -L/d/zx300-build/tmp/r257-port/sysroot \
-  -L/d/zx300-build/tmp/walkman-one-system/lib \
-  -L/d/zx300-build/tmp/walkman-one-system/vendor/sony/lib \
+SRC=/path/to/zx300-remix
+OUT=/path/to/current-build
+SONY_SYSROOT=/path/to/device-sysroot
+SONY_LIBS=/path/to/device-sony-libs
+ALSA=/opt/zx300-toolchain/alsa/usr
+CXX=/opt/zx300-toolchain/bin/zx300-g++
+
+# Bridge library, loaded into the stock HgrmMediaPlayerApp.
+"$CXX" -std=c++17 -O2 -fPIC -shared \
+  -I"$SRC/tools/native-cloud" -I"$SRC/tools/player-bridge" \
+  "$SRC/tools/player-bridge/zx300_player_bridge.cpp" \
+  -L"$SONY_SYSROOT/lib" -L"$SONY_LIBS" \
   -lPlayerServiceClient -lPlayerServiceClientUtil -lpstcore -ljson \
   -lc++ -lcxxrt -lpthread -ldl \
   -Wl,-rpath,/system/vendor/sony/lib:/system/lib \
-  -o /d/zx300-build/tmp/libzx300_player_bridge.so
-```
+  -o "$OUT/libzx300_player_bridge.so"
 
-Protocol helper:
-
-```sh
-zx300-g++ -std=c++17 -O2 \
-  -I/opt/zx300-toolchain/alsa/usr/include bridge_player.cpp \
-  -L.../r257-port/sysroot -L.../walkman-one-system/lib \
+# Protocol helper; installed as network/cloud-player.
+"$CXX" -std=c++17 -O2 \
+  -I"$ALSA/include" \
+  "$SRC/tools/player-bridge/bridge_player.cpp" \
+  -L"$SONY_SYSROOT/lib" -L"$SONY_LIBS" -L"$ALSA/lib" \
   -lasound -lc++ -lcxxrt -lpthread -ldl \
-  -Wl,-rpath,/system/lib -o bridge-player
+  -Wl,-rpath,/system/vendor/sony/lib:/system/lib \
+  -o "$OUT/cloud-player"
 ```
+
+Install destinations for the current overlay:
+
+- `$OUT/libzx300_player_bridge.so` → `/system/vendor/rockbox-zx300/libzx300_player_bridge.so`
+- `$OUT/cloud-player` → `/system/vendor/rockbox-zx300/network/cloud-player`
+- `hgrm-bridge-launch.sh` → `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`
+
+`tools/build_native_cloud.sh` still builds the old C `cloud-player`; install that
+output as `/system/vendor/rockbox-zx300/network/cloud-player.pcm` fallback, not
+as `network/cloud-player`. The bridge helper (above) is the current entry.
 
 Control utility: `zx300_bridge_ctl.c` compiled with `zx300-gcc` to
 `bridge-ctl`; useful for diagnostics only.

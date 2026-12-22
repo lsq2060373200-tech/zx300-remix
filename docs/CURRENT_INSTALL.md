@@ -1,0 +1,90 @@
+# 当前 ZX300 Remix 配置安装资料
+
+> 适用环境：**NW-ZX300A + Walkman One 01.10（模型 ID `0x21000008`）+ root ADB**。
+> 本页描述 2026-12-23 的 B 路线参考配置；不是原厂一键首装包，也不适用于其他机型、其他固件或状态不明的设备。
+
+## 当前参考配置
+
+| 层次 | 当前配置 |
+| --- | --- |
+| 启动 | `/init.rc` import `init.remix.rc`，由 `remix-boot.sh` 启动 Remix；最终系统不运行 Wampy。 |
+| 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `7d3499b0...`）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
+| 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService。 |
+| 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。`r20-worker` 和旧 PCM helper 仅作为 bridge 不可用时的本地回退。 |
+| 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）及蓝牙 PAN 代码；当前参考机使用 WiFi。 |
+| wiliwili | 不在当前参考配置中。 |
+
+关键不变量：
+
+- `/init.remix.rc` 存在，`/init.wampy.rc` 不存在，`wampy`/`pstserver` 不运行。
+- `/system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg` 的 `command` 为
+  `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`。
+- `hgrm-bridge-launch.sh` 预载 `libzx300_player_bridge.so` 和
+  `libremix_qml_probe.so`。probe 在预载加载完成后清除子进程的 `LD_PRELOAD`；
+  否则 Walkman 应用的 `/xbin/killall` 子进程会因 Qt 预载依赖失败。
+- `remix-boot.sh` **不再**提前执行 `ctl.stop bootanimation`。开机动画由
+  `HagoromoApp` 在 `OpenInputContextPlugin` 阶段通过
+  `libeaselcore::StopBootAnimation` 自行停止；参考机重启验证正常。
+
+## 支持的起点
+
+1. **已有当前 B 路线基线的设备**：按 [AI 更新指南](../Agent_Install_Gudie.md) 做 overlay 更新；这是当前参考机上已验证的路径。
+2. **Walkman One / Wampy 基础设备**：先按 [源码首装](FIRST_INSTALL.md) 使用 Wampy 开启 root ADB、`first_install`、`verify`、`finalize`，得到 Remix init + 库存 qeglfs + probe 基础层；之后按本页和 [AI 更新指南](../Agent_Install_Gudie.md) 安装 bridge、当前脚本和 WiFi 组件。
+3. 其他机型、其他固件、没有匹配基线或存在未完成事务的设备：停止，不要套用本页。
+
+源码首装 + finalize 解决的是启动/probe 基础层；**当前源码核心包尚未自动包含 bridge 协议 helper、bridge 库、`hgrm-bridge-launch.sh`、WiFi 控制/启动脚本和 Cinder WiFi 模块**。当前参考机是分段验证后手动合并的；从原厂一路到 bridge/WiFi 的单事务首装尚未完成真机验收。
+
+## 安装材料去向
+
+| 目标路径 | 来源 / 构建 |
+| --- | --- |
+| `/system/vendor/rockbox-zx300/launcher` | `tools/build_native_cloud.sh` |
+| `/system/vendor/rockbox-zx300/sony-cloud-body.js` | `tools/build_native_cloud.sh` 生成 |
+| `/system/vendor/rockbox-zx300/network/cloud-music` | `tools/build_cloud_music.sh` |
+| `/system/vendor/rockbox-zx300/network/sony-db-scan` | `tools/build_native_cloud.sh` |
+| `/system/vendor/rockbox-zx300/network/cloud-player` | `tools/player-bridge/bridge_player.cpp`，bridge 协议 helper |
+| `/system/vendor/rockbox-zx300/network/cloud-player.pcm` | `tools/native-cloud/player.c` 构建的旧 PCM 回退 |
+| `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` | `tools/player-bridge/zx300_player_bridge.cpp`，需要目标设备 Sony 库 |
+| `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` | `tools/hgrm_bridge_launch_remix_probe.sh` |
+| `/system/vendor/rockbox-zx300/libremix_qml_probe.so` | `resources/remix-qml-probe/libremix_qml_probe.so` |
+| `/system/vendor/rockbox-zx300/remix-boot.sh` | `tools/remix_boot.sh` |
+| `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` | `tools/zx300_sony_cloud_entry.sh` |
+| `/system/vendor/rockbox-zx300/sony-handoff.sh` | `tools/zx300_sony_handoff.sh` |
+| `/system/vendor/rockbox-zx300/network/wifictl.sh` | `tools/pan/wifictl.sh` |
+| `/data/wifi-zx300/start-wifi.sh` | `tools/pan/start-wifi.sh` |
+| `/system/vendor/unknown321/dsee-r20/r20-worker` | 本地 DSEE 回退；只用目标设备 Sony 库构建，可选 |
+
+桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
+
+## WiFi 补充材料
+
+当前参考机的 WiFi 使用 [Cinder](https://github.com/superwilso/Cinder) 的 NW-A50 模块及用户态工具（按该项目的来源与许可说明使用匹配 release）。它们不随本仓库分发，需要用户自行取得；本项目提供 `start-wifi.sh`、`wifictl.sh` 和 QML/服务端网络接口。
+
+`/data/wifi-zx300/` 至少需要：
+
+```text
+compat.ko  cfg80211.ko  mtk_wmt_wifi_soc.ko  wlan_mt.ko
+wpa_supplicant  wpa_cli  iw  dhcp.sh
+start-wifi.sh
+```
+
+`wpa.conf` 由设备端 WiFi 界面按用户输入生成，不要把个人 SSID/密码提交到仓库。`wifictl.sh` 安装在 `/system/vendor/rockbox-zx300/network/wifictl.sh`（当前参考机在 `/data/wifi-zx300/` 也留有一份同哈希副本，但服务调用的是 system 路径）。`remix-boot.sh` 在检测到 `start-wifi.sh` 时后台启动它，源码文件为 `tools/pan/start-wifi.sh`。
+
+## 验收
+
+1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `7d3499b0...`。
+3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
+4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
+5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
+6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；本地 R25.7 worker 不是当前主路径。
+7. WiFi 页面能扫描/连接；没有 WiFi 时原蓝牙 PAN 路径仍保留在源码中。
+
+## 限制与安全
+
+- 完整源码首装（Wampy 引导 → `first_install` → `finalize`）尚未通过端到端真机验收；不要把它宣称为已验证的一键安装。
+- 当前参考机的 bridge/WiFi 是分段 overlay，不是原厂首装包的一部分；升级前备份所有将被替换的系统文件。
+- 不要发布 Sony 私有库、个人 WiFi 配置、账号、Cookie、配对状态或设备备份。
+- 本配置不包含 wiliwili；上游源码仍保留，但不在当前参考构建/验证范围内。
+
+相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)

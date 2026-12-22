@@ -1,5 +1,13 @@
 # ZX300 播放核心与发布验收
 
+> **当前配置说明**：当前参考配置的网易云主路径已改为
+> `HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` → 库存
+> PlayerService/SoundService；音效由库存 `EffectCtrlDmp` 控制，VPT-free。
+> 本页描述的独立 PCM 解码、R25.7 transport 与本地 DSEE worker 现在只用于
+> bridge 不可用时的回退路径。当前主路径和构建见
+> [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md) 与
+> [当前配置安装资料](CURRENT_INSTALL.md)。
+
 本轮面向网易云的在线播放。音乐+独立应用引用同一套服务代码，保留自己的曲库、账号限制和缓存目录。两者分别编译。本次没有部署音乐+，也没有验证它的下载器和专用缓存路径能在设备上完整配合。
 
 ## 一首歌的生命周期

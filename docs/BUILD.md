@@ -1,6 +1,8 @@
 # 构建和第三方依赖
 
-新安装请先按 [AI 安装指南](../Agent_Install_Gudie.md) 核对远程 `main` 的完整提交，再阅读[源码首装流程](FIRST_INSTALL.md)。使用新的构建目录，仅使用同一提交的工具、补丁和本轮产物。上游依赖继续遵守仓库内的锁文件。`scripts/package_ui.py` 只生成界面资源。
+新安装请先按 [AI 更新指南](../Agent_Install_Gudie.md) 和 [当前配置安装资料](CURRENT_INSTALL.md) 核对远程 `main` 的完整提交与当前 B 路线配置；从原厂/Wampy 基础重装时再阅读[源码首装流程](FIRST_INSTALL.md)。使用新的构建目录，仅使用同一提交的工具、补丁和本轮产物。上游依赖继续遵守仓库内的锁文件。`scripts/package_ui.py` 只生成界面资源。
+
+当前参考配置的 bridge（`libzx300_player_bridge.so`、`hgrm-bridge-launch.sh`、bridge 协议 helper）和 Cinder WiFi 模块不在 `scripts/build_first_install_native.sh` 的核心首装载荷中；bridge 构建见 [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)，WiFi 所需文件和部署见 [当前配置安装资料](CURRENT_INSTALL.md)。
 
 ## 可独立复现的部分
 

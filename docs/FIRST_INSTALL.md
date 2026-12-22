@@ -1,10 +1,12 @@
 # ZX300 Remix 源码首装
 
-> **本 fork 的当前更新流程见 [AI 更新指南](../Agent_Install_Gudie.md)。** 本页保留作上游基础首装参考，不是本 fork 已验证的 overlay 更新路径。参考环境是 NW-ZX300A / Walkman One 01.10（模型 ID `0x21000008`）且已有可用 Remix 基线；原厂机、全新首装、其他固件或状态不明的设备请先停下由人工确认，不要套用本页覆盖现有 Remix 或清空旧事务。
+> **本 fork 的当前更新流程见 [AI 更新指南](../Agent_Install_Gudie.md)，当前运行时及 bridge/WiFi 的安装资料见 [当前配置安装资料](CURRENT_INSTALL.md)。** 本页保留作源码基础首装参考，不是本 fork 已验证的 overlay 更新路径。参考环境是 NW-ZX300A / Walkman One 01.10（模型 ID `0x21000008`）；原厂机、全新首装、其他固件或状态不明的设备请先停下由人工确认，不要套用本页覆盖现有 Remix 或清空旧事务。
 
-安装入口为 [kai-wu-cortex/zx300-remix 的 main](https://github.com/kai-wu-cortex/zx300-remix/tree/main)。它已包含 1.3 的全部改动。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。
+安装入口为本 fork 的 [main](https://github.com/lsq2060373200-tech/zx300-remix/tree/main)。它已包含上游 1.3 的改动及本 fork 的当前配置源码。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。
 
 > **本 fork 的 qeglfs/probe 与 Wampy 最终清理**：首次安装事务会把 Wampy `libqeglfs.so` 换成库存 `libqeglfs.so_vendor`，安装 `libremix_qml_probe.so`，入口脚本改用 probe 的 trigger/result 协议。Wampy 仍用于首装阶段开启 root ADB；`first_install.py verify` 通过后可执行 `finalize`，切换为 Remix 自己的 init 服务、移除 Wampy payload，并恢复 Sony `*_vendor` 文件。ADB 由标准 adbd/USB 配置保留。该完整首装链仍须真机验收。
+
+> **当前参考配置还需 bridge 与 WiFi（基础层之后）**：本页的 `first_install` + `finalize` 生成 Remix init、库存 qeglfs 和 probe 基础层；bridge 库、bridge 协议 helper、`hgrm-bridge-launch.sh`、`appcfg` 的 bridge command、WiFi 控制/启动脚本以及 Cinder WiFi 模块尚未纳入该核心包。基础层完成后，按 [当前配置安装资料](CURRENT_INSTALL.md) 和 [AI 更新指南](../Agent_Install_Gudie.md) 补齐。参考机当前 B 路线是分段验证的 overlay，不要把本页当作已验证的一键当前配置首装。
 
 ## 先判断是否适用
 
@@ -14,7 +16,7 @@
 
 ## 1. 在电脑上构建并核对
 
-从干净的 `main` 工作区根目录运行。准备 Python 3.10+、Git、ADB 和[构建说明](BUILD.md)所需的 Linux ARM 交叉工具链。先执行 `python3 -B scripts/check_install_source.py` 并记录完整提交号。先完成本轮的 AstraPod、wiliwili、原生程序、普通 PAN 和 PAN + A2DP 客户端构建。单独生成界面 ZIP 无法完成安装。
+从干净的 `main` 工作区根目录运行。准备 Python 3.10+、Git、ADB 和[构建说明](BUILD.md)所需的 Linux ARM 交叉工具链。先执行 `python3 -B scripts/check_install_source.py` 并记录完整提交号。当前参考配置不构建 wiliwili；先完成本轮的 AstraPod、原生程序、普通 PAN 和 PAN + A2DP 客户端构建。单独生成界面 ZIP 无法完成安装。
 
 以下为 Linux 构建示例。`BUILD_WORKSPACE` 指向本轮工作区，`NATIVE_DIR`、`PAN_CLIENT` 和 `PAN_AUDIO` 分别指向原生程序目录及本次编译的两个客户端。使用全新的输出目录，并在运行前确认实际输入。若缺少依赖或无法重建完整载荷，先停止，保留原设备状态。
 
@@ -60,7 +62,7 @@ python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL install ../remix-
 python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL verify
 ```
 
-`verify` 检查安装标记、服务和 Sony 显示库。另行确认 Sony 两页首页、网易云、wiliwili、耳机输出、热点重连、锁屏唤醒和退出返回。将完整提交号、文件摘要、安装和验收结果及备份位置保存在本机。
+`verify` 检查安装标记、服务和 Sony 显示库。另行确认 Sony 两页首页、网易云、当前网络（WiFi/热点）、耳机输出、锁屏唤醒和退出返回；当前参考配置不在验收范围内包含 wiliwili。bridge 与 WiFi 的当前 overlay 补齐见 [当前配置安装资料](CURRENT_INSTALL.md)。将完整提交号、文件摘要、安装和验收结果及备份位置保存在本机。
 
 ## 4. 首次验收后的最终清理
 
