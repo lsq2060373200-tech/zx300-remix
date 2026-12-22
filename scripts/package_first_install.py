@@ -10,7 +10,7 @@ def add(n,data,mode=0o644):
  if n in files:raise ValueError('Duplicate '+n)
  files[n]=(data,mode)
 def copy(n,path,mode=0o644):add(n,Path(path).read_bytes(),mode)
-for name in ['launcher','supervisor','sony-qt-probe-patch','sony-probe-send','wiliwili-controller']:
+for name in ['launcher','supervisor','wiliwili-controller']:
  copy(B+name,a.native/name,0o755)
 for name,source in {'run.sh':'zx300_run.sh','remix-boot.sh':'remix_boot.sh','sony-handoff.sh':'zx300_sony_handoff.sh','sony-cloud-entry.sh':'zx300_sony_cloud_entry.sh','autostart.sh':'zx300_autostart.sh'}.items():copy(B+name,R/'tools'/source,0o755)
 for dest,source in {'cloud-player':'cloud-player','state':'state','btmw-handoff':'btmw-handoff'}.items():copy(B+'network/'+dest,a.native/source,0o755)

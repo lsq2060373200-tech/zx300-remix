@@ -7,10 +7,12 @@ is preloaded into `HgrmMediaPlayerApp` together with the player bridge.
 ## Files
 
 - `src/tools/remix_qml_probe.cpp` — source of `libremix_qml_probe.so`.
-- `src/tools/zx300_sony_cloud_entry_remix_probe.sh` — deployed
-  `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` variant.
+- `src/tools/zx300_sony_cloud_entry.sh` — deployed
+  `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` probe entry.
+- `src/tools/zx300_sony_handoff.sh` — deployed
+  `/system/vendor/rockbox-zx300/sony-handoff.sh` numeric dispatch entry.
 - `src/tools/hgrm_bridge_launch_remix_probe.sh` — deployed
-  `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` variant that preloads
+  `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` wrapper that preloads
   both `libzx300_player_bridge.so` and `libremix_qml_probe.so`.
 
 ## How it works
@@ -90,11 +92,12 @@ The running device uses the probe and stock qeglfs. The source migration now:
   core package;
 - changes the first-install transaction to replace the Wampy qeglfs with the
   stock vendor backup, back it up, and restore it on rollback;
-- makes `installer/remix.py` require stock qeglfs and the probe.
+- makes `installer/remix.py` require stock qeglfs and the probe;
+- drops the retired qeglfs-only `sony-qt-probe-patch` and `sony-probe-send`
+  helpers from the first-install payload.
 
 The bootstrap still uses Wampy as its installation vehicle and to enable ADB.
 After `first_install.py verify`, the `finalize` subcommand patches the boot
 initrd to a Remix-only init service, removes the Wampy payload, and restores the
 Sony `*_vendor` files while leaving the standard ADB configuration in place.
-The legacy `nw_remix`/bootstrap routes and the on-device `sony-handoff.sh` are
-not part of this migration yet.
+The legacy `nw_remix`/bootstrap routes are not part of this migration yet.

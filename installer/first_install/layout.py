@@ -14,7 +14,7 @@ QEGLFS_STOCK_SHA256='3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878
 ORIGINALS=[WAMPY,APPCFG,QEGLFS]
 ROOTS=SYSTEM_ROOTS+CONTENT_ROOTS
 REQUIRED=['system/vendor/rockbox-zx300/'+n for n in ['launcher','supervisor','payload.tar.gz','run.sh','remix-boot.sh',
- 'sony-cloud-body.js','sony-cloud-entry.sh','sony-qt-probe-patch','sony-probe-send','wiliwili-controller',
+ 'sony-cloud-body.js','sony-cloud-entry.sh','wiliwili-controller',
  'libremix_qml_probe.so',
  'wiliwili-network-probe','network/client','network/cloud-music','network/cloud-player','network/state',
  'network/btmw-handoff','network/networkctl.sh','network/service.sh','network/restore.sh','network/watchdog.sh',

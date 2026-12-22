@@ -19,9 +19,7 @@ for name in cloud-player wiliwili-controller; do
 done
 "$cc" "$out/relink/cloud-player.o" -L"$alsa/lib" -lasound -ldl -lm -lpthread -lrt -o "$out/cloud-player"
 "$cc" "$out/relink/wiliwili-controller.o" "$out/relink/cJSON.o" -L"$alsa/lib" -lasound -ldl -lm -lpthread -lrt -o "$out/wiliwili-controller"
-for pair in 'zx300_ui_supervisor:supervisor' 'sony_qt_probe_patch:sony-qt-probe-patch' 'sony_probe_send:sony-probe-send'; do
- "$cc" $CFLAGS "$root/tools/${pair%:*}.c" -lm -lrt -o "$out/${pair#*:}"
-done
+"$cc" $CFLAGS "$root/tools/zx300_ui_supervisor.c" -lm -lrt -o "$out/supervisor"
 "$cc" $CFLAGS "$root/tools/pan/btmw-handoff.c" -o "$out/btmw-handoff"
 "$cc" $CFLAGS "$root/tools/pan/network_state.c" -o "$out/state"
 "$cc" $CFLAGS -DZX300_DISPLAY_LIBRARY='"/system/vendor/sony/lib/libzx300_display_r7.so"' "$root/tools/zx300_native_ui.c" -o "$out/ZX300NativeUI"
