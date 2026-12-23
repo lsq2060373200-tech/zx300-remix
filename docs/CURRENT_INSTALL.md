@@ -12,7 +12,6 @@
 | 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService。 |
 | 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。`r20-worker` 和旧 PCM helper 仅作为 bridge 不可用时的本地回退。 |
 | 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）及蓝牙 PAN 代码；当前参考机使用 WiFi。 |
-| 快速启动 | 参考机应用了 Sony `libMediaStoreService.so` 的 Fast Boot 补丁；`remix-boot.sh` 监视 `/contents`，USB 传输后自动重扫。见 [Fast Boot](FAST_BOOT.md)。 |
 | wiliwili | 不在当前参考配置中。 |
 
 关键不变量：
