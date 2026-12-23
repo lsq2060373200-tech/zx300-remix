@@ -20,7 +20,15 @@ pid=$($B pidof HgrmMediaPlayerApp)
 case "$pid" in ''|*[!0-9]*) exit 2;; esac
 test -z "$($B pidof rockbox.sony)" || exit 2
 $B grep -q libremix_qml_probe.so /proc/$pid/maps || exit 2
-$B awk -v up="$($B cut -d. -f1 /proc/uptime)" '{exit !(up-$22/100 >= 35)}' /proc/$pid/stat || exit 2
+# The stock app finishes FullLoading and stops the boot animation itself. Wait
+# for its last lifecycle marker (OpenInputContextPlugin) instead of injecting
+# during the animation. Keep the old 35s fallback if logcat is unavailable or
+# does not yet contain the marker.
+min_age=35
+if /system/bin/logcat -d 2>/dev/null | $B grep -q 'OpenInputContextPlugin'; then
+    min_age=5
+fi
+$B awk -v up="$($B cut -d. -f1 /proc/uptime)" -v min="$min_age" '{exit !(up-$22/100 >= min)}' /proc/$pid/stat || exit 2
 tag=$($B date +%s)-$$
 umask 077
 printf '(function(){var launchUrl="http://127.0.0.1:%s/%s/open";var tag="%s"\n' "$port" "$token" "$tag" > /tmp/js
