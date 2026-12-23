@@ -30,7 +30,7 @@ Rectangle {
                 }
                 Binding{
                     target:loader.item
-                    when:loader.status == Loader.Ready
+                    when:loader.status == Loader.Ready && loader.qmlNum !== 5 && !loader.nativeBattery
                     property:'param'
                     value:ParamQvariantRole
                 }

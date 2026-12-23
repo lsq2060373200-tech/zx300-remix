@@ -2,13 +2,11 @@
 // Copyright 2018 Sony Corporation
 //
 import QtQuick 2.3
-import "qrc:/parts"
 
 Item {
   id: root
   readonly property string imagePath: "qrc:/assets/images/"
   property int capacity: -1
-  property var param
   property var animationImage
 
   function refresh() {
@@ -28,6 +26,8 @@ Item {
   Image {
     id: batteryImage
     anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenterOffset: -2
     source: (root.animationImage && root.animationImage.length > 0) ? root.imagePath + root.animationImage : ""
   }
   Text {
