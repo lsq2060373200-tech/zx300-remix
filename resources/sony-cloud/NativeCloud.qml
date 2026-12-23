@@ -551,6 +551,7 @@ Rectangle {
  }
  Timer {interval:700;running:app.visible&&imageRetryQueue.length>0;repeat:true;onTriggered:retryArtwork()}
  function artDecodeError(){queueArtRetry(song.id);}
+ function chromaticTint(pixels){var buckets={},best=null;for(var py=1;py<16;py+=2)for(var px=1;px<16;px+=2){var at=(py*16+px)*4,r=pixels[at],g=pixels[at+1],b=pixels[at+2],high=Math.max(r,g,b),low=Math.min(r,g,b);if(high-low<35||high<55)continue;var key=Math.floor(r/48)*36+Math.floor(g/48)*6+Math.floor(b/48),bucket=buckets[key]||{n:0,r:0,g:0,b:0};bucket.n++;bucket.r+=r;bucket.g+=g;bucket.b+=b;buckets[key]=bucket;if(!best||bucket.n>best.n)best=bucket;}return best?Qt.rgba(best.r/best.n/255*0.8,best.g/best.n/255*0.8,best.b/best.n/255*0.8,1):null;}
  function showVolume(v){popupVolume=v;volumeVisible=true;volumeHide.restart();}
  function openVolumeDock(){popupVolume=player.volume;volumeVisible=true;volumeHide.stop();}
  function closeVolumePanel(){volumeHide.stop();volumeVisible=false;}
@@ -1514,16 +1515,9 @@ Rectangle {
     var pixels=c.getImageData(0,0,16,16).data;
     var any=false;for(var i=3;i<pixels.length;i+=4){if(pixels[i]){any=true;break;}}
     if(!any){if(retries<10){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
-    var buckets={},best=null;
-    for(var py=1;py<16;py+=2)for(var px=1;px<16;px+=2){
-     var at=(py*16+px)*4,r=pixels[at],g=pixels[at+1],b=pixels[at+2],high=Math.max(r,g,b),low=Math.min(r,g,b);
-     if(high-low<35||high<55)continue;
-     var bucketKey=Math.floor(r/48)*36+Math.floor(g/48)*6+Math.floor(b/48),bucket=buckets[bucketKey]||{n:0,r:0,g:0,b:0};
-     bucket.n++;bucket.r+=r;bucket.g+=g;bucket.b+=b;buckets[bucketKey]=bucket;
-     if(!best||bucket.n>best.n)best=bucket;
-    }
-    if(!best){if(retries<8){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
-    app.mediaTint=Qt.rgba(best.r/best.n/255*0.8,best.g/best.n/255*0.8,best.b/best.n/255*0.8,1);
+    var tint=app.chromaticTint(pixels);
+    if(!tint){if(retries<8){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
+    app.mediaTint=tint;
     sampled=key;retries=0;
    }
    Image {id:artTintImage;anchors.fill:parent;source:artTintSampler.visible?app.art(app.song.id):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.Stretch;onStatusChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}onSourceChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}}
@@ -1535,10 +1529,9 @@ Rectangle {
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
   readonly property bool tintReady:artTintSampler.sampled!==""&&artTintSampler.sampled===app.art(song.id)
-  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||(albumWashLoader.ready&&tintReady)))?1:0
+  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||(albumWashLoader.item!==null&&tintReady)))?1:0
   Behavior on reveal {NumberAnimation {duration:160;easing.type:Easing.OutCubic}}
- // Fade the artwork alone. Qt applies parent opacity to each child, so
- // fading the wash as well would leak the jacket through its last row.
+ // Keep lyric dimming on the artwork and its tint, not on the whole player.
  readonly property real jacketOpacity:app.page==="lyrics"?1-0.12*app.lyricReveal:1
  // Let the retired viewport drain before fetching the new cover. The
  // current playback status, not an old click, owns the one decoded image.
@@ -1586,68 +1579,21 @@ Rectangle {
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
- // Keep the same y=300..480 crossfade as the original Canvas below. Sample
- // the one pressure-checked cover, without loading a second JPEG, allocating
- // a full-size Canvas or reading pixels back into the UI thread.
+ // Keep the same y=300..480 crossfade as the local-player Canvas. The lower
+ // area fades the jacket into the sampled dominant color, then stays a pure tint.
  Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible
-  // Pre-create and compile the wash while the cover is still loading. The
-  // jacket and the lower player area are revealed only after both the image
-  // and this layer are ready, instead of the wash arriving a frame or more
-  // after the jacket. Keep the shader path independent of memory pressure:
-  // its source is only a 16x16 texture, while the jacket itself is capped.
-  property bool ready:item?item.ready:false
   opacity:coverPosition.reveal
   x:catalogCover.x;y:catalogCover.y+300*catalogCover.scale
   width:480;height:540;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
-   Item {id:albumWash
-    property bool useShader:Qt.platform.os==="linux"
-    property bool shaderReady:false
-    property bool ready:!useShader||shaderReady
-    ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:false
-     opacity:albumWash.useShader?1:coverPosition.jacketOpacity
-     y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
-     sourceRect:Qt.rect(0,0,480,480)
-    }
-    // Qt 5.3 GLES. Blend the low-resolution, centre-cropped cover with
-    // a chromatic sample using the original atmosphere and tint opacities.
-    Loader {anchors.fill:parent;active:albumWash.useShader
-     sourceComponent:Component {
-      ShaderEffect {id:albumShader;objectName:"CloudAlbumShader"
-       property variant albumTex:albumTexture
-       onStatusChanged:{if(status===ShaderEffect.Compiled)albumWash.shaderReady=true;else if(status===ShaderEffect.Error)shaderFallback.restart()}
-       Component.onCompleted:if(status===ShaderEffect.Compiled)albumWash.shaderReady=true
-       Timer {id:shaderFallback;interval:1;onTriggered:albumWash.useShader=false}
-       Timer {running:true;interval:1000;onTriggered:{if(albumShader.status===ShaderEffect.Compiled)albumWash.shaderReady=true;else albumWash.useShader=false}}
-       fragmentShader:
-        "varying highp vec2 qt_TexCoord0; uniform lowp float qt_Opacity; uniform sampler2D albumTex;"+
-        "mediump vec4 sampleTint(mediump vec2 p){"+
-        " mediump vec3 c=texture2D(albumTex,p).rgb;"+
-        " mediump float hi=max(max(c.r,c.g),c.b), lo=min(min(c.r,c.g),c.b);"+
-        " return vec4(c,1.0)*step(0.137,hi-lo)*step(0.216,hi);"+
-        "}"+
-        "void main(){"+
-        " mediump vec2 p=qt_TexCoord0;"+
-        " mediump vec4 s=sampleTint(vec2(.25,.25))+sampleTint(vec2(.75,.25))"+
-        "  +sampleTint(vec2(.50,.50))+sampleTint(vec2(.25,.75))+sampleTint(vec2(.75,.75));"+
-        " mediump vec3 tint=s.a>0.0?s.rgb*(.8/s.a):vec3(.2706);"+
-        " mediump vec3 bg=texture2D(albumTex,vec2(.2+.6*p.x,.375+.675*p.y)).rgb;"+
-        " bg=mix(mix(vec3(.1255),bg,.7),vec3(.098),.188);"+
-        " lowp float a=min(1.0,3.0*p.y)*qt_Opacity;"+
-        " gl_FragColor=vec4(mix(bg,tint,.72)*a,a);"+
-        "}"
-      }
-     }
-    }
-    // On software renderers fade the jacket into the same dominant colour used
-    // by the local-player background, then keep the lower area a pure tint.
-    Rectangle {objectName:"CloudAlbumTintFade";visible:!albumWash.useShader;y:0;width:480;height:180;opacity:coverPosition.jacketOpacity
+   Item {
+    Rectangle {objectName:"CloudAlbumTintFade";y:0;width:480;height:180;opacity:coverPosition.jacketOpacity
      gradient:Gradient {
       GradientStop {position:0;color:"transparent"}
       GradientStop {position:1;color:app.mediaTint}
      }
     }
-    Rectangle {objectName:"CloudAlbumTint";visible:!albumWash.useShader;y:180;width:480;height:360;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
+    Rectangle {objectName:"CloudAlbumTint";y:180;width:480;height:360;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
    }
   }
  }
@@ -1668,12 +1614,7 @@ Rectangle {
   onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork))return;
    // Sample only when the album changes, never during a drag or playback tick.
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
-   if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);var pixels=c.getImageData(0,0,16,16).data,buckets={},best=null;
-    for(var py=1;py<16;py+=2)for(var px=1;px<16;px+=2){var at=(py*16+px)*4,r=pixels[at],g=pixels[at+1],b=pixels[at+2],high=Math.max(r,g,b),low=Math.min(r,g,b);if(high-low<35||high<55)continue;
-     var key=Math.floor(r/48)*36+Math.floor(g/48)*6+Math.floor(b/48),bucket=buckets[key]||{n:0,r:0,g:0,b:0};bucket.n++;bucket.r+=r;bucket.g+=g;bucket.b+=b;buckets[key]=bucket;if(!best||bucket.n>best.n)best=bucket;
-    }
-    app.mediaTint=best?Qt.rgba(best.r/best.n/255*0.8,best.g/best.n/255*0.8,best.b/best.n/255*0.8,1):"#454545";sampledArtwork=artwork;
-   }
+   if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
    c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
    c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,300,0,480);fade.addColorStop(0,"white");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
  }

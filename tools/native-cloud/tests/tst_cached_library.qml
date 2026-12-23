@@ -53,9 +53,8 @@ Item {
    command="";arg="";body={};reads=[];downloads=[];answer=202;
   }
   function cleanup(){app.api="";app.visible=false;}
-  // The desktop software backend fades the jacket into the sampled dominant
-  // cover colour. Exercise its opaque endpoint even when the legacy fragment
-  // shader is unavailable.
+  // The jacket fades into the sampled dominant cover colour. Exercise its
+  // opaque endpoint.
   Component {id:opaqueTint;Rectangle {x:0;y:176;width:480;height:10;color:"#685644"}}
   function checkLyricBlend(){
    app.openLyrics();tryVerify(function(){return !app.lyricAnimating;},1200);
@@ -96,12 +95,8 @@ Item {
    compare(app.lyrics.length,0);compare(find("CloudLyrics").count,0);
    tryCompare(cover,"status",Image.Ready);
    var wash=find("CloudAlbumWash");tryCompare(wash,"active",true);
-   var palette=find("CloudAlbumPalette");verify(!!palette);
-   compare(palette.sourceItem,cover);compare(palette.textureSize,Qt.size(16,16));
    verify(!find("CloudPlayerNavShade"));compare(wash.y,300);
    // The fixture is one flat orange. Probe clear pixels outside text and controls.
-   // Both the GPU path and the no-shader fallback must blend straight through
-   // the join without the former dark stripe or a tinted header.
    function checkFade(){
     var frame=grabImage(app),x=12,top=frame.red(x,40),before=frame.red(x,299);
     var mid=frame.red(x,390),join=frame.red(x,480),below=frame.red(x,650);
@@ -110,15 +105,8 @@ Item {
     verify(Math.abs(mid-(before+join)/2)<5,"linear blend");
     verify(Math.abs(frame.red(x,478)-join)<5&&Math.abs(join-below)<5,"continuous album tint");
    }
-   // Linux with the Qt software backend also enters the Linux component;
-   // allow its no-compiler watchdog to select the fallback before reading pixels.
-   tryVerify(function(){
-    var shader=find("CloudAlbumShader");
-    return !wash.item.useShader||(shader&&shader.status===ShaderEffect.Compiled);
-   },2200);
    tryVerify(function(){return String(app.mediaTint).toLowerCase()!=="#454545";},2000);
    wait(300);checkFade();checkLyricBlend();
-   if(wash.item.useShader){wash.item.useShader=false;wait(90);checkFade();checkLyricBlend();}
    health={pressure:2};cover.checkHealth();tryCompare(wash,"active",true);
    compare(line.text,"A");
    show(3999,89,"",true);compare(line.text,"");compare(line.cues,null);
