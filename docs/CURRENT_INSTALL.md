@@ -10,9 +10,10 @@
 | 启动 | `/init.rc` import `init.remix.rc`，由 `remix-boot.sh` 启动 Remix；最终系统不运行 Wampy。 |
 | 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `7d3499b0...`）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
 | 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService。 |
-| 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。`r20-worker` 和旧 PCM helper 仅作为 bridge 不可用时的本地回退。 |
+| 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。旧 R25.7 本地 DSEE/PCM 回退不在当前参考配置中。 |
+| 状态栏电量 | 保留原版电池图，在左侧用纯白文字显示 `NN%`；通过库存 `HgrmMediaPlayerApp` 的补丁安装，见 [库存状态栏电量补丁](STOCK_BATTERY.md)。 |
 | 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）及蓝牙 PAN 代码；当前参考机使用 WiFi。 |
-| wiliwili | 不在当前参考配置中。 |
+| AstraPod / wiliwili | 均不在当前参考配置中；仅保留上游源码、补丁和旧构建资料。 |
 
 关键不变量：
 
@@ -43,7 +44,6 @@
 | `/system/vendor/rockbox-zx300/network/cloud-music` | `tools/build_cloud_music.sh` |
 | `/system/vendor/rockbox-zx300/network/sony-db-scan` | `tools/build_native_cloud.sh` |
 | `/system/vendor/rockbox-zx300/network/cloud-player` | `tools/player-bridge/bridge_player.cpp`，bridge 协议 helper |
-| `/system/vendor/rockbox-zx300/network/cloud-player.pcm` | `tools/native-cloud/player.c` 构建的旧 PCM 回退 |
 | `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` | `tools/player-bridge/zx300_player_bridge.cpp`，需要目标设备 Sony 库 |
 | `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` | `tools/hgrm_bridge_launch_remix_probe.sh` |
 | `/system/vendor/rockbox-zx300/libremix_qml_probe.so` | `resources/remix-qml-probe/libremix_qml_probe.so` |
@@ -52,9 +52,11 @@
 | `/system/vendor/rockbox-zx300/sony-handoff.sh` | `tools/zx300_sony_handoff.sh` |
 | `/system/vendor/rockbox-zx300/network/wifictl.sh` | `tools/pan/wifictl.sh` |
 | `/data/wifi-zx300/start-wifi.sh` | `tools/pan/start-wifi.sh` |
-| `/system/vendor/unknown321/dsee-r20/r20-worker` | 本地 DSEE 回退；只用目标设备 Sony 库构建，可选 |
+| `/system/vendor/sony/bin/HgrmMediaPlayerApp` 及 `_vendor`、`.mod/_n` 副本 | [库存状态栏电量补丁](STOCK_BATTERY.md)；用目标设备的库存 app 生成，不随 core 分发 |
 
 桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
+
+近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
 
 ## WiFi 补充材料
 
@@ -77,14 +79,15 @@ start-wifi.sh
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
-6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；本地 R25.7 worker 不是当前主路径。
+6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；旧 R25.7 worker/PCM 回退不在当前参考配置中。
 7. WiFi 页面能扫描/连接；没有 WiFi 时原蓝牙 PAN 路径仍保留在源码中。
+8. 状态栏电量文字显示正确（如已安装补丁）；原版电池图和 bridge 状态保持正常。
 
 ## 限制与安全
 
 - 完整源码首装（Wampy 引导 → `first_install` → `finalize`）尚未通过端到端真机验收；不要把它宣称为已验证的一键安装。
 - 当前参考机的 bridge/WiFi 是分段 overlay，不是原厂首装包的一部分；升级前备份所有将被替换的系统文件。
 - 不要发布 Sony 私有库、个人 WiFi 配置、账号、Cookie、配对状态或设备备份。
-- 本配置不包含 wiliwili；上游源码仍保留，但不在当前参考构建/验证范围内。
+- 本配置不包含 wiliwili 与 AstraPod；上游源码仍保留，但不在当前参考构建/验证范围内。
 
-相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [核心包补档](CORE_PACKAGE_0.4.0.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)
+相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [核心包补档](CORE_PACKAGE_0.4.0.md) · [库存状态栏电量补丁](STOCK_BATTERY.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)

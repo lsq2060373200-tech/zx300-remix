@@ -1,6 +1,6 @@
 # 当前模块图与状态
 
-当前参考配置使用 **Remix 自有 init、库存 qeglfs + Remix probe、PlayerService bridge、VPT-free**。WiFi 使用单独的 Cinder NW-A50 模块；wiliwili 不在当前参考构建中。
+当前参考配置使用 **Remix 自有 init、库存 qeglfs + Remix probe、PlayerService bridge、VPT-free**。WiFi 使用单独的 Cinder NW-A50 模块；wiliwili 与 AstraPod 不在当前参考构建中。
 
 ```mermaid
 flowchart TD
@@ -13,9 +13,9 @@ flowchart TD
   Bridge --> PS[库存 PlayerService / SoundService / EffectCtrlDmp]
   API --> WiFi[WiFi / wifictl.sh]
   WiFi --> WifiNet[用户 WiFi 或热点]
-  API -. 回退 .-> PCM[旧 cloud-player.pcm / R25.7 worker]
-  Launcher --> Astra[AstraPod hosted port]
 ```
+
+AstraPod 与旧 `cloud-player.pcm` / R25.7 worker 仅保留源码和旧构建参考，不在当前参考配置的启动或播放路径中。
 
 ## 启动与显示
 
@@ -27,7 +27,7 @@ flowchart TD
 
 - 网易云 UI 通过 `cloud-music` 和 `cloud-player` 协议 helper 工作；`libzx300_player_bridge.so` 在原 Sony Home 进程内接管库存 PlayerService，复用库存 SoundService 的音轨和音效链。
 - 音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 读写库存 `EffectCtrlDmp`；当前参考配置为 VPT-free。
-- `R25.7` 本地 DSEE worker 与旧 `cloud-player.pcm` 只在 bridge 不可用时作为回退。它们可以链接目标设备自己的 Sony 库，但不属于当前主路径。
+- 旧 `R25.7` 本地 DSEE worker 与 `cloud-player.pcm` 回退不在当前参考配置中；它们仅保留为源码可选实现。
 
 ## 网络与账户
 

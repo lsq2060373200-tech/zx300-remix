@@ -8,17 +8,19 @@
 
 - 设备：NW-ZX300A，Walkman One 01.10（`/proc/cmdline` 中模型 ID `0x21000008`），root ADB。
 - 基线：当前 B 路线 Remix，至少有 `/init.remix.rc`、库存 `libqeglfs.so`、`/system/vendor/rockbox-zx300` 基础文件、`libremix_qml_probe.so` 和 Remix 启动脚本。bridge 库/包装器可以尚不存在，本指南会安装它们。
-- 当前参考配置不构建、不安装 **wiliwili**；WiFi 模块属于单独的设备组件，见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
-- 本地 DSEE worker/R25.7 PCM 仅作为 bridge 不可用时的回退，不再是主播放路径；它们不是必须安装项。
+- 当前参考配置不构建、不安装 **wiliwili** 和 **AstraPod**；WiFi 模块属于单独的设备组件，见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
+- 本地 DSEE worker/R25.7 PCM 回退不在当前参考配置中；当前播放主路径只有 bridge。
 - 只适用于本指南列出的文件；不修改 boot 镜像、`/init.rc`、`libqeglfs.so`、WiFi 模块或 Sony 私有库。需要切换 Wampy-free boot、qeglfs 或清掉 Wampy payload 时，应改走源码首装 + `finalize`。
 
 ## 复制给 AI
 
-> 请从 `https://github.com/lsq2060373200-tech/zx300-remix` 的 `main` 获取当前配置源码，先完整阅读 `AGENTS.md`、本文件和 [当前配置安装资料](docs/CURRENT_INSTALL.md)。先克隆到新的干净目录，运行 `python3 -B scripts/check_install_source.py`，记录完整提交号；不要使用旧 Release、旧 tag 或缓存。
+> 请从 `https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne` 的 `main` 获取当前配置源码，先完整阅读 `AGENTS.md`、本文件和 [当前配置安装资料](docs/CURRENT_INSTALL.md)。先克隆到新的干净目录，运行 `python3 -B scripts/check_install_source.py`，记录完整提交号；不要使用旧 Release、旧 tag 或缓存。
 >
 > 先只读核对：设备必须是 NW-ZX300A、Walkman One 01.10（模型 ID `0x21000008`）、root ADB；启动必须已是 Remix init（`/init.rc` import `init.remix.rc`，无 `/init.wampy.rc`），且 `libqeglfs.so` 为库存库。存在未完成的安装/更新事务或基线不符就停下并报告；不要刷 Wampy、不要调用 `first_install.py prepare/install/finalize`、不要清空旧事务。
 >
-> 按本指南构建当前 overlay 产物：launcher、cloud-music、sony-cloud-body.js、sony-db-scan、bridge 库、bridge 协议 helper（安装为 `network/cloud-player`）、`cloud-player.pcm` 回退及当前脚本/探针。bridge 和可选本地 DSEE worker 只能链接目标设备自己的 Sony 库。不要用旧版 C `cloud-player` 覆盖 bridge 协议 helper。
+> 按本指南构建当前 overlay 产物：launcher、cloud-music、sony-cloud-body.js、sony-db-scan、bridge 库、bridge 协议 helper（安装为 `network/cloud-player`）及当前脚本/探针。bridge 只能链接目标设备自己的 Sony 库。不要用旧版 C `cloud-player` 覆盖 bridge 协议 helper。
+>
+> 若用户明确要求安装主界面电量百分比，再按本指南“可选：主界面电量百分比”和 `docs/STOCK_BATTERY.md` 操作；不要默认改动 Sony app。
 >
 > 写入前备份所有将被替换的文件并记录 SHA-256，取得我的明确授权。只按本指南表格和 `AGENTS.md` 更新文件；`HgrmMediaPlayerApp.appcfg` 只把 `command` 改为指向 `hgrm-bridge-launch.sh`，不得破坏原文件其他字段。写入后正常重启并验证 Wampy-free 启动、探针/bridge、开机动画自然停止、PlayerService/音效路径和 WiFi（如已安装）。禁止把账号、Cookie、配对密钥、个人音乐、设备备份、`wpa.conf` 或日志复制到仓库。
 >
@@ -26,20 +28,20 @@
 
 ## 当前配置的主要功能
 
-- 网易云音乐：专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部按钮布局和乐句定位。
-- 播放/音效：`HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` 接管库存 PlayerService，网易云音频由 Sony 引擎/音效链处理；音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 编辑库存 `EffectCtrlDmp`；当前参考配置为 VPT-free。旧 R25.7 本地 DSEE/PCM helper 只是回退。
+- 网易云音乐：直接源（Source Direct）、歌曲/专辑搜索、DSD 扫描与本地 DSD 标签；专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部按钮布局和乐句定位。
+- 播放/音效：`HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` 接管库存 PlayerService，网易云音频由 Sony 引擎/音效链处理；音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 编辑库存 `EffectCtrlDmp`；当前参考配置为 VPT-free；旧 R25.7 本地 DSEE/PCM helper 不在当前参考配置中。
 - 网络：QML 支持 WiFi 扫描、连接、忘记网络；Bluetooth PAN 代码仍在源码中。WiFi 需要单独的 Cinder NW-A50 模块/用户态部署。
 - 在线曲库刷新：`sony-db-scan` 在不重启 Sony 服务框架的情况下触发 MediaStoreService 扫描。
-- 其他上游功能（每日推荐、离线缓存、AstraPod 等）仍在本 fork 源码中；当前参考配置不使用 wiliwili。
+- 其他上游功能（每日推荐、离线缓存等）仍在本 fork 源码中；AstraPod 与 wiliwili 不在当前参考配置中，仅保留上游源码和构建资料。
 
 ## AI 调用顺序
 
 ### 1. 获取源码并固定提交
 
-准备 Python 3.10+、Git、ADB、Linux ARM 交叉工具链、目标 Rust 工具链和当前设备的 Sony 运行时库/头文件；详见 [构建与依赖](docs/BUILD.md)。overlay 不需要构建 wiliwili，也不需要重新生成 boot 镜像。
+准备 Python 3.10+、Git、ADB、Linux ARM 交叉工具链、目标 Rust 工具链和当前设备的 Sony 运行时库/头文件；详见 [构建与依赖](docs/BUILD.md)。overlay 不需要构建 wiliwili 或 AstraPod，也不需要重新生成 boot 镜像。
 
 ```sh
-git clone --branch main --single-branch --no-tags https://github.com/lsq2060373200-tech/zx300-remix.git zx300-remix-source
+git clone --branch main --single-branch --no-tags https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne.git zx300-remix-source
 cd zx300-remix-source
 python3 -B scripts/check_install_source.py
 ```
@@ -79,7 +81,6 @@ adb shell 'ls -la /data/zx300-remix-first 2>/dev/null'
 /system/vendor/rockbox-zx300/network/cloud-music
 /system/vendor/rockbox-zx300/network/sony-db-scan
 /system/vendor/rockbox-zx300/network/cloud-player
-/system/vendor/rockbox-zx300/network/cloud-player.pcm
 /system/vendor/rockbox-zx300/network/wifictl.sh
 /system/vendor/rockbox-zx300/libzx300_player_bridge.so
 /system/vendor/rockbox-zx300/hgrm-bridge-launch.sh
@@ -90,7 +91,7 @@ adb shell 'ls -la /data/zx300-remix-first 2>/dev/null'
 /system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg
 ```
 
-缺少的旧文件也要记录；可选的 `/system/vendor/unknown321/dsee-r20/r20-worker` 如存在则备份，但不要在本次更新中删除它。写入前取得用户明确授权；只用目标设备自己的 Sony 库/头文件，禁止使用其他设备或未知来源的库。
+缺少的旧文件也要记录；旧 R25.7 本地 DSEE/PCM 回退不在当前参考配置中，不需要备份、构建或安装。写入前取得用户明确授权；只用目标设备自己的 Sony 库/头文件，禁止使用其他设备或未知来源的库。
 
 ### 4. 构建
 
@@ -103,7 +104,6 @@ export SONY_SYSROOT=/path/to/device-sysroot
 export SONY_LIBS=/path/to/device-sony-libs
 
 ZX300_NO_WILIWILI=1 NATIVE_CLOUD_OUT="$OUT" sh tools/build_native_cloud.sh
-cp "$OUT/cloud-player" "$OUT/cloud-player.pcm"   # 旧 C helper，仅作回退
 sh tools/build_cloud_music.sh
 cp build/pan-r22/cloud-music "$OUT/cloud-music"
 ```
@@ -112,9 +112,8 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
-- `cloud-player.pcm`：来自 `tools/native-cloud/player.c` 的旧 C helper，仅作 bridge 不可用时的回退。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `7d3499...`），不要现场加载旧未 strip 构建。
-- 只有需要本地 DSEE 回退时才构建 `r20-worker`；方法和设备 Sony 库要求见 [R25.7 本地 DSEE 说明](tools/native-cloud/R25.7-LOCAL-DSEE.md)。
+- 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay
 
@@ -127,7 +126,6 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 | `$OUT/cloud-music` | `/system/vendor/rockbox-zx300/network/cloud-music` |
 | `$OUT/sony-db-scan` | `/system/vendor/rockbox-zx300/network/sony-db-scan` |
 | `$OUT/cloud-player`（bridge helper） | `/system/vendor/rockbox-zx300/network/cloud-player` |
-| `$OUT/cloud-player.pcm`（回退） | `/system/vendor/rockbox-zx300/network/cloud-player.pcm` |
 | `$OUT/libzx300_player_bridge.so` | `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` |
 | `tools/hgrm_bridge_launch_remix_probe.sh` | `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` |
 | `resources/remix-qml-probe/libremix_qml_probe.so` | `/system/vendor/rockbox-zx300/libremix_qml_probe.so` |
@@ -141,6 +139,19 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
   `command: /system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`；保留 `name`、`type`、`hidden` 等字段，并保留备份。
 - 不替换 `/system/vendor/sony/plugins/platforms/libqeglfs.so`、`/init.rc` 或 boot 镜像。缺少 Wampy-free init/stock qeglfs/probe 基线时，本表格不适用；先走 [源码首装](docs/FIRST_INSTALL.md)。
 - 若设备还没有 bridge 所需的 Sony 私有库或设备库不匹配，停止并报告；不要从其他设备借用。
+- 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签）由第 4 节重建的 `sony-cloud-body.js`、`cloud-music` 和 bridge/配套代码提供；按本节覆盖即可，没有单独的安装器。
+
+### 可选：主界面电量百分比
+
+当前参考机已安装，但该补丁**不在 core 或上面的 overlay 表内**，也不使用 Patchman：
+
+- 源文件与步骤见 [库存状态栏电量补丁](docs/STOCK_BATTERY.md)；它保留原版电池图，只在左侧显示纯白 `NN%`。
+- 需要目标设备自己的已校验库存 `HgrmMediaPlayerApp`（SHA-256 `f515f75e...49124`）生成补丁版；没有库存 app 或不能确认来源时不要打补丁，不要用其他设备的 app 代替。
+- 三个目标副本都要安装并先备份：
+  - `/system/vendor/sony/bin/HgrmMediaPlayerApp`
+  - `/system/vendor/sony/bin/HgrmMediaPlayerApp_vendor`
+  - `/system/etc/.mod/HgrmMediaPlayerApp_n`
+- 应用补丁后保持 `hgrm-bridge-launch.sh` 中的 `QML_XHR_ALLOW_FILE_READ=1`，重启后核对电量文字与 bridge 状态。`_np` 变体当前不参与参考配置。
 
 ### 6. 重启与验证
 
@@ -150,13 +161,14 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `HgrmMediaPlayerApp` 运行，映射了 `libzx300_player_bridge.so` 和 `libremix_qml_probe.so`；`appcfg` 的 command 指向 `hgrm-bridge-launch.sh`。
 - `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在；读取 `/r256-status` 确认 bridge 状态。
 - 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；logcat 中没有 `/xbin/killall` 共享库加载错误。`remix-boot.sh` 不应有提前的 `ctl.stop bootanimation`。
-- 网易云播放走库存 PlayerService；音效页读取/修改库存 EffectCtrlDmp，VPT-free；本地 R25.7 worker 不应被当作当前主路径。
+- 网易云播放走库存 PlayerService；音效页读取/修改库存 EffectCtrlDmp，VPT-free；旧 R25.7 worker/PCM 回退不在当前参考配置中。
+- 如安装状态栏电量补丁，确认原版电池图仍在、左侧 `NN%` 与 `capacity` 一致，三处 `HgrmMediaPlayerApp` 副本为相同补丁文件。
 - WiFi 已部署时检查扫描/连接；未部署时不得把缺少 Cinder 模块误报为 Remix 故障。
 - 完成后再报告 `source_commit`、各文件 SHA-256、备份路径、修改文件、验证结果和未验证项目。
 
 ## 限制与恢复
 
-- 本指南只在本机 NW-ZX300A / Walkman One 01.10 / 当前 B 路线基线上验证；不能据此声称支持原厂机、全新首装、其他机型/固件或 wiliwili。
+- 本指南只在本机 NW-ZX300A / Walkman One 01.10 / 当前 B 路线基线上验证；不能据此声称支持原厂机、全新首装、其他机型/固件或 wiliwili/AstraPod。
 - 本指南不修改 boot/init/qeglfs，也不自动处理 WiFi 模块。完整当前配置的组件来源、WiFi 部署和首装基础见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
 - 源码首装+`finalize` 仍须整链真机验收；当前参考机的 bridge/WiFi 是分段 overlay，不是原厂一键首装包的一部分。
 - overlay 回退时使用本次备份覆盖原文件、恢复权限并正常重启；不要删除 `/data/zx300-remix-first` 或旧事务记录。
