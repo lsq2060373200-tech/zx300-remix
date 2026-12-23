@@ -12,6 +12,7 @@ Rectangle {
  property string launchUrl:""
  property bool iconColorLoaded:false
  property color iconColor:"#dddddd"
+ property int languageTintCount:0
  // Keep NetEase rightmost and Audiobooks immediately to its left. The native
  // Language Study button is hidden so the row reflows [DAC, BT, Audiobooks],
  // then the two overlays occupy the third and fourth slots.
@@ -64,18 +65,20 @@ Rectangle {
  }
  function syncLanguageIconTints(){
   if(!swipe)return;
-  var q=[swipe],n=0;
+  var q=[swipe],n=0,count=0;
   while(q.length && n<14000){
    var p=q.shift();n++;
    var ip=p.iconPath!==undefined?String(p.iconPath):"";
    if(ip.indexOf("/assets/images/language_study/btn_language_library_filter_")>=0 && p.parent){
     var o=findLanguageIconTint(p.parent,p);
     if(!o){try{o=languageIconTintComponent.createObject(p.parent,{target:p,tintColor:entry.iconColor});}catch(e){}}
-    if(o)o.tintColor=entry.iconColor;
+    if(o){o.tintColor=entry.iconColor;count++;}
    }
+   if(count>=5)break;
    var c=p.children||[];
    for(var i=0;i<c.length;i++)q.push(c[i]);
   }
+  entry.languageTintCount=count;
  }
  Component { id: languageIconTintComponent
   Item { id: languageIconTintRoot; objectName:"ZX300LanguageIconTint"
@@ -90,9 +93,12 @@ Rectangle {
    ColorOverlay { anchors.fill: parent; source: languageIconTintRoot.target; color: languageIconTintRoot.tintColor }
   }
  }
+ onVisibleChanged:if(visible)entry.syncLanguageIconTints()
  Component.onCompleted: readIconColor()
  Timer {interval:3000;repeat:true;running:!entry.iconColorLoaded;onTriggered:entry.readIconColor()}
- Timer {interval:2000;repeat:true;running:true;onTriggered:entry.syncLanguageIconTints()}
+ // Stop the long-tree scan once all five filter icons are tinted; returning to
+ // Home also reconciles them if a page was rebuilt.
+ Timer {interval:2000;repeat:true;running:entry.languageTintCount<5;onTriggered:entry.syncLanguageIconTints()}
  Timer {interval:1500;running:homeItem===null;repeat:true;onTriggered:refresh()}
  Timer {interval:1000;repeat:true;running:entry.homeItem!==null && entry.visible;onTriggered:entry.hideNativeLanguage(entry.homeItem)}
  // Sony's own Language Study button image and click target, now in slot three.
