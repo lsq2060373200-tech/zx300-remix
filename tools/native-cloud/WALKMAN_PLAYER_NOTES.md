@@ -139,7 +139,7 @@ and the stock controller played it (`cur=8000 total=190058`).
 The cloud effect page no longer talks to the old R25.7 local DSEE worker. The
 in-process bridge now owns an `EffectCtrlDmp` instance and serves the old
 `127.0.0.1:18756` endpoints with stock Walkman state:
-`/r256-status`, `/r256-dsee`, `/r256-fx`, `/r256-type`, `/r256-eq`.
+`/r256-status`, `/r256-dsee`, `/r256-direct`, `/r256-fx`, `/r256-type`, `/r256-eq`.
 
 - DSEE HX Custom on/off and modes 0..4 (`标准/女声/男声/打击乐/弦乐`)
 - Dynamic Normalizer

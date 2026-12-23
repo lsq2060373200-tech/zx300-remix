@@ -472,7 +472,7 @@ static bool native_action(cJSON*j){
   return native_job_start(0,cmd,"ui-daily",arg,false);
  }
  struct {const char*cmd,*verb;bool network;} verbs[]={
- {"search","ui-search",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"albums","ui-albums",false},{"album","ui-album",false},{"playlist","ui-playlist",false},
+ {"search","ui-search",false},{"album-search","ui-search-albums",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"albums","ui-albums",false},{"album","ui-album",false},{"playlist","ui-playlist",false},
  {"login","ui-login",false},{"login-poll","ui-login-poll",false},{"verify","ui-verify",false},{"logout","ui-logout",false},{"like","ui-like",false},{"unlike","ui-unlike",false},
  {"scan","scan",true},{"scan-headphones","scan",true},{"select-headphone","select-headphone",true},{"select-phone","select",true},{"connect","connect",true},{"disconnect","disconnect",true}};
  for(unsigned i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)if(!strcmp(cmd,verbs[i].cmd))return native_job_start(0,cmd,verbs[i].verb,arg,verbs[i].network);

@@ -332,6 +332,26 @@ static int song_rows(cJSON *songs) { return song_rows_from(songs,0); }
 static int search_rows(cJSON *j) {
     return song_rows(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"result"),"songs"));
 }
+static int search_album_rows(cJSON *j) {
+    cJSON *result=cJSON_GetObjectItemCaseSensitive(j,"result");
+    cJSON *albums=cJSON_GetObjectItemCaseSensitive(result,"albums");
+    if(!cJSON_IsArray(albums))return 0;
+    int n=cJSON_GetArraySize(albums);if(n>20)n=20;
+    printf("page\t0\t%d\n",n);
+    for(int i=0;i<n;i++) {
+        cJSON *a=cJSON_GetArrayItem(albums,i),*id=cJSON_GetObjectItemCaseSensitive(a,"id");
+        if(!cJSON_IsNumber(id)||id->valuedouble<=0||id->valuedouble>999999999999999.0)continue;
+        char album_id[24];snprintf(album_id,sizeof(album_id),"%.0f",id->valuedouble);
+        album_cover_store(album_id,str(a,"picUrl"));
+        cJSON *size=cJSON_GetObjectItemCaseSensitive(a,"size");
+        printf("%.0f\t%d\t",id->valuedouble,cJSON_IsNumber(size)?size->valueint:0);
+        field(str(a,"name"));putchar('\t');
+        cJSON *artist=cJSON_GetObjectItemCaseSensitive(a,"artist");
+        if(!cJSON_IsObject(artist))artist=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(a,"artists"),0);
+        field(str(artist,"name"));putchar('\n');
+    }
+    return 1;
+}
 #include "cloud_account.inc"
 #include "../native-cloud/artwork_file.h"
 static const char *cover_url(cJSON *song) {
@@ -791,7 +811,7 @@ int main(int argc,char **argv) {
     }
 #endif
     int account_cmd=argc==3&&(!strcmp(argv[1],"login")||!strcmp(argv[1],"login-poll")||!strcmp(argv[1],"account")||!strcmp(argv[1],"logout")||!strcmp(argv[1],"favorites")||!strcmp(argv[1],"daily")||!strcmp(argv[1],"playlists")||!strcmp(argv[1],"albums")||!strcmp(argv[1],"album")||!strcmp(argv[1],"playlist")||!strcmp(argv[1],"like")||!strcmp(argv[1],"unlike")||!strcmp(argv[1],"liked")||!strcmp(argv[1],"verify"));
-    if(argc!=3 || (!stream_mode&&!account_cmd&&strcmp(argv[1],"search")&&strcmp(argv[1],"lyrics")&&strcmp(argv[1],"cache")&&strcmp(argv[1],"probe")&&strcmp(argv[1],"source-info")&&strcmp(argv[1],"art"))) {
+    if(argc!=3 || (!stream_mode&&!account_cmd&&strcmp(argv[1],"search")&&strcmp(argv[1],"search-albums")&&strcmp(argv[1],"lyrics")&&strcmp(argv[1],"cache")&&strcmp(argv[1],"probe")&&strcmp(argv[1],"source-info")&&strcmp(argv[1],"art"))) {
         fprintf(stderr,"usage: cloud-music search TEXT | daily OFFSET | albums OFFSET | album ID:OFFSET | lyrics SONG_ID | cache SONG_ID | probe HTTPS_URL\n"); return 2;
     }
     umask(077);
@@ -819,6 +839,15 @@ int main(int argc,char **argv) {
         if(q) {
             char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=1&limit=20&offset=0",q);
             cJSON *j=json_get(url);if(j){ok=ui_mode?search_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
+        }
+        curl_easy_cleanup(c);
+    }else if(!strcmp(argv[1],"search-albums")) {
+        if(strlen(argv[2])>256||!*argv[2]) { err="invalid_query"; goto done; }
+        CURL *c=curl_easy_init();
+        char *q=c?curl_easy_escape(c,argv[2],0):NULL;
+        if(q) {
+            char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=10&limit=20&offset=0",q);
+            cJSON *j=json_get(url);if(j){ok=ui_mode?search_album_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
         }
         curl_easy_cleanup(c);
     }else if(!strcmp(argv[1],"art")) ok=artwork(argv[2]);

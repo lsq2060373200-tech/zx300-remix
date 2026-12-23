@@ -9,9 +9,22 @@
 #define LOCAL_SD_MUSIC_ROOT "/contents_ext/MUSIC"
 #endif
 
-static bool local_audio_ext(const char *name){
+static const char *local_ext_format(const char *name){
     const char *dot=strrchr(name,'.');
-    return dot&&(!strcasecmp(dot,".mp3")||!strcasecmp(dot,".flac"));
+    if(!dot)return NULL;
+    if(!strcasecmp(dot,".mp3"))return "mp3";
+    if(!strcasecmp(dot,".flac"))return "flac";
+    if(!strcasecmp(dot,".wav"))return "wav";
+    if(!strcasecmp(dot,".aif")||!strcasecmp(dot,".aiff"))return "aiff";
+    if(!strcasecmp(dot,".dsf"))return "dsf";
+    if(!strcasecmp(dot,".dff"))return "dff";
+    if(!strcasecmp(dot,".m4a"))return "m4a";
+    if(!strcasecmp(dot,".aac"))return "aac";
+    if(!strcasecmp(dot,".wma"))return "wma";
+    return NULL;
+}
+static bool local_audio_ext(const char *name){
+    return local_ext_format(name)!=NULL;
 }
 struct local_audio_info {
     const char *format;
@@ -23,6 +36,9 @@ struct local_audio_info {
 };
 static bool local_audio_info_read(const char *path,off_t size,struct local_audio_info *out){
     memset(out,0,sizeof(*out));
+    const char *extension_format=local_ext_format(path);
+    if(!extension_format)return false;
+    out->format=extension_format;
     int fd=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
     if(fd<0)return false;
     unsigned char head[10],data[42];
@@ -42,6 +58,7 @@ static bool local_audio_info_read(const char *path,off_t size,struct local_audio
         }
         close(fd);return true;
     }
+    if(strcmp(extension_format,"mp3")){close(fd);return true;}
     off_t at=0;
     if(!memcmp(head,"ID3",3)){
         at=10+(((off_t)head[6]<<21)|((off_t)head[7]<<14)|((off_t)head[8]<<7)|head[9]);
@@ -74,7 +91,10 @@ static cJSON *local_source_info(const char *path){
     if(!path||lstat(path,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||
        !local_audio_info_read(path,st.st_size,&info)||!info.format)return NULL;
     const char *level;
-    if(!strcmp(info.format,"flac"))
+    if(!strcmp(info.format,"dsf")||!strcmp(info.format,"dff"))
+        level="hires";
+    else if(!strcmp(info.format,"flac")||!strcmp(info.format,"wav")||
+            !strcmp(info.format,"aiff")||!strcmp(info.format,"m4a"))
         level=(info.sample_rate>48000||info.bits>16)?"hires":"lossless";
     else
         level=info.bitrate>=256000?"exhigh":"standard";

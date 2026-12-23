@@ -527,9 +527,9 @@ static void fx_render_state(const FxState *s, char *out, size_t cap) {
              "{\"mode\":0,\"sourceRate\":0,\"kbps\":0,\"outputRate\":0,\"enabled\":%d,"
              "\"dn\":%d,\"eq\":%d,\"dc\":%d,\"vinyl\":%d,"
              "\"dcFilter\":%d,\"vinylType\":%d,\"dseeMode\":%d,\"eqBands\":[%s],"
-             "\"walkman\":1,\"isolated\":1}\n",
+             "\"sourceDirect\":%d,\"walkman\":1,\"isolated\":1}\n",
              enabled, s->dn, eq, s->dc_on, s->vinyl_on,
-             s->dc_type, s->vinyl_type, s->dsee_mode, eqb);
+             s->dc_type, s->vinyl_type, s->dsee_mode, eqb, s->source_direct);
 }
 
 static void fx_status_json(char *out, size_t cap) {
@@ -579,6 +579,12 @@ static void fx_handle(int fd, const char *req) {
             c.source_direct = 0;
             c.clear_audio = 0;
             c.tone_on = 0;
+            changed = true;
+        }
+    } else if (!strncmp(path, "/r256-direct", 12)) {
+        int on = fx_qint(line, "on", -1);
+        if (on >= 0) {
+            c.source_direct = on ? 1 : 0;
             changed = true;
         }
     } else if (!strncmp(path, "/r256-fx", 8)) {
