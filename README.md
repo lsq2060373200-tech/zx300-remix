@@ -19,6 +19,7 @@
 - **无 Wampy 安装路径（设计提案，尚未实现）**：参考 `wlkmnstudio` 的 Python 自动获取 ADB 方式，提议先覆盖已 root 的 Remix B 路线，再研究已 root Walkman One 的无 Wampy 首装；原厂未 root 机仍不能只靠自动获取 ADB 完成首装。讨论见 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)。
 - **主界面电量百分比（可选 app patch）**：使用 [库存状态栏电量补丁](docs/STOCK_BATTERY.md) 从目标设备/已校验备份的库存 `HgrmMediaPlayerApp` 生成补丁版，覆盖主 app、`HgrmMediaPlayerApp_vendor` 和 `/system/etc/.mod/HgrmMediaPlayerApp_n`。补丁保留原版电池图，左侧显示纯白 `NN%`；启动脚本需保留 `QML_XHR_ALLOW_FILE_READ=1`。它不在 core 或 B 路线 overlay 表中，不使用 Patchman。
 - **近期网易云功能**：直接源、专辑搜索、DSD 扫描和本地 DSD 标签已包含在当前 `sony-cloud-body.js`、`cloud-music` 和 bridge/配套代码中；按 [AI 更新指南](Agent_Install_Gudie.md) 重建并覆盖对应产物即可，没有单独的安装包。
+- **本地音乐在线歌词**：本地歌曲缺少同名 `.lrc` 时，播放会按标签曲名、歌手和时长在线匹配网易云歌词，显示并保存同名 `.lrc`；已有 `.lrc` 不覆盖。需要联网，匹配失败时仍显示“暂无同步歌词”。详见 [网易云曲库说明](docs/NETEASE_LIBRARY.md)。
 - **有声读物与逐曲续播（可选，设备侧）**：在参考机启用隐藏的 Language Study，顶部四个图标排为 `DAC → BT 接收器 → 有声读物 → 网易云`；有声读物页面内的分类图标颜色跟随 Walkman One `COL`，并为 Language Study 播放器提供逐曲续播。安装、备份、字节和回退见 [有声读物与逐曲续播](docs/AUDIOBOOKS.md)；不在 core 或 B 路线 overlay 中。
 - **源码首装与最终清理（已实现，待完整真机验收）**：按 [源码首装](docs/FIRST_INSTALL.md) 先经匹配的 Wampy 引导开启 root ADB，再安装 core、`verify`，最后用 `finalize` 切换到 Remix-only boot、库存 qeglfs 和 probe 基础层并移除 Wampy payload。完成基础层后，按 [当前配置安装资料](docs/CURRENT_INSTALL.md) 补齐 bridge/WiFi 等当前参考组件。需要独立备份和明确授权；不要对已装 Remix 的机器重复首装。
 

@@ -170,6 +170,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在；读取 `/r256-status` 确认 bridge 状态。
 - 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；logcat 中没有 `/xbin/killall` 共享库加载错误。`remix-boot.sh` 不应有提前的 `ctl.stop bootanimation`。
 - 网易云播放走库存 PlayerService；音效页读取/修改库存 EffectCtrlDmp，VPT-free；旧 R25.7 worker/PCM 回退不在当前参考配置中。
+- 播放没有同名 `.lrc` 的本地曲目，确认歌词页先显示“正在在线获取歌词…”，随后出现同步歌词且同目录生成 `.lrc`；已有 `.lrc` 不得被覆盖。
 - 如安装状态栏电量补丁，确认原版电池图仍在、左侧 `NN%` 与 `capacity` 一致，三处 `HgrmMediaPlayerApp` 副本为相同补丁文件。
 - WiFi 已部署时检查扫描/连接；未部署时不得把缺少 Cinder 模块误报为 Remix 故障。
 - 完成后再报告 `source_commit`、各文件 SHA-256、备份路径、修改文件、验证结果和未验证项目。
