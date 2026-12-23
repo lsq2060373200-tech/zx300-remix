@@ -133,6 +133,64 @@ static pid_t sony_ui_pid;
 #include "native-cloud/wave_stats.h"
 #include "native-cloud/http.h"
 
+/* WiFi is held for the cloud session only. Exiting the UI drops it, and a
+ * dark screen with no playback drops it after one minute. While that minute
+ * is being counted (or the disconnect script is still running), keep the CPU
+ * awake briefly so suspend cannot postpone the timer or the teardown. */
+static bool net_was_active,net_exit_pending,net_idle_pending,net_idle_done;
+static bool net_screen_dark,net_wake_held;
+static uint64_t net_screen_next,net_idle_since;
+static pid_t net_disconnect_pid;
+
+static bool net_screen_is_off(void){
+    FILE *fp=fopen("/sys/class/leds/lcd-backlight/brightness","r");
+    if(!fp)return false;
+    int level=-1;int n=fscanf(fp,"%d",&level);fclose(fp);
+    return n==1&&level==0;
+}
+static void net_wake_set(bool hold){
+    if(hold==net_wake_held)return;
+    if(power_write(hold,"zx300_wifi_idle"))net_wake_held=hold;
+}
+static void net_wifi_policy_tick(void){
+    uint64_t t=now();
+    if(net_disconnect_pid&&native.jobs[0].pid!=net_disconnect_pid)net_disconnect_pid=0;
+    if(!native.active){
+        if(net_was_active){
+            net_was_active=false;net_exit_pending=true;net_idle_pending=false;
+            net_idle_since=0;net_idle_done=false;
+            puts("wifi: exit disconnect");
+        }
+    }else if(!net_was_active){
+        net_was_active=true;net_exit_pending=false;net_idle_pending=false;
+        net_idle_since=0;net_idle_done=false;
+    }
+    bool playing=false;
+    if(native.active){
+        if(t>=net_screen_next){net_screen_next=t+500;net_screen_dark=net_screen_is_off();}
+        playing=native_playback_pending()&&!native.paused;
+        if(!net_screen_dark||playing){
+            net_idle_since=0;net_idle_done=false;net_idle_pending=false;
+        }else if(!net_idle_done){
+            if(!net_idle_since)net_idle_since=t;
+            if(t-net_idle_since>=60000){
+                net_idle_pending=true;net_idle_done=true;
+                puts("wifi: screen off idle disconnect");
+            }
+        }
+    }
+    if((net_exit_pending||net_idle_pending)&&!net_disconnect_pid){
+        if(native_job_start(0,"wifi-disconnect","wifi-disconnect","",true)){
+            net_disconnect_pid=native.jobs[0].pid;
+            net_exit_pending=false;net_idle_pending=false;
+            puts("wifi: auto disconnect started");
+        }
+    }
+    bool want_wake=net_exit_pending||net_idle_pending||net_disconnect_pid!=0||
+        (native.active&&net_screen_dark&&!net_idle_done&&!playing);
+    net_wake_set(want_wake);
+}
+
 static void keyboard_lost(int *fd,struct launcher_keys *keys)
 {
     /* The grab belongs to the open file description, never the fd number.
@@ -184,6 +242,7 @@ int main(void)
         }
         native_db_scan_reap();
         native_prefetch_tick();native_tick();
+        net_wifi_policy_tick();
         az_drain();wave_tick();
         /* Do not allow /open to race an existing UI reload. */
         if(listener>=0)cloud_accept(listener,child||inject_child||fd<0);
@@ -261,6 +320,7 @@ int main(void)
     }
     printf("launcher exit signal=%d sender=%d\n",(int)stopping,(int)stop_sender);
     native_close();for(int i=0;i<2;i++)native_cancel(&cache_saves[i].pid); cJSON_Delete(native.queue);
+    net_wake_set(false);
     if (child) return_to_sony();
     launcher_keys_reset(&keys,fd);
     if (fd >= 0) close(fd);

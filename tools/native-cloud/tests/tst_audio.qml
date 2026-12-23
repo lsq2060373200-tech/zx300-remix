@@ -15,8 +15,8 @@ Item {
   id:test;name:"BluetoothAudioUI";when:windowShown
   property string command:""
   property string arg:""
-  function init(){app.visible=true;app.outputMenu=false;app.page="audio-output";app.pending=false;app.sessionData={active:true,busy:false,player:{volume:24},queue:[]};command="";arg="";wait(50);}
-  function test_quick_balanced_selection(){app.page="home";mouseClick(findChild(app,"CloudOutputShortcut"),30,30);verify(app.outputMenu);mouseClick(findChild(app,"CloudQuickOutput_balanced"),120,30);compare(command,"audio-output");compare(arg,"balanced");verify(!app.outputMenu);}
+  function init(){app.visible=true;app.outputMenu=false;app.volumeVisible=false;app.page="audio-output";app.pending=false;app.sessionData={active:true,busy:false,player:{volume:24},queue:[]};command="";arg="";wait(50);}
+  function test_quick_balanced_selection(){app.page="home";app.volumeVisible=false;wait(30);mouseClick(findChild(app,"CloudVolumeDockHit"),20,20);verify(app.volumeVisible);wait(30);mouseClick(findChild(app,"CloudOutputShortcut"),30,30);verify(app.outputMenu);mouseClick(findChild(app,"CloudQuickOutput_balanced"),120,30);compare(command,"audio-output");compare(arg,"balanced");verify(!app.outputMenu);}
   function test_quick_switch_busy_and_back(){app.outputMenu=true;app.sessionData={busy:true,player:{volume:24},queue:[]};wait(10);verify(!findChild(app,"CloudQuickOutput_balanced").enabled);app.back();verify(!app.outputMenu);compare(command,"");}
   function test_balanced_label_and_experimental_option(){compare(app.outputName("balanced"),"4.4 mm 平衡耳机");verify(findChild(app,"CloudQuickOutput_pan-bluetooth")===null);app.sessionData={panAudioAvailable:true,audioOutput:"balanced",player:{volume:24},queue:[]};wait(10);verify(findChild(app,"CloudQuickOutput_pan-bluetooth")!==null);}
   function test_rf_off_is_requested_once(){sony.visible=true;sony.bluetoothStatus=true;sony.offCalls=0;guard.prepareOff(false);guard.prepareOff(true);guard.prepareOff(true);compare(sony.offCalls,1);guard.prepareOff(false);sony.visible=false;}

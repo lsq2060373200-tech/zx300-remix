@@ -552,6 +552,8 @@ Rectangle {
  Timer {interval:700;running:app.visible&&imageRetryQueue.length>0;repeat:true;onTriggered:retryArtwork()}
  function artDecodeError(){queueArtRetry(song.id);}
  function showVolume(v){popupVolume=v;volumeVisible=true;volumeHide.restart();}
+ function openVolumeDock(){popupVolume=player.volume;volumeVisible=true;volumeHide.stop();}
+ function closeVolumePanel(){volumeHide.stop();volumeVisible=false;}
  Timer {id:volumeHide;interval:4000;onTriggered:app.volumeVisible=false}
  function ensureArt(reenter){
   var id=String(song.id||""),t=Date.now();
@@ -1492,9 +1494,16 @@ Rectangle {
   else if(name==="effects"){c.moveTo(-12,-8);c.lineTo(12,-8);c.moveTo(-12,0);c.lineTo(12,0);c.moveTo(-12,8);c.lineTo(12,8);c.stroke();c.beginPath();c.arc(-5,-8,2.4,0,Math.PI*2);c.stroke();c.beginPath();c.arc(4,0,2.4,0,Math.PI*2);c.stroke();c.beginPath();c.arc(-2,8,2.4,0,Math.PI*2);c.stroke();}
  }
  Component {id: glyph;Canvas {id:glyphCanvas;property string name: parent.symbol||"music";property color ink: parent.ink||app.primary;onNameChanged:requestPaint();onInkChanged:requestPaint();onVisibleChanged:if(visible)requestPaint();onPaint:{var c=app.paintContext(glyphCanvas);if(c)app.icon(c,name,width,height,ink);}}}
+ Component {id:frostTexture
+  Canvas {id:frostCanvas;anchors.fill:parent
+   onPaint:{var c=app.paintContext(frostCanvas);if(!c)return;c.reset();var seed=19088743;var w=width,h=height;for(var i=0;i<Math.floor(w*h/32);i++){seed=(seed*1664525+1013904223)>>>0;var x=(seed>>>16)%w;seed=(seed*1664525+1013904223)>>>0;var y=(seed>>>16)%h;var dark=(seed&1)===0;var a=0.012+((seed>>>8)%4)*0.008;c.fillStyle=dark?"rgba(24,25,30,"+a+")":"rgba(255,255,255,"+a+")";c.fillRect(x,y,1,1);}}
+   onVisibleChanged:if(visible)requestPaint()
+   onWidthChanged:requestPaint();onHeightChanged:requestPaint()
+  }
+ }
 
  Item {anchors.fill:parent;clip:true
-  Image {id:atmosphere;anchors.fill:parent;source:visible&&!app.boundedArtwork?art(backgroundId):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
+  Image {id:atmosphere;anchors.fill:parent;source:visible&&!app.boundedArtwork?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
   Rectangle {anchors.fill:parent;color:app.boundedArtwork?app.playerBase:mediaTint;opacity:mediaPage?(app.boundedArtwork?1:0.72):0}
  }
@@ -1669,35 +1678,36 @@ Rectangle {
  Item {id:nav;visible:!app.waveWide;x:12;y:10;width:456;height:64;z:5
   Loader {objectName:"CloudNavBack";x:0;y:8;width:48;height:48;sourceComponent:glyph;property string symbol:history.length?(fullscreen?"down":"back"):"close";MouseArea {anchors.fill:parent;onClicked:history.length?back():closeApp()}}
   Text {objectName:"CloudNavTitle";font.family:app.uiFont;x:58;y:0;width:258;height:64;verticalAlignment:Text.AlignVCenter;visible:!mediaPage;text:page==="home"?"网易云音乐":pageTitle;color:primary;font.pixelSize:app.titleType;font.bold:true;elide:Text.ElideRight}
-  Item {x:324;y:4;width:60;height:60
-   Item {x:(parent.width-width*scale)/2;y:0;width:64;height:72;scale:cacheRing.scale;transformOrigin:Item.TopLeft
-    // Match the ring's visible height and center; keep the full touch target.
-    Loader {objectName:"CloudOutputGlyph";x:3;y:-2;width:58;height:58;sourceComponent:glyph;property string symbol:sessionData.audioOutput==="sony-bluetooth"||sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume"}
-    Text {objectName:"CloudOutputLabel";x:-4;y:54;width:72;font.family:app.uiFont;font.pixelSize:13;color:secondary;horizontalAlignment:Text.AlignHCenter;text:sessionData.audioOutput==="balanced"?"4.4":sessionData.audioOutput==="sony-bluetooth"||sessionData.audioOutput==="pan-bluetooth"?"蓝牙":"3.5"}
+  // Always-on frosted status dock at the top right. Tapping it expands the
+  // dark frosted volume panel; the old nav output/cache icons were removed.
+  Rectangle {id:volumeDock;objectName:"ZX300VolumeDock";x:336;y:14;width:128;height:52;z:6;radius:26;color:"#3d000000";border.width:1;border.color:"#33ffffff";visible:app.visible&&!app.waveWide&&!app.volumeVisible
+   Rectangle {anchors.fill:parent;radius:parent.radius;gradient:Gradient {GradientStop {position:0.0;color:"#12ffffff"} GradientStop {position:0.45;color:"#00ffffff"} GradientStop {position:1.0;color:"#00000000"}}}
+   Loader {anchors.fill:parent;sourceComponent:frostTexture;active:parent.visible}
+   Row {anchors.centerIn:parent;spacing:0
+    Item {width:30;height:40
+     Loader {objectName:"CloudDockOutput";anchors.centerIn:parent;width:26;height:26;sourceComponent:glyph;property string symbol:sessionData.audioOutput==="sony-bluetooth"||sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
+    }
+    Item {width:30;height:40
+     Loader {objectName:"CloudDockWifi";anchors.centerIn:parent;width:24;height:24;sourceComponent:glyph;property string symbol:"wifi";property color ink:app.networkConnected?accent:secondary}
+    }
+    Item {width:30;height:40
+     Rectangle {anchors.centerIn:parent;width:26;height:26;radius:13;color:"transparent";border.width:2;border.color:"#66ffffff"}
+     Canvas {id:dockCacheRing;objectName:"CloudDockCache";anchors.centerIn:parent;width:26;height:26
+      property int pct:app.cachePercent
+      property bool failed:app.cacheInfo.phase==="failed"
+      onPctChanged:requestPaint();onFailedChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
+      onPaint:{var c=app.paintContext(dockCacheRing);if(!c)return;c.reset();c.lineWidth=3;c.lineCap="round";c.strokeStyle=failed?dangerInk:accent;var span=Math.max(0,Math.min(100,pct))*Math.PI*2/100;if(span>0){c.beginPath();c.arc(13,13,11,-Math.PI/2,-Math.PI/2+span);c.stroke();}}
+     }
+    }
+    Item {width:30;height:40
+     Item {anchors.centerIn:parent;width:28;height:16
+      Rectangle {x:1;y:3;width:20;height:10;radius:2;color:"transparent";border.width:1.5;border.color:app.batteryLevel>=0?primary:secondary}
+      Rectangle {x:22;y:6;width:2;height:4;radius:1;color:app.batteryLevel>=0?primary:secondary}
+      Rectangle {x:4;y:6;width:Math.max(1,Math.round(14*Math.max(0,Math.min(100,app.batteryLevel>=0?app.batteryLevel:0))/100));height:4;radius:1;color:primary;visible:app.batteryLevel>=0}
+     }
+    }
    }
-   MouseArea {objectName:"CloudOutputShortcut";anchors.fill:parent;onClicked:outputMenu=!outputMenu}
-  }
-  Item {id:cacheRing;objectName:"ZX300CacheRing";x:388;y:4;width:64;height:72;scale:0.74;transformOrigin:Item.TopRight
-   property int percent:app.cachePercent
-   property real visualPercent:Math.max(0,app.cachePercent)
-   Behavior on visualPercent {NumberAnimation {duration:220;easing.type:Easing.OutCubic}}
-   readonly property bool drawing:visible&&!app.coverMode&&!app.analysisOpen
-   readonly property bool failed:app.cacheInfo.phase==="failed"
-   onDrawingChanged:if(drawing)ring.requestPaint()
-   onFailedChanged:if(drawing)ring.requestPaint()
-   onVisualPercentChanged:if(drawing)ring.requestPaint()
-   property bool spinning:app.cachePending
-   onSpinningChanged:if(drawing)ring.requestPaint()
-   property real angle:0
-   onAngleChanged:if(drawing)ring.requestPaint()
-   NumberAnimation on angle {from:0;to:360;duration:1200;loops:Animation.Infinite;running:cacheRing.drawing&&cacheRing.spinning}
-   MouseArea {objectName:"CloudCacheRingAction";anchors.fill:parent;enabled:app.mediaPage&&!!song.id&&!pending&&!sessionData.busy&&!batchRunning&&!app.coverMode&&!app.analysisOpen;onClicked:app.offerCurrentCache()}
-   Canvas {id:ring;x:5;y:0;width:54;height:54;onPaint:{var c=app.paintContext(ring);if(!c)return;c.reset();c.lineWidth=3;c.lineCap="round";c.strokeStyle="rgba(255,255,255,0.22)";c.beginPath();c.arc(27,27,24,0,Math.PI*2);c.stroke();
-    c.strokeStyle=cacheRing.failed?app.dangerInk:app.accent;var start=-Math.PI/2+(cacheRing.spinning?cacheRing.angle*Math.PI/180:0);var span=cacheRing.spinning?Math.PI*.6:Math.max(0,Math.min(100,cacheRing.visualPercent))*Math.PI*2/100;
-    if(span>0){c.beginPath();c.arc(27,27,24,start,start+span);c.stroke();}
-   }}
-   Text {font.family:app.uiFont;x:0;y:17;width:64;text:app.cachePercent>=0?app.cachePercent+"%":app.cachePending?"…":"—";color:primary;font.pixelSize:app.cachePercent===100?16:18;horizontalAlignment:Text.AlignHCenter}
-   Text {font.family:app.uiFont;x:-4;y:54;width:72;text:app.cacheInfo.phase==="retrying"?"重试中":app.cacheInfo.phase==="failed"?"缓存失败":app.sessionData.audioReconnecting?"重连中":app.sessionData.outputSwitching?"切换中":app.cachePending?"连接中":app.cacheInfo.target==="next"?"下首":app.fillingAudio?"缓冲中":"当前";color:secondary;font.pixelSize:13;horizontalAlignment:Text.AlignHCenter}
+   MouseArea {objectName:"CloudVolumeDockHit";anchors.fill:parent;onClicked:app.openVolumeDock()}
   }
  }
  Item {id:content;visible:!mediaPage&&page!=="flow";x:contentInset;y:coverList?76:96;width:480-contentInset*2;height:(coverList?800:(song.id?658:718))-y;clip:true
@@ -3090,38 +3100,43 @@ Rectangle {
    MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}
   }
  }
- MouseArea {anchors.fill:parent;z:37;visible:app.volumeVisible&&!app.waveWide;onClicked:app.volumeVisible=false}
- Rectangle {id:volumePopup;objectName:"ZX300VolumePopup";x:12;y:12;width:456;height:192;z:38;radius:app.groupRadius;color:sheetInk;border.width:1;border.color:menuEdge
+ MouseArea {objectName:"CloudVolumeBackdrop";anchors.fill:parent;z:37;visible:app.volumeVisible&&!app.waveWide;onClicked:app.closeVolumePanel()}
+ Rectangle {id:volumePopup;objectName:"ZX300VolumePopup";x:12;y:12;width:456;height:192;z:38;radius:app.groupRadius;color:"#d9353535";border.width:1;border.color:"#4dffffff"
   visible:app.volumeVisible&&!app.waveWide;opacity:app.volumeVisible?1:0
   Behavior on opacity {NumberAnimation {duration:100}}
-  Loader {x:18;y:13;width:28;height:28;sourceComponent:glyph;property string symbol:"volume"}
+  Rectangle {anchors.fill:parent;radius:parent.radius;gradient:Gradient {GradientStop {position:0.0;color:"#1cffffff"} GradientStop {position:0.35;color:"#00ffffff"} GradientStop {position:1.0;color:"#00000000"}}}
+  Loader {anchors.fill:parent;sourceComponent:frostTexture;active:parent.visible}
+  Loader {x:18;y:13;width:28;height:28;sourceComponent:glyph;property string symbol:"volume";property color ink:primary}
   Text {font.family:app.uiFont;x:58;y:15;text:"音量";color:primary;font.pixelSize:22}
   Text {font.family:app.uiFont;x:338;y:15;width:96;horizontalAlignment:Text.AlignRight;text:app.popupVolume+" / 120";color:primary;font.pixelSize:22}
   Rectangle {x:24;y:56;width:408;height:4;color:menuEdge;Rectangle {width:parent.width*app.popupVolume/120;height:4;color:accent}}
-  MouseArea {anchors.fill:parent}
-  MouseArea {x:0;y:44;width:parent.width;height:36;property double lastSend:0
+  MouseArea {objectName:"CloudVolumePanelHit";anchors.fill:parent}
+  MouseArea {x:0;y:42;width:parent.width;height:30;property double lastSend:0
    function change(x){var v=Math.round(Math.max(0,Math.min(1,(x-24)/408))*120);app.showVolume(v);app.action("volume","",{value:v});lastSend=Date.now();}
    onPressed:change(mouse.x);onPositionChanged:if(pressed&&Date.now()-lastSend>100)change(mouse.x);onReleased:change(mouse.x)
   }
   Row {x:24;y:72;width:408;height:86
    Item {width:102;height:86
-    Loader {anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
-    Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.sessionData.audioOutput==="balanced"?"4.4 mm":app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"蓝牙":"3.5 mm"}
+    Loader {objectName:"CloudOutputGlyph";anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
+    Text {objectName:"CloudOutputLabel";font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.sessionData.audioOutput==="balanced"?"4.4 mm":app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"蓝牙":"3.5 mm"}
+    MouseArea {objectName:"CloudOutputShortcut";anchors.fill:parent;onClicked:{app.closeVolumePanel();app.outputMenu=!app.outputMenu;}}
    }
    Item {width:102;height:86
-    Loader {anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:"wifi";property color ink:app.networkConnected?app.accent:secondary}
+    Loader {anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:"wifi";property color ink:app.networkConnected?accent:secondary}
     Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.networkConnected?"已连接":"离线"}
+    MouseArea {objectName:"CloudVolumeWifiShortcut";anchors.fill:parent;onClicked:{app.closeVolumePanel();app.go("connection","WiFi");}}
    }
    Item {width:102;height:86
-    Canvas {id:popupCacheRing;anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36
+    Canvas {id:popupCacheRing;objectName:"CloudVolumeCacheRing";anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36
      property int pct:app.cachePercent
      property bool failed:app.cacheInfo.phase==="failed"
      property bool spinning:app.cachePending
      onPctChanged:requestPaint();onFailedChanged:requestPaint();onSpinningChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
      onPaint:{var c=app.paintContext(popupCacheRing);if(!c)return;c.reset();c.lineWidth=3;c.lineCap="round";c.strokeStyle="rgba(255,255,255,0.22)";c.beginPath();c.arc(18,18,14,0,Math.PI*2);c.stroke();c.strokeStyle=failed?app.dangerInk:app.accent;var span=spinning?Math.PI*.6:Math.max(0,Math.min(100,pct))*Math.PI*2/100;if(span>0){c.beginPath();c.arc(18,18,14,-Math.PI/2,-Math.PI/2+span);c.stroke();}}
     }
-    Text {anchors.horizontalCenter:parent.horizontalCenter;y:5;width:40;horizontalAlignment:Text.AlignHCenter;font.family:app.uiFont;font.pixelSize:11;color:primary;text:app.cachePercent>=0?app.cachePercent+"%":"—"}
+    Text {anchors.centerIn:popupCacheRing;font.family:app.uiFont;font.pixelSize:11;color:primary;text:app.cachePercent>=0?app.cachePercent+"%":"—"}
     Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.cacheInfo.phase==="retrying"?"重试中":app.cacheInfo.phase==="failed"?"缓存失败":app.sessionData.audioReconnecting?"重连中":app.sessionData.outputSwitching?"切换中":app.cachePending?"连接中":app.cacheInfo.target==="next"?"下首":app.fillingAudio?"缓冲中":"当前"}
+    MouseArea {objectName:"CloudCacheRingAction";anchors.fill:parent;enabled:app.mediaPage&&!!app.song.id&&!app.pending&&!app.sessionData.busy&&!app.batchRunning&&!app.coverMode&&!app.analysisOpen;onClicked:app.offerCurrentCache()}
    }
    Item {width:102;height:86
     Item {anchors.horizontalCenter:parent.horizontalCenter;y:6;width:40;height:24
