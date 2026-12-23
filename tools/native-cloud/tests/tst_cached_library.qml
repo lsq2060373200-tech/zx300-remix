@@ -53,9 +53,9 @@ Item {
    command="";arg="";body={};reads=[];downloads=[];answer=202;
   }
   function cleanup(){app.api="";app.visible=false;}
-  // The desktop software backend extends the last row of the jacket. On
-  // GLES the tint at the end of the ramp differs from that row. Exercise
-  // its opaque endpoint even when the legacy fragment shader is unavailable.
+  // The desktop software backend uses the 16x16 palette texture below the
+  // jacket. Exercise its opaque endpoint even when the legacy fragment shader
+  // is unavailable.
   Component {id:opaqueTint;Rectangle {x:0;y:176;width:480;height:10;color:"#685644"}}
   function checkLyricBlend(){
    app.openLyrics();tryVerify(function(){return !app.lyricAnimating;},1200);

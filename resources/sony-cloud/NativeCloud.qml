@@ -1503,9 +1503,9 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
-  Image {id:atmosphere;anchors.fill:parent;source:visible&&!app.boundedArtwork?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
+  Image {id:atmosphere;anchors.fill:parent;source:visible?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
-  Rectangle {anchors.fill:parent;color:app.boundedArtwork?app.playerBase:mediaTint;opacity:mediaPage?(app.boundedArtwork?1:0.72):0}
+  Rectangle {anchors.fill:parent;color:app.boundedArtwork?app.playerBase:mediaTint;opacity:mediaPage?(app.boundedArtwork?0.55:0.72):0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
  // Fade the artwork alone. Qt applies parent opacity to each child, so
@@ -1578,7 +1578,7 @@ Rectangle {
     ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
      opacity:albumWash.useShader?1:coverPosition.jacketOpacity
      y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
-     sourceRect:albumWash.useShader?Qt.rect(0,0,480,480):Qt.rect(0,479,480,1)
+     sourceRect:Qt.rect(0,0,480,480)
     }
     // Qt 5.3 GLES. Blend the low-resolution, centre-cropped cover with
     // a chromatic sample using the original atmosphere and tint opacities.
@@ -1610,8 +1610,9 @@ Rectangle {
       }
      }
     }
-    // On software renderers extend the jacket's last row. Keep the shade
-    // constant below the join so there is no dark band followed by a rebound.
+    // On software renderers stretch the same 16x16 palette texture over the
+    // player background so the lower area still gets a colour blur. Keep the
+    // shade below the join so there is no dark band followed by a rebound.
     Rectangle {objectName:"CloudAlbumShade";anchors.fill:parent;visible:!albumWash.useShader
      gradient:Gradient {
       GradientStop {position:0;color:"transparent"}
@@ -2944,7 +2945,9 @@ Rectangle {
   Loader {x:328;y:14;width:44;height:44;sourceComponent:glyph;property string symbol:(player.running||player.waiting)&&!player.paused?"pause":"play";MouseArea {anchors.fill:parent;onClicked:action("toggle")}}
   Loader {x:382;y:14;width:42;height:44;sourceComponent:glyph;property string symbol:"next";MouseArea {anchors.fill:parent;onClicked:action("next")}}
  }
- Rectangle {x:0;y:730;width:480;height:70;color:"#b8201e2a";visible:!fullscreen
+ Rectangle {id:tabBar;objectName:"CloudTabBar";x:0;y:730;width:480;height:70;color:app.baseInk;visible:!fullscreen;clip:true
+  Image {x:0;y:-tabBar.y;width:tabBar.width;height:tabBar.y+tabBar.height;source:app.visible&&tabBar.visible?app.art(app.backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7}
+  Rectangle {anchors.fill:parent;color:"#a015131f"}
   Rectangle {width:480;height:1;color:line}
   Row {anchors.fill:parent;Repeater {model:[{label:"音乐",icon:"music"},{label:"搜索",icon:"search"},{label:"我的",icon:"library"},{label:"设置",icon:"settings"}]
    Item {width:120;height:70;Rectangle {x:31;y:4;width:58;height:36;radius:18;color:"#189ce5d3";visible:tab===index}Loader {x:45;y:7;width:30;height:30;sourceComponent:glyph;property string symbol:modelData.icon;property color ink:tab===index?accent:muted}
