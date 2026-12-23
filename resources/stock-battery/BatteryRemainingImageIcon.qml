@@ -26,29 +26,20 @@ Item {
   Component.onCompleted: refresh()
 
   Image {
+    id: batteryImage
     anchors.left: parent.left
     source: (root.animationImage && root.animationImage.length > 0) ? root.imagePath + root.animationImage : ""
   }
-  Rectangle {
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    anchors.rightMargin: 1
-    anchors.bottomMargin: 1
-    width: percentLabel.width + 8
-    height: percentLabel.height + 3
-    radius: 2
-    color: "black"
-    border.color: "white"
-    border.width: 1
-    visible: root.capacity >= 0
-    Text {
-      id: percentLabel
-      anchors.centerIn: parent
-      text: root.capacity + "%"
-      color: "white"
-      font.pixelSize: 10
-      font.bold: true
-      renderType: Text.NativeRendering
-    }
+  Text {
+    id: percentLabel
+    anchors.right: batteryImage.left
+    anchors.rightMargin: 3
+    anchors.verticalCenter: batteryImage.verticalCenter
+    text: root.capacity >= 0 ? root.capacity + "%" : ""
+    color: "white"
+    font.pixelSize: 12
+    font.bold: true
+    renderType: Text.NativeRendering
+    z: 2
   }
 }

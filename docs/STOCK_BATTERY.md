@@ -6,7 +6,8 @@ topbar, external QML files, or any other Patchman feature.
 ## What changes
 
 - `BatteryRemainingImageIcon.qml` keeps Sony's native battery image unchanged
-  and overlays a black badge with a white border and white percentage. It reads
+  and places plain white percentage text (`NN%`, including the percent sign)
+  to its left, with no box or border. It reads
   `/sys/class/power_supply/battery/capacity` with `XMLHttpRequest`; the
   percentage refreshes every 10 seconds. No custom battery fill or charging
   graphic is drawn.
