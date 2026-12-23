@@ -306,6 +306,25 @@ static bool local_lyrics_read(const char *audio,char *out,size_t size){
     size_t n=fread(out,1,size-1,f);fclose(f);out[n]=0;
     return n>0;
 }
+/* Online lyrics for local files are cached as the same-basename sidecar. Never
+ * replace an existing user lyric file; only the first successful match is saved. */
+static bool local_lyrics_save_file(const char *audio,const char *src){
+    char path[1100],tmp[1200],buf[4096];
+    if(!audio||!*audio||!src||!*src)return false;
+    if(!local_sidecar_path(audio,"lrc",path,sizeof(path))||access(path,F_OK)==0)return false;
+    int n=snprintf(tmp,sizeof(tmp),"%s.tmp.%ld",path,(long)getpid());
+    if(n<=0||(size_t)n>=sizeof(tmp))return false;
+    FILE *in=fopen(src,"rb");if(!in)return false;
+    FILE *out=fopen(tmp,"wb");if(!out){fclose(in);return false;}
+    size_t got;bool ok=true;
+    while((got=fread(buf,1,sizeof(buf),in))>0)
+        if(fwrite(buf,1,got,out)!=got){ok=false;break;}
+    if(ferror(in))ok=false;
+    if(fclose(in))ok=false;
+    if(fclose(out))ok=false;
+    if(!ok||rename(tmp,path)){unlink(tmp);return false;}
+    return true;
+}
 static void local_folders_walk(cJSON *items,const char *dir,const char *rel,unsigned *count,const char *prefix){
     if(*count>=255)return;
     DIR *d=opendir(dir);if(!d)return;

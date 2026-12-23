@@ -52,6 +52,9 @@ static cJSON*native_source_info(const char*path,const char*id){
 }
 static bool native_id(const char*s){size_t n=strlen(s);return n>0&&n<=18&&strspn(s,"0123456789")==n;}
 static const char*nstr(const cJSON*j,const char*k){cJSON*v=cJSON_GetObjectItemCaseSensitive(j,k);return cJSON_IsString(v)?v->valuestring:"";}
+static void native_lyric_field(const char *s,char *out,size_t cap){
+ size_t n=0;if(s)for(;*s&&n+1<cap;s++){char c=*s;if(c=='\t'||c=='\r'||c=='\n')c=' ';out[n++]=c;}out[n]=0;
+}
 static int nint(cJSON*j,const char*k){cJSON*v=cJSON_GetObjectItemCaseSensitive(j,k);return cJSON_IsNumber(v)?v->valueint:0;}
 static pid_t native_poll_child(pid_t pid,int *status){
  pid_t result;
@@ -83,7 +86,7 @@ static pid_t native_spawn(const char *script,const char *verb,const char *arg,co
  execl("/system/xbin/busybox","busybox","sh",script,verb,arg,NULL);_exit(127);
 }
 static bool native_job_start(int slot,const char *kind,const char *verb,const char *arg,bool network){
- struct native_job*j=&native.jobs[slot];if(j->pid)return false;
+ struct native_job*j=&native.jobs[slot];if(j->pid)return false;j->local[0]=0;
  snprintf(j->kind,sizeof(j->kind),"%s",kind);snprintf(j->arg,sizeof(j->arg),"%s",arg);
  snprintf(j->out,sizeof(j->out),NROOT "/job%d.out",slot);snprintf(j->err,sizeof(j->err),NROOT "/job%d.err",slot);
  const char *script=network?(strncmp(kind,"wifi-",5)==0?BASE "/network/wifictl.sh":BASE "/network/networkctl.sh"):BASE "/network/worker.sh";
@@ -284,6 +287,20 @@ static bool power_write(bool hold,const char *key){
 #include "decoder_transport.h"
 #include "playback_recovery.h"
 static cJSON*native_song(void){return cJSON_GetArrayItem(native.queue,native.index);}
+static bool native_local_is_current(const char *path){
+ if(!native.active||!native.queue||!path||!*path)return false;
+ cJSON *song=cJSON_GetArrayItem(native.queue,native.index);
+ return song&&!strcmp(path,nstr(song,"localPath"));
+}
+static void native_local_lyric_query(char *out,size_t cap){
+ char title[170],artist[90];
+ cJSON *song=native_song();
+ native_lyric_field(nstr(song,"name"),title,sizeof(title));
+ native_lyric_field(nstr(song,"artist"),artist,sizeof(artist));
+ cJSON *d=cJSON_GetObjectItemCaseSensitive(song,"duration");
+ unsigned duration=cJSON_IsNumber(d)?(unsigned)d->valuedouble:0;
+ snprintf(out,cap,"%s\t%s\t%u",title,artist,duration);
+}
 /* A finished, verified private stream already contains the bytes a manual
  * download needs. The device's /contents filesystem does not support hard
  * links, so copy the audio with its tiny state/quality sidecars under a
@@ -449,8 +466,13 @@ static void native_play(int index){
   native.art_ready=media_cover(id);
   if(!native.art_ready&&local_cover_install(id,local))native.art_ready=media_cover(id);
   native.art_attempts=3;native.art_revision++;
-  local_lyrics_read(local,native.lrc,sizeof(native.lrc));
+  bool have=local_lyrics_read(local,native.lrc,sizeof(native.lrc));
   native.lyric_revision++;
+  if(!have){
+   char query[300];native_local_lyric_query(query,sizeof(query));
+   if(native_job_start(2,"local-lyrics","ui-local-lyrics",query,false))
+    snprintf(native.jobs[2].local,sizeof(native.jobs[2].local),"%s",local);
+  }
  }else{
   native.art_ready=media_cover(id);native.art_revision++;
   if(media_lyrics(id,native.lrc,sizeof(native.lrc)))native.lyric_revision++;
@@ -615,7 +637,15 @@ static void native_tick(void){
    else native.art_retry_at=native_art_retry_at(false);
    continue;
   }
-  if(i==2){native_read(j->out,native.lrc,sizeof(native.lrc));if(!ok)native.lrc[0]=0;native.lyric_revision++;continue;}
+  if(i==2){
+   if(!strcmp(j->kind,"local-lyrics")){
+    bool current=native_local_is_current(j->local);
+    if(ok&&*j->local)local_lyrics_save_file(j->local,j->out);
+    if(current){native_read(j->out,native.lrc,sizeof(native.lrc));if(!ok)native.lrc[0]=0;native.lyric_revision++;}
+    continue;
+   }
+   native_read(j->out,native.lrc,sizeof(native.lrc));if(!ok)native.lrc[0]=0;native.lyric_revision++;continue;
+  }
   native.revision++;snprintf(native.kind,sizeof(native.kind),"%s",j->kind);
   if(ok){native_read(j->out,native.result,sizeof(native.result));native.message[0]=0;if(!strcmp(j->kind,"clear-cache"))native.clearing=false;
 #ifdef NETEASE_KEEP_SONGS

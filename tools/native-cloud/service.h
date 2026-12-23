@@ -41,6 +41,7 @@ static void native_open_account(void){
  fclose(fp);
 }
 static bool local_lyrics_read(const char*,char*,size_t);
+static bool local_lyrics_save_file(const char*,const char*);
 static cJSON *local_source_info(const char*);
 static bool local_cover_install(const char*,const char*);
 #include "playback_service.h"
@@ -218,6 +219,7 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  cJSON_AddStringToObject(j,"localFolder",library_local_current());
  cJSON_AddBoolToObject(j,"autoCache",native_auto_cache_enabled());cJSON_AddBoolToObject(j,"nextCache",native_next_cache_enabled());
  cJSON_AddNumberToObject(j,"lyricSize",native_lyric_size());
+ cJSON_AddBoolToObject(j,"lyricPending",native.jobs[2].pid!=0);
  cJSON_AddNumberToObject(j,"sourceRate",native.source_rate);cJSON_AddNumberToObject(j,"sourceBits",native.source_bits);cJSON_AddNumberToObject(j,"sourceChannels",native.source_channels);cJSON_AddNumberToObject(j,"outputBits",native.output_bits);
  cJSON_AddNumberToObject(j,"pcmBufferMs",native.pcm_buffer_ms);
  cJSON_AddNumberToObject(j,"pcmXruns",native.pcm_xruns);cJSON_AddNumberToObject(j,"pcmSuspends",native.pcm_suspends);

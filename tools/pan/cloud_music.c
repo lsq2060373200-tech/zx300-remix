@@ -801,6 +801,138 @@ static char *lyrics_with_translation(const char *lrc,const char *tlyric){
     if(overflow||!merged){free(out);return NULL;}
     return out;
 }
+struct local_lyric_candidate { int score; char id[24]; };
+static void local_lyric_norm(const char *src,char *dst,size_t cap){
+    size_t n=0;
+    if(!src)src="";
+    for(const unsigned char *p=(const unsigned char *)src;*p;p++){
+        unsigned char c=*p;
+        if(c<0x80){
+            if(c=='\t'||c=='\r'||c=='\n'||c==' '||c=='-'||c=='_'||c=='.'||c==','||c=='!'||c=='?'||c=='/'||c=='\\'||c=='('||c==')'||c=='['||c==']'||c=='{'||c=='}'||c=='\''||c=='"')continue;
+            if(c>='A'&&c<='Z')c=(unsigned char)(c-'A'+'a');
+        }
+        if(n+1<cap)dst[n++]=c;
+    }
+    dst[n]=0;
+}
+static int local_lyric_title(const char *local,const char *remote){
+    char a[512],b[512];
+    local_lyric_norm(local,a,sizeof(a));local_lyric_norm(remote,b,sizeof(b));
+    if(!*a||!*b)return 0;
+    if(!strcmp(a,b))return 2;
+    size_t la=strlen(a),lb=strlen(b);
+    if(la>=4&&lb>=4&&(strstr(a,b)||strstr(b,a)))return 1;
+    return 0;
+}
+static int local_lyric_artist(const char *local,cJSON *artists){
+    char a[512],b[512];
+    local_lyric_norm(local,a,sizeof(a));
+    if(!*a||!cJSON_IsArray(artists))return 0;
+    int found=0,n=cJSON_GetArraySize(artists);
+    for(int i=0;i<n;i++){
+        local_lyric_norm(str(cJSON_GetArrayItem(artists,i),"name"),b,sizeof(b));
+        if(!*b)continue;
+        if(!strcmp(a,b))return 2;
+        size_t la=strlen(a),lb=strlen(b);
+        if(la>=2&&lb>=2&&(strstr(a,b)||strstr(b,a)))found=1;
+    }
+    return found;
+}
+static long local_lyric_duration(cJSON *song){
+    cJSON *d=cJSON_GetObjectItemCaseSensitive(song,"duration");
+    return cJSON_IsNumber(d)?(long)d->valuedouble:0;
+}
+static int local_lyric_score(const char *title,const char *artist,unsigned duration,cJSON *song){
+    int t=local_lyric_title(title,str(song,"name"));
+    if(!t)return 0;
+    cJSON *artists=cJSON_GetObjectItemCaseSensitive(song,"artists");
+    if(!cJSON_IsArray(artists))artists=cJSON_GetObjectItemCaseSensitive(song,"ar");
+    int a=local_lyric_artist(artist,artists);
+    if(t==1&&!a)return 0;
+    int score=t==2?100:65;
+    if(artist&&*artist){if(a==2)score+=40;else if(a==1)score+=20;else score-=10;}
+    if(duration){
+        long remote=local_lyric_duration(song),diff=remote>0?labs((long)duration-remote):-1;
+        if(diff>=0){
+            if(diff<=2000)score+=20;else if(diff<=6000)score+=10;else if(diff>15000)score-=20;
+        }
+    }
+    return score;
+}
+static int local_lyric_keep(struct local_lyric_candidate *best,int count,int score,const char *id){
+    if(score<=0||!id||!*id)return count;
+    int at=count;
+    for(int i=0;i<count;i++)if(score>best[i].score){at=i;break;}
+    if(at>=3)return count;
+    if(count<3)count++;
+    for(int i=count-1;i>at;i--)best[i]=best[i-1];
+    best[at].score=score;snprintf(best[at].id,sizeof(best[at].id),"%s",id);
+    return count;
+}
+static int local_lyric_search(struct local_lyric_candidate *best,const char *title,const char *artist,unsigned duration,bool with_artist){
+    if(!title||!*title)return 0;
+    char query[700];
+    if(with_artist&&artist&&*artist)snprintf(query,sizeof(query),"%s %s",title,artist);
+    else snprintf(query,sizeof(query),"%s",title);
+    CURL *c=curl_easy_init();if(!c)return 0;
+    char *escaped=curl_easy_escape(c,query,0);
+    if(!escaped){curl_easy_cleanup(c);return 0;}
+    char url[4096];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=1&limit=20&offset=0",escaped);
+    curl_free(escaped);curl_easy_cleanup(c);
+    cJSON *j=json_get(url);if(!j)return 0;
+    cJSON *result=cJSON_GetObjectItemCaseSensitive(j,"result");
+    cJSON *songs=result?cJSON_GetObjectItemCaseSensitive(result,"songs"):NULL;
+    int count=0;
+    if(cJSON_IsArray(songs)){
+        int n=cJSON_GetArraySize(songs);
+        for(int i=0;i<n;i++){
+            cJSON *song=cJSON_GetArrayItem(songs,i);
+            int score=local_lyric_score(title,artist,duration,song);
+            if(!score)continue;
+            cJSON *id=cJSON_GetObjectItemCaseSensitive(song,"id");
+            if(!cJSON_IsNumber(id)||id->valuedouble<=0||id->valuedouble>999999999999999.0)continue;
+            char sid[24];snprintf(sid,sizeof(sid),"%.0f",id->valuedouble);
+            count=local_lyric_keep(best,count,score,sid);
+        }
+    }
+    cJSON_Delete(j);
+    return count;
+}
+static int local_lyric_print(const char *id){
+    char url[256];
+    snprintf(url,sizeof(url),"https://music.163.com/api/song/lyric?id=%s&lv=-1&kv=-1&tv=-1",id);
+    cJSON *j=json_get(url);if(!j)return 0;
+    const char *lrc=str(cJSON_GetObjectItemCaseSensitive(j,"lrc"),"lyric");
+    const char *tlyric=str(cJSON_GetObjectItemCaseSensitive(j,"tlyric"),"lyric");
+    int ok=0;
+    if(lrc&&strlen(lrc)<64000&&lrc[strspn(lrc," \r\n\t")]){
+        char *bilingual=lyrics_with_translation(lrc,tlyric);
+        const char *text=bilingual?bilingual:lrc;
+        char *normalized=zx_lrc_two_digit(text);
+        puts(normalized?normalized:text);
+        free(normalized);free(bilingual);
+        ok=1;
+    }
+    cJSON_Delete(j);
+    return ok;
+}
+static int local_lyric_lookup(const char *arg){
+    char input[320];snprintf(input,sizeof(input),"%s",arg?arg:"");
+    char *title=input,*artist="",*third="";
+    char *tab=strchr(title,'\t');
+    if(tab){
+        *tab=0;artist=tab+1;
+        char *next=strchr(artist,'\t');
+        if(next){*next=0;third=next+1;}
+    }
+    unsigned duration=*third?(unsigned)strtoul(third,NULL,10):0;
+    struct local_lyric_candidate best[3]={0};
+    int count=local_lyric_search(best,title,artist,duration,true);
+    if(!count&&*artist)count=local_lyric_search(best,title,artist,duration,false);
+    if(!count){err="no_match";return 0;}
+    for(int i=0;i<count;i++)if(local_lyric_print(best[i].id))return 1;
+    err="no_lyrics";return 0;
+}
 int main(int argc,char **argv) {
     if(argc==3&&!strncmp(argv[1],"ui-",3)){ui_mode=1;argv[1]+=3;}
     stream_mode=argc==3&&!strcmp(argv[1],"stream");
@@ -811,8 +943,8 @@ int main(int argc,char **argv) {
     }
 #endif
     int account_cmd=argc==3&&(!strcmp(argv[1],"login")||!strcmp(argv[1],"login-poll")||!strcmp(argv[1],"account")||!strcmp(argv[1],"logout")||!strcmp(argv[1],"favorites")||!strcmp(argv[1],"daily")||!strcmp(argv[1],"playlists")||!strcmp(argv[1],"albums")||!strcmp(argv[1],"album")||!strcmp(argv[1],"playlist")||!strcmp(argv[1],"like")||!strcmp(argv[1],"unlike")||!strcmp(argv[1],"liked")||!strcmp(argv[1],"verify"));
-    if(argc!=3 || (!stream_mode&&!account_cmd&&strcmp(argv[1],"search")&&strcmp(argv[1],"search-albums")&&strcmp(argv[1],"lyrics")&&strcmp(argv[1],"cache")&&strcmp(argv[1],"probe")&&strcmp(argv[1],"source-info")&&strcmp(argv[1],"art"))) {
-        fprintf(stderr,"usage: cloud-music search TEXT | daily OFFSET | albums OFFSET | album ID:OFFSET | lyrics SONG_ID | cache SONG_ID | probe HTTPS_URL\n"); return 2;
+    if(argc!=3 || (!stream_mode&&!account_cmd&&strcmp(argv[1],"search")&&strcmp(argv[1],"search-albums")&&strcmp(argv[1],"lyrics")&&strcmp(argv[1],"local-lyrics")&&strcmp(argv[1],"cache")&&strcmp(argv[1],"probe")&&strcmp(argv[1],"source-info")&&strcmp(argv[1],"art"))) {
+        fprintf(stderr,"usage: cloud-music search TEXT | daily OFFSET | albums OFFSET | album ID:OFFSET | lyrics SONG_ID | local-lyrics TITLE<TAB>ARTIST<TAB>DURATION | cache SONG_ID | probe HTTPS_URL\n"); return 2;
     }
     umask(077);
     if(!strcmp(argv[1],"logout"))return account_command("logout",argv[2])?0:1;
@@ -850,6 +982,8 @@ int main(int argc,char **argv) {
             cJSON *j=json_get(url);if(j){ok=ui_mode?search_album_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
         }
         curl_easy_cleanup(c);
+    }else if(!strcmp(argv[1],"local-lyrics")) {
+        ok=local_lyric_lookup(argv[2]);
     }else if(!strcmp(argv[1],"art")) ok=artwork(argv[2]);
     else if(!numeric_id(argv[2])) err="invalid_song_id";
     else if(!strcmp(argv[1],"source-info"))ok=quality_probe(argv[2]);

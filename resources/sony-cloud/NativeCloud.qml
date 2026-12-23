@@ -2525,7 +2525,7 @@ Rectangle {
         MouseArea {anchors.fill:parent;onClicked:{lyricReturn.stop();lyricFollowing=true;action("seek","",{value:Math.round(modelData.at)});}}
    }
   }
-  Text {id:emptyLyrics;font.family:app.uiFont;visible:page==="lyrics"&&lyrics.length===0;x:34;y:520;width:412;text:"暂无同步歌词";color:secondary;font.pixelSize:26}
+  Text {id:emptyLyrics;font.family:app.uiFont;visible:page==="lyrics"&&lyrics.length===0;x:34;y:520;width:412;text:sessionData.lyricPending?"正在在线获取歌词…":"暂无同步歌词";color:secondary;font.pixelSize:26}
  }
  property bool waveActive:page==="flow"&&listing==="cached"
  property bool waveWide:waveActive&&!!waveView.item&&waveView.item.fullView
