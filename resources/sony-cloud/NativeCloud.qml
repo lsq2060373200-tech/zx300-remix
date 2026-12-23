@@ -1509,7 +1509,11 @@ Rectangle {
  // Keep the same y=300..480 crossfade as the original Canvas below. Sample
  // the one pressure-checked cover, without loading a second JPEG, allocating
  // a full-size Canvas or reading pixels back into the UI thread.
- Loader {objectName:"CloudAlbumWash";active:!app.coverMode&&catalogCover.pressure<2&&catalogCover.visible&&catalogCover.status===Image.Ready
+ Loader {objectName:"CloudAlbumWash";active:!app.coverMode&&catalogCover.pressure<2&&catalogCover.visible
+  // Pre-create and compile the wash while the cover is still loading. Keep it
+  // hidden until the cover is ready so the lower player area appears with the
+  // jacket instead of one network/decode cycle later.
+  opacity:catalogCover.status===Image.Ready?1:0
   x:catalogCover.x;y:catalogCover.y+300*catalogCover.scale
   width:480;height:540;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
