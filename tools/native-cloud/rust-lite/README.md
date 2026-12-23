@@ -132,13 +132,11 @@ CI checks the results on the host and ARM/QEMU. Timing is informational.
 
 ## Swap at startup
 
-Both production configurations leave swap untouched. A Sony 2.02 player
-reported scheduling while atomic in `zram_slot_free_notify` and a nested
-panic during boot. The isolated zram fixture remains for research. It
-covers ownership and state transitions only, not the kernel fault. The
-normal build never compiles the initialization worker. Previously installed
-experimental launchers honor `/data/rockbox-zx300/zram.disabled` on restart.
-Keep the marker in place. Rust memory policy never adds swap to available RAM.
+The normal build never touches swap. A Sony 2.02 player reported scheduling
+while atomic in `zram_slot_free_notify` and a nested panic during boot. The
+zram fixture and initialization worker have been removed; do not enable
+zram or swap on this platform. Rust memory policy never adds swap to available
+RAM.
 
 ## Host integration test
 

@@ -114,7 +114,7 @@ class BootVerification(unittest.TestCase):
         arm[37] = 4
         blob = bytes(arm)
         inputs = [blob,blob,b'ZX300NativeCloud.qml visibleArtRows',
-                  blob+b'ZRAM_BOOT disabled-by-build RUST_LITE_PRESSURE',
+                  blob+b'RUST_LITE_PRESSURE',
                   blob+b'ZX300_PAN_KEYS',blob+b'ZX300_PAN_KEYS ZX300_A2DP_PEER']
         device = Mock()
         device.pull.side_effect = lambda name,out: out.write_bytes(installed[name[1:]])
@@ -178,7 +178,7 @@ class BootVerification(unittest.TestCase):
         arm[18]=40
         arm[37]=4
         blob=bytes(arm)
-        inputs=[blob,blob,b'ZX300NativeCloud.qml visibleArtRows',blob+b'ZRAM_BOOT RUST_LITE_PRESSURE']
+        inputs=[blob,blob,b'ZX300NativeCloud.qml visibleArtRows',blob+b'RUST_LITE_PRESSURE']
         data,pending,rows=upgrade.payload(self.previous,meta,inputs)
         self.assertEqual(list(data),list(sv.PATHS))
         self.assertEqual(checks(dict(self.old,**data)),data[sv.PATHS[-1]])
@@ -260,7 +260,7 @@ class BootVerification(unittest.TestCase):
         arm[37]=4
         blob=bytes(arm)
         inputs=[blob,blob,b'ZX300NativeCloud.qml visibleArtRows',
-                blob+b'ZRAM_BOOT disabled-by-build RUST_LITE_PRESSURE']
+                blob+b'RUST_LITE_PRESSURE']
         meta=dict(id=ID,commit=COMMIT,challenge=CHALLENGE,boot=BEFORE,
                   parent=sha(canonical(self.previous)),system_backup='explicit-skip')
         assets,pending,rows=u.payload(self.previous,meta,inputs)
@@ -294,8 +294,6 @@ class BootVerification(unittest.TestCase):
             for old,current in zip(rows,changes):
                 self.assertEqual(current['before'],old['after'])
                 self.assertEqual(current['before_size'],old['size'])
-            with self.assertRaises(ValueError):
-                u.payload(self.previous,args,inputs[:3]+[inputs[3]+b'/dev/block/zram0'])
             for name in ('apply-checked','apply-reboot','apply.sh','result','originals/1','new/5'):
                 path=work/name
                 good=path.read_bytes()

@@ -228,12 +228,9 @@ def payload(previous, meta, inputs):
         if path in PAN_CLIENTS:
             need(b'ZX300_PAN_KEYS' in data and (b'ZX300_A2DP_PEER' in data)==(path==PAN_CLIENTS[1]),
                  'Expected the matching PAN and PAN + audio clients')
-    need(b'ZRAM_BOOT' in inputs[3] and b'RUST_LITE_PRESSURE' in inputs[3])
+    need(b'RUST_LITE_PRESSURE' in inputs[3])
     need(b'ZX300NativeCloud.qml' in inputs[2] and b'visibleArtRows' in inputs[2])
     sources = meta.get('sources',[])
-    if sources:
-        need(b'ZRAM_BOOT disabled-by-build' in inputs[3] and b'/dev/block/zram0' not in inputs[3],
-             'Expected the Rust launcher with swap initialization excluded')
     verifier = source_verify.generate(ident, commit, previous, targets, meta['boot'], challenge, sources)
     artifacts = dict(zip(targets, [*inputs, verifier]))
     before = predecessor_files(previous,meta)
@@ -564,8 +561,6 @@ test "$($B sha256sum /proc/$pid/exe | $B cut -d " " -f1)" = '''+meta['rows'][3][
                installed=sha(readfile(work/'plan.json')),system_backup=meta['system_backup'])
     marker(work,tag+'-verified.json',canonical(proof))
     print('SOURCE_FINAL',proof['phase'],'checked',len(prev['files']),'RX',count,flush=True)
-    if not rollback:
-        print(d.shell('$B grep "^ZRAM_BOOT " /data/rockbox-zx300/launcher.log || true\n$B cat /proc/swaps'))
 
 
 def main():

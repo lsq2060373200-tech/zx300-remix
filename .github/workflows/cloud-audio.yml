@@ -33,8 +33,6 @@ jobs:
             "$src/eh_abort.c" build/libpolicy.a -Wl,--gc-sections -ldl -lpthread -lm -o build/test-catalog-lite
           runner="$PWD/build/test-catalog-lite"
           (cd "$(mktemp -d)" && timeout 45s "$runner")
-          cc -std=c11 -O2 -UNDEBUG -Wall -Wextra -Werror tools/native-cloud/test_zram_boot.c -o build/test-zram-boot
-          build/test-zram-boot
           cc -std=c11 -O2 -UNDEBUG "$src/test_tempo.c" "$src/eh_abort.c" build/libpolicy.a \
             -Wl,--gc-sections -ldl -lpthread -lm -o build/test-tempo
           build/test-tempo --bench
