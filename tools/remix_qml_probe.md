@@ -83,11 +83,10 @@ SHA-256 `7d3499b06469a3959e9de10ccbc916645931c74f49e89f8f83d432cc954efab4`.
   boot animation stayed running during `FullLoading` and stopped by itself
   after `OpenInputContextPlugin`; the previous
   `/xbin/killall: ... libicui18n.so.61` error was gone.
-- The entry script waits for the stock app's `[InitialScreen]->[MusicPlayerTop]`
-  transition marker before injecting QML, so FullLoading, the boot-animation
-  handoff, and the initial UpdateDB screen finish first. The old 35 s
-  process-age guard remains only as a fallback when that marker or logcat is
-  unavailable.
+- The entry script waits for the stock app's `OpenInputContextPlugin` log marker
+  before injecting QML, so FullLoading and the boot-animation handoff finish
+  first. The old 35 s process-age guard remains only as a fallback when that
+  marker or logcat is unavailable.
 
 ## Integration status
 
