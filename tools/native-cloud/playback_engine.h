@@ -132,8 +132,8 @@ static void native_poll_decoder(void){
         native_reconnect_audio();
     }else if(p<0||!WIFEXITED(status)||WEXITSTATUS(status)||!native.ended||native.decoder_error||native.transport_lost){
         native_decoder_failure("音频输出中断，进度已保留，请重试");
-    }else if(native.index+1<cJSON_GetArraySize(native.queue)){
-        native_play(native.index+1);
+    }else{
+        native_play_next();
     }
 }
 static bool native_prefetch_due(unsigned elapsed,int duration){

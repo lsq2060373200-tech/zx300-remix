@@ -5,7 +5,7 @@ struct native_job {pid_t pid;char kind[24],arg[300],out[160],err[160],local[1024
 static struct playback_service_state {
  bool output_resume,transport_lost;uint64_t output_deadline,reconnect_deadline,reconnect_after;unsigned start_seek,reconnect_attempt,reconnect_position;
  bool download_recovering;uint64_t download_retry_at,download_deadline;unsigned download_attempt;
- bool buffering,tail_ready,active,paused,hold,waiting,ended,liked,stream_failed,offline,offline_only,clearing;bool key_down[KEY_MAX+1];uint64_t heartbeat;
+ bool buffering,tail_ready,active,paused,hold,waiting,ended,liked,stream_failed,offline,offline_only,clearing;bool key_down[KEY_MAX+1];uint64_t heartbeat;int play_mode;
  struct native_job jobs[5],stream,prefetch;
  unsigned prefetch_retries;uint64_t prefetch_retry_at;
  char thumb_id[24];unsigned thumb_revision;uint64_t thumb_started;
@@ -22,7 +22,7 @@ static struct playback_service_state {
  bool pcm4_open,pcm4_restore_idle,pcm4_stalled,jack_lost;
  cJSON *queue;
  unsigned queue_revision; /* advances on structural changes, not playhead changes */
-} native={.player_in=-1,.player_out=-1,.volume=31};
+} native={.player_in=-1,.player_out=-1,.volume=31,.play_mode=-1};
 
 static inline bool native_pcm_live(void){
  return native.active&&native.player>0&&!native.paused&&!native.ended;

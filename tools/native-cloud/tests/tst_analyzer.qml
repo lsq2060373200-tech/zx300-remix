@@ -74,7 +74,7 @@ Item {
   function dataPoint(seq){return {series:1,seq:seq,live:true,bpm:126,lufs:-14.2,peak:-1.3,key:18,
    left:[-10],right:[-15],corr:.82,width:30,trace:[-1,20,12,17],buffer:8.4,output:"balanced",drops:0};}
   function test_player_shortcut(){
-   var symbols=["lyrics","coverflow","volume","effects"];
+   var symbols=["lyrics","coverflow","volume","effects","queue"];
    for(var i=0;i<symbols.length;i++){
     var icon=findChild(app,"CloudPlayerUtilityIcon"+i);
     verify(!!icon);compare(icon.symbol,symbols[i]);
@@ -83,7 +83,6 @@ Item {
     var pos=icon.parent.mapToItem(app,0,0);
     verify(pos.x>=0&&pos.x+icon.parent.width<=app.width);
    }
-   verify(findChild(app,"CloudPlayerUtilityIcon4")===null);
    verify(findChild(app,"V3AnalysisShortcut")===null);
   }
   function test_menu(){

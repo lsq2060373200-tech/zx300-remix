@@ -183,6 +183,33 @@ static bool native_next_cache_store(bool enabled){
  native_next_cache_state=enabled?1:0;
  return true;
 }
+static int native_play_mode(void){
+ if(native.play_mode>=0&&native.play_mode<=2)return native.play_mode;
+ int value=0;
+ int fd=open("/data/rockbox-zx300/cloud-play-mode",O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+ if(fd>=0){
+  char b[4]={0};ssize_t n=read(fd,b,sizeof(b)-1);close(fd);
+  if(n>0&&b[0]>='0'&&b[0]<='2')value=b[0]-'0';
+ }
+ native.play_mode=value;
+ return value;
+}
+static const char*native_play_mode_name(void){
+ int mode=native_play_mode();
+ return mode==1?"loop":mode==2?"shuffle":"sequence";
+}
+static bool native_play_mode_store(int mode){
+ if(mode<0||mode>2)return false;
+ char tmp[256];snprintf(tmp,sizeof(tmp),"/data/rockbox-zx300/cloud-play-mode.tmp.%ld",(long)getpid());
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC,0600);
+ if(fd<0)return false;
+ char line[4];int n=snprintf(line,sizeof(line),"%d\n",mode);
+ bool ok=n>0&&write(fd,line,(size_t)n)==n&&!fsync(fd);
+ if(close(fd))ok=false;
+ if(!ok||rename(tmp,"/data/rockbox-zx300/cloud-play-mode")){unlink(tmp);return false;}
+ native.play_mode=mode;native.revision++;
+ return true;
+}
 static struct {pid_t pid;char path[512],id[20];bool canceling;} cache_saves[2];
 static void native_autosave_stop(int signal_number){(void)signal_number;zx_tag_cancel_requested=1;}
 static void native_save_audio(const char*path,const cJSON*song,int slot){
@@ -490,6 +517,41 @@ static void native_play(int index){
  catalog_slide();
 #endif
 }
+static unsigned native_shuffle_state;
+static int native_random_other_index(int current,int count){
+ if(count<=1)return current;
+ if(!native_shuffle_state)native_shuffle_state=(unsigned)now()^0x9e3779b9u;
+ int pick=current;
+ for(int tries=0;tries<8;tries++){
+  native_shuffle_state^=native_shuffle_state<<13;
+  native_shuffle_state^=native_shuffle_state>>17;
+  native_shuffle_state^=native_shuffle_state<<5;
+  pick=(int)(native_shuffle_state%(unsigned)count);
+  if(pick!=current)break;
+ }
+ return pick;
+}
+static int native_next_index(void){
+ int count=native.queue?cJSON_GetArraySize(native.queue):0;
+ if(count<=0)return -1;
+ int mode=native_play_mode();
+ if(mode==2)return native_random_other_index(native.index,count);
+ if(native.index+1<count)return native.index+1;
+ return mode==1?0:-1;
+}
+static void native_play_next(void){
+ int index=native_next_index();
+ if(index>=0)native_play(index);
+}
+static void native_play_previous(void){
+ int count=native.queue?cJSON_GetArraySize(native.queue):0;
+ if(count<=0)return;
+ int mode=native_play_mode(),index;
+ if(mode==2)index=native_random_other_index(native.index,count);
+ else if(native.index>0)index=native.index-1;
+ else index=(mode==1&&count>1)?count-1:0;
+ native_play(index);
+}
 #ifdef NETEASE_KEEP_SONGS
 #include "cache_batch.h"
 static void cache_prune_queue(void);
@@ -531,7 +593,7 @@ static void native_key(unsigned code,int value){
  bool was_down=native.key_down[code],pressed=value!=0&&value!=2&&!was_down;
  native.key_down[code]=value!=0;if(native.hold)return;
  if(pressed||(value==2&&was_down)){if(code==115)native_volume(native.volume+1);if(code==114)native_volume(native.volume-1);}
- if(pressed){if(code==105)native_play(native.index>0?native.index-1:0);if(code==106)native_play(native.index+1);if(code==28)native_toggle();}
+ if(pressed){if(code==105)native_play_previous();if(code==106)native_play_next();if(code==28)native_toggle();}
 }
 static int native_qr_encode(const char*text,char*out,size_t capacity){
  uint8_t temp[qrcodegen_BUFFER_LEN_FOR_VERSION(10)],bits[qrcodegen_BUFFER_LEN_FOR_VERSION(10)];

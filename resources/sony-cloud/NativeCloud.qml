@@ -509,6 +509,27 @@ Rectangle {
  property int volumeSeen: -1
  property bool volumeVisible: false
  property int popupVolume: 31
+ property int batteryLevel: -1
+ function readBattery(){
+  var x=new XMLHttpRequest();
+  x.onreadystatechange=function(){
+   if(x.readyState!==XMLHttpRequest.DONE)return;
+   var v=parseInt(String(x.responseText||"").replace(/[^0-9]/g,""),10);
+   if(isFinite(v)&&v>=0&&v<=100)app.batteryLevel=v;
+  };
+  try{x.open("GET","file:///sys/class/power_supply/battery/capacity");x.send();}catch(e){}
+ }
+ Timer {interval:60000;running:true;triggeredOnStart:true;onTriggered:readBattery()}
+ function playModeSymbol(){
+  var m=String(app.sessionData.playMode||"sequence");
+  return m==="shuffle"?"shuffle":m==="loop"?"repeat":"sequence";
+ }
+ function cyclePlayMode(){
+  var m=String(app.sessionData.playMode||"sequence");
+  var next=m==="sequence"?"loop":m==="loop"?"shuffle":"sequence";
+  action("play-mode",next);
+  showToast(next==="shuffle"?"随机播放":next==="loop"?"循环播放":"顺序播放");
+ }
  property string artRequested: ""
  property double artRequestedAt:0
  property var imageRetries:({})
@@ -531,7 +552,7 @@ Rectangle {
  Timer {interval:700;running:app.visible&&imageRetryQueue.length>0;repeat:true;onTriggered:retryArtwork()}
  function artDecodeError(){queueArtRetry(song.id);}
  function showVolume(v){popupVolume=v;volumeVisible=true;volumeHide.restart();}
- Timer {id:volumeHide;interval:1600;onTriggered:app.volumeVisible=false}
+ Timer {id:volumeHide;interval:4000;onTriggered:app.volumeVisible=false}
  function ensureArt(reenter){
   var id=String(song.id||""),t=Date.now();
   if(!api||!id||!networkConnected||sessionData.artState==="ready")return;
@@ -970,6 +991,7 @@ Rectangle {
   request("POST","action",body,function(code){
    try{
     if(code===202){if(cmd==="sony-db-update"){notice="已开始在线刷新原生播放器曲库…";poll();return;}if(cmd==="cache-current"){notice="已开始缓存当前歌曲";poll();return;}if(cmd==="local-folder"&&listing==="local"&&page==="list")fetchLocal();poll();return;}
+    if(cmd==="play-mode"){notice="";poll();return;}
     if(cmd==="daily"){
      if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="每日推荐暂时不可用，请稍后重试";}
      return;
@@ -1456,6 +1478,9 @@ Rectangle {
   }
   else if(name==="settings"){c.arc(0,0,9,0,Math.PI*2);c.stroke();c.beginPath();c.arc(0,0,3,0,Math.PI*2);c.stroke();for(var i=0;i<8;i++){c.rotate(Math.PI/4);c.fillRect(-1,-13,2,5);}}
   else if(name==="queue"){for(var j=0;j<3;j++){c.fillRect(-11,-8+j*8,3,2);c.fillRect(-4,-8+j*8,15,2);}}
+  else if(name==="sequence"){c.moveTo(-12,-7);c.lineTo(6,-7);c.moveTo(2,-11);c.lineTo(7,-7);c.lineTo(2,-3);c.moveTo(-12,0);c.lineTo(0,0);c.moveTo(-12,7);c.lineTo(0,7);c.stroke();}
+  else if(name==="repeat"){c.moveTo(-12,-5);c.lineTo(8,-5);c.moveTo(4,-9);c.lineTo(9,-5);c.lineTo(4,-1);c.moveTo(12,5);c.lineTo(-8,5);c.moveTo(-4,1);c.lineTo(-9,5);c.lineTo(-4,9);c.stroke();}
+  else if(name==="shuffle"){c.moveTo(-12,-7);c.lineTo(-3,-7);c.lineTo(4,7);c.lineTo(11,7);c.moveTo(7,3);c.lineTo(12,7);c.lineTo(7,11);c.moveTo(-12,7);c.lineTo(-3,7);c.lineTo(4,-7);c.lineTo(11,-7);c.moveTo(7,-11);c.lineTo(12,-7);c.lineTo(7,-3);c.stroke();}
   else if(name==="analysis"){for(var u=0;u<5;u++){var amp=[4,8,12,6,9][u];c.moveTo(u*5-10,-amp);c.lineTo(u*5-10,amp);}c.stroke();}
   else if(name==="lyrics"){c.moveTo(-11,-10);c.lineTo(11,-10);c.lineTo(11,7);c.lineTo(-2,7);c.lineTo(-7,12);c.lineTo(-7,7);c.lineTo(-11,7);c.closePath();c.stroke();c.beginPath();c.moveTo(-6,-4);c.lineTo(6,-4);c.moveTo(-6,1);c.lineTo(3,1);c.stroke();}
   else if(name==="coverflow"){c.strokeRect(-5,-10,10,20);c.moveTo(-8,-7);c.lineTo(-13,-4);c.lineTo(-13,7);c.lineTo(-8,10);c.moveTo(8,-7);c.lineTo(13,-4);c.lineTo(13,7);c.lineTo(8,10);c.stroke();}
@@ -2485,17 +2510,17 @@ Rectangle {
     Loader {objectName:"CloudBitrateBadge";width:app.bitrateBadge?64:0;height:24;visible:!!app.bitrateBadge;sourceComponent:qualityBadge;property var badgeStyle:({label:app.bitrateBadge,ink:"#c9ccd1",tier:0});property int badgeWidth:64;property int badgeFontSize:13;property string accessiblePrefix:"码率：";property int tier:0}
     Loader {objectName:"CloudR257Badge";width:app.r257Badge?132:0;height:24;visible:!!app.r257Badge;sourceComponent:qualityBadge;property var badgeStyle:({label:app.r257Badge,ink:app.r257BadgeInk,tier:2});property int badgeWidth:132;property int badgeFontSize:13;property string accessiblePrefix:"DSEE：";property int tier:2}
    }
-   Repeater {model:["heart","previous",(player.running||player.waiting)&&!player.paused?"pause":"play","next","queue"]
+   Repeater {model:["heart","previous",(player.running||player.waiting)&&!player.paused?"pause":"play","next","mode"]
     Item {x:index*83-1;y:66;width:80;height:72
-     Loader {anchors.centerIn:parent;width:index===0||index===4?27:44;height:44;sourceComponent:glyph;property string symbol:modelData;property color ink:index===0||index===4?"#bfffffff":"white"}
-     MouseArea {objectName:"CloudTransport"+index;anchors.fill:parent;onClicked:{if(index===0)action(player.liked?"unlike":"like",song.id);else if(index===2)action("toggle");else if(index===4){go("queue","播放队列");rows=sessionData.queue||[];}else action(modelData);}}
+     Loader {anchors.centerIn:parent;width:index===0||index===4?27:44;height:44;sourceComponent:glyph;property string symbol:index===4?app.playModeSymbol():modelData;property color ink:index===0||index===4?"#bfffffff":"white"}
+     MouseArea {objectName:"CloudTransport"+index;anchors.fill:parent;onClicked:{if(index===0)action(player.liked?"unlike":"like",song.id);else if(index===2)action("toggle");else if(index===4)app.cyclePlayMode();else action(modelData);}}
     }
    }
    Row {y:174;spacing:10;anchors.horizontalCenter:parent.horizontalCenter
-    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音量",symbol:"volume"},{label:"音效",symbol:"effects"}]
+    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音量",symbol:"volume"},{label:"音效",symbol:"effects"},{label:"播放队列",symbol:"queue"}]
      Rectangle {width:72;height:48;radius:24;color:smallHit.pressed?"#30ffffff":"#0dffffff";Accessible.role:Accessible.Button;Accessible.name:modelData.label
       Loader {objectName:"CloudPlayerUtilityIcon"+index;anchors.centerIn:parent;width:28;height:28;sourceComponent:glyph;property string symbol:modelData.symbol;property color ink:"#ddffffff"}
-      MouseArea {id:smallHit;objectName:index===3?"CloudPlayerEffects":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)showVolume(player.volume);else if(index===3)go("effects","音效");}}
+      MouseArea {id:smallHit;objectName:index===3?"CloudPlayerEffects":index===4?"CloudPlayerQueue":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)showVolume(player.volume);else if(index===3)go("effects","音效");else if(index===4){go("queue","播放队列");rows=sessionData.queue||[];}}}
      }
     }
    }
@@ -3065,17 +3090,49 @@ Rectangle {
    MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}
   }
  }
- Rectangle {id:volumePopup;objectName:"ZX300VolumePopup";x:12;y:12;width:456;height:104;z:38;radius:app.groupRadius;color:sheetInk;border.width:1;border.color:menuEdge
+ MouseArea {anchors.fill:parent;z:37;visible:app.volumeVisible&&!app.waveWide;onClicked:app.volumeVisible=false}
+ Rectangle {id:volumePopup;objectName:"ZX300VolumePopup";x:12;y:12;width:456;height:192;z:38;radius:app.groupRadius;color:sheetInk;border.width:1;border.color:menuEdge
   visible:app.volumeVisible&&!app.waveWide;opacity:app.volumeVisible?1:0
   Behavior on opacity {NumberAnimation {duration:100}}
-  Loader {x:18;y:17;width:28;height:28;sourceComponent:glyph;property string symbol:"volume"}
-  Text {font.family:app.uiFont;x:58;y:19;text:"音量";color:primary;font.pixelSize:22}
-  Text {font.family:app.uiFont;x:338;y:19;width:96;horizontalAlignment:Text.AlignRight;text:app.popupVolume+" / 120";color:primary;font.pixelSize:22}
-  Rectangle {x:24;y:72;width:408;height:4;color:menuEdge;Rectangle {width:parent.width*app.popupVolume/120;height:4;color:accent}}
-  MouseArea {anchors.fill:parent;property double lastSend:0
+  Loader {x:18;y:13;width:28;height:28;sourceComponent:glyph;property string symbol:"volume"}
+  Text {font.family:app.uiFont;x:58;y:15;text:"音量";color:primary;font.pixelSize:22}
+  Text {font.family:app.uiFont;x:338;y:15;width:96;horizontalAlignment:Text.AlignRight;text:app.popupVolume+" / 120";color:primary;font.pixelSize:22}
+  Rectangle {x:24;y:56;width:408;height:4;color:menuEdge;Rectangle {width:parent.width*app.popupVolume/120;height:4;color:accent}}
+  MouseArea {anchors.fill:parent}
+  MouseArea {x:0;y:44;width:parent.width;height:36;property double lastSend:0
    function change(x){var v=Math.round(Math.max(0,Math.min(1,(x-24)/408))*120);app.showVolume(v);app.action("volume","",{value:v});lastSend=Date.now();}
    onPressed:change(mouse.x);onPositionChanged:if(pressed&&Date.now()-lastSend>100)change(mouse.x);onReleased:change(mouse.x)
   }
+  Row {x:24;y:72;width:408;height:86
+   Item {width:102;height:86
+    Loader {anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
+    Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.sessionData.audioOutput==="balanced"?"4.4 mm":app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"蓝牙":"3.5 mm"}
+   }
+   Item {width:102;height:86
+    Loader {anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:"wifi";property color ink:app.networkConnected?app.accent:secondary}
+    Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.networkConnected?"已连接":"离线"}
+   }
+   Item {width:102;height:86
+    Canvas {id:popupCacheRing;anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36
+     property int pct:app.cachePercent
+     property bool failed:app.cacheInfo.phase==="failed"
+     property bool spinning:app.cachePending
+     onPctChanged:requestPaint();onFailedChanged:requestPaint();onSpinningChanged:requestPaint();onVisibleChanged:if(visible)requestPaint()
+     onPaint:{var c=app.paintContext(popupCacheRing);if(!c)return;c.reset();c.lineWidth=3;c.lineCap="round";c.strokeStyle="rgba(255,255,255,0.22)";c.beginPath();c.arc(18,18,14,0,Math.PI*2);c.stroke();c.strokeStyle=failed?app.dangerInk:app.accent;var span=spinning?Math.PI*.6:Math.max(0,Math.min(100,pct))*Math.PI*2/100;if(span>0){c.beginPath();c.arc(18,18,14,-Math.PI/2,-Math.PI/2+span);c.stroke();}}
+    }
+    Text {anchors.horizontalCenter:parent.horizontalCenter;y:5;width:40;horizontalAlignment:Text.AlignHCenter;font.family:app.uiFont;font.pixelSize:11;color:primary;text:app.cachePercent>=0?app.cachePercent+"%":"—"}
+    Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.cacheInfo.phase==="retrying"?"重试中":app.cacheInfo.phase==="failed"?"缓存失败":app.sessionData.audioReconnecting?"重连中":app.sessionData.outputSwitching?"切换中":app.cachePending?"连接中":app.cacheInfo.target==="next"?"下首":app.fillingAudio?"缓冲中":"当前"}
+   }
+   Item {width:102;height:86
+    Item {anchors.horizontalCenter:parent.horizontalCenter;y:6;width:40;height:24
+     Rectangle {x:1;y:4;width:28;height:17;radius:3;color:"transparent";border.width:2;border.color:app.batteryLevel>=0?primary:secondary}
+     Rectangle {x:30;y:9;width:3;height:7;radius:1;color:app.batteryLevel>=0?primary:secondary}
+     Rectangle {x:5;y:8;width:Math.max(2,Math.round(20*(app.batteryLevel>=0?Math.min(100,app.batteryLevel):0)/100));height:9;radius:1;color:primary;visible:app.batteryLevel>=0}
+    }
+    Text {font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.batteryLevel>=0?app.batteryLevel+"%":"—"}
+   }
+  }
+  Text {font.family:app.uiFont;x:24;y:160;width:408;horizontalAlignment:Text.AlignHCenter;font.pixelSize:13;color:secondary;text:"拖动滑块调节音量，轻点空白处收起"}
  }
  Rectangle {anchors.fill:parent;z:40;color:"#bb08090b";visible:!!sessionData.hold
   MouseArea {anchors.fill:parent}

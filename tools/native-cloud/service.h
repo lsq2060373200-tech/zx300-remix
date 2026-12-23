@@ -218,6 +218,7 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  cJSON_AddStringToObject(j,"downloadFolder",library_download_current());
  cJSON_AddStringToObject(j,"localFolder",library_local_current());
  cJSON_AddBoolToObject(j,"autoCache",native_auto_cache_enabled());cJSON_AddBoolToObject(j,"nextCache",native_next_cache_enabled());
+ cJSON_AddStringToObject(j,"playMode",native_play_mode_name());
  cJSON_AddNumberToObject(j,"lyricSize",native_lyric_size());
  cJSON_AddBoolToObject(j,"lyricPending",native.jobs[2].pid!=0);
  cJSON_AddNumberToObject(j,"sourceRate",native.source_rate);cJSON_AddNumberToObject(j,"sourceBits",native.source_bits);cJSON_AddNumberToObject(j,"sourceChannels",native.source_channels);cJSON_AddNumberToObject(j,"outputBits",native.output_bits);
@@ -434,8 +435,16 @@ static bool native_action(cJSON*j){
   native_drop_prefetch();native.message[0]=0;snprintf(native.kind,sizeof(native.kind),"quality");native.revision++;return true;
  }
  if(!strcmp(cmd,"toggle")){native_toggle();return true;}
- if(!strcmp(cmd,"previous")){native_play(native.index>0?native.index-1:0);return true;}
- if(!strcmp(cmd,"next")){native_play(native.index+1);return true;}
+ if(!strcmp(cmd,"previous")){native_play_previous();return true;}
+ if(!strcmp(cmd,"next")){native_play_next();return true;}
+ if(!strcmp(cmd,"play-mode")){
+  int mode=-1;
+  if(!strcmp(arg,"sequence"))mode=0;
+  else if(!strcmp(arg,"loop"))mode=1;
+  else if(!strcmp(arg,"shuffle"))mode=2;
+  else if(!strcmp(arg,"next"))mode=(native_play_mode()+1)%3;
+  return mode>=0&&native_play_mode_store(mode);
+ }
  if(!strcmp(cmd,"volume"))return native_player_value(j,false);
  if(!strcmp(cmd,"seek"))return native_player_value(j,true);
  if(!strcmp(cmd,"enqueue")){

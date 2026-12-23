@@ -53,6 +53,7 @@ static cJSON *native_song(void){return cJSON_GetArrayItem(native.queue,0);}
 static int nint(cJSON *j,const char*k){cJSON *v=cJSON_GetObjectItem(j,k);return v?v->valueint:0;}
 static const char *nstr(cJSON *j,const char*k){return cJSON_GetObjectItem(j,k)->valuestring;}
 static void native_play(int n){assert(n==1);advances++;}
+static void native_play_next(void){native_play(1);}
 static void native_line(const char *path,char *dst,size_t n){
     const char *line=tampered?"/CloudMusic/stream-7-999.mp3":"/CloudMusic/stream-7-42.mp3";
     if(strstr(path,"audio-status"))line="ready";
