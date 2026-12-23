@@ -325,11 +325,17 @@ static bool local_lyrics_save_file(const char *audio,const char *src){
     if(!ok||rename(tmp,path)){unlink(tmp);return false;}
     return true;
 }
-static void local_folders_walk(cJSON *items,const char *dir,const char *rel,unsigned *count,const char *prefix){
-    if(*count>=255)return;
+/* The folder picker returns every music directory, not just the first page.
+ * A full SD library can contain well over a thousand directories, so each
+ * root gets its own bounded walk; otherwise internal MUSIC would consume the
+ * budget and truncate the SD tree. */
+#define LOCAL_FOLDERS_MAX 4096
+#define LOCAL_FOLDERS_DEPTH 12
+static void local_folders_walk(cJSON *items,const char *dir,const char *rel,unsigned *count,const char *prefix,int depth){
+    if(depth>LOCAL_FOLDERS_DEPTH||*count>=LOCAL_FOLDERS_MAX)return;
     DIR *d=opendir(dir);if(!d)return;
     struct dirent *e;
-    while((e=readdir(d))&&*count<255){
+    while((e=readdir(d))&&*count<LOCAL_FOLDERS_MAX){
         if(e->d_name[0]=='.')continue;
         char full[1024],next[512],key[512];
         if(snprintf(full,sizeof(full),"%s/%s",dir,e->d_name)>=(int)sizeof(full))continue;
@@ -339,7 +345,7 @@ static void local_folders_walk(cJSON *items,const char *dir,const char *rel,unsi
         if(snprintf(key,sizeof(key),"%s%s",prefix?prefix:"",next)>=(int)sizeof(key))continue;
         cJSON_AddItemToArray(items,cJSON_CreateString(key));
         (*count)++;
-        local_folders_walk(items,full,next,count,prefix);
+        local_folders_walk(items,full,next,count,prefix,depth+1);
     }
     closedir(d);
 }
@@ -352,10 +358,11 @@ static char *native_folder_list(const char *current){
     char root[512];
     library_download_root(root,sizeof(root),".");
     unsigned count=0;
-    local_folders_walk(items,root,"",&count,"i:");
+    local_folders_walk(items,root,"",&count,"i:",0);
     if(access(LOCAL_SD_MUSIC_ROOT,R_OK)==0){
         cJSON_AddItemToArray(items,cJSON_CreateString("sd:"));
-        local_folders_walk(items,LOCAL_SD_MUSIC_ROOT,"",&count,"sd:");
+        count=0;
+        local_folders_walk(items,LOCAL_SD_MUSIC_ROOT,"",&count,"sd:",0);
     }
     char *out=cJSON_PrintUnformatted(j);
     cJSON_Delete(j);

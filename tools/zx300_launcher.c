@@ -2,6 +2,12 @@
  * Local volume-key launcher. Loopback-only, per-boot capability for a fixed Sony desktop action. Own icx_key only while the cloud UI is active.
  */
 #define _GNU_SOURCE
+/* SD/exFAT inode and size fields can exceed 32 bits. Without large-file
+ * offsets, lstat() returns EOVERFLOW for some directories and the folder
+ * picker silently drops their whole subtree. */
+#ifndef _FILE_OFFSET_BITS
+#define _FILE_OFFSET_BITS 64
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
