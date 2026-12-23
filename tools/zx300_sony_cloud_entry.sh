@@ -20,12 +20,12 @@ pid=$($B pidof HgrmMediaPlayerApp)
 case "$pid" in ''|*[!0-9]*) exit 2;; esac
 test -z "$($B pidof rockbox.sony)" || exit 2
 $B grep -q libremix_qml_probe.so /proc/$pid/maps || exit 2
-# The stock app finishes FullLoading and stops the boot animation itself. Wait
-# for its last lifecycle marker (OpenInputContextPlugin) instead of injecting
-# during the animation. Keep the old 35s fallback if logcat is unavailable or
-# does not yet contain the marker.
+# The stock app finishes FullLoading, releases the boot animation, and then
+# shows Home. Inject only after the InitialScreen->MusicPlayerTop transition so
+# the boot/initial screen cannot be disturbed by the injection. Keep the old
+# 35s fallback if logcat is unavailable or the transition marker is missing.
 min_age=35
-if /system/bin/logcat -d 2>/dev/null | $B grep -q 'OpenInputContextPlugin'; then
+if /system/bin/logcat -d 2>/dev/null | $B grep -q 'InitialScreen.*MusicPlayerTop'; then
     min_age=5
 fi
 $B awk -v up="$($B cut -d. -f1 /proc/uptime)" -v min="$min_age" '{exit !(up-$22/100 >= min)}' /proc/$pid/stat || exit 2
