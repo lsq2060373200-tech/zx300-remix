@@ -27,9 +27,9 @@ pub extern "C" fn zx_cover_budget(available_kib: i32, rss_kib: u32, previous: u3
         return Budget { level: 2, radius: 0, row_px: 0, player_px: 0, spacing_ms: 180 };
     }
     if available_kib < reduce * MIB || rss >= if previous == 0 { 178 } else { 164 } {
-        return Budget { level: 1, radius: 1, row_px: 96, player_px: 240, spacing_ms: 120 };
+        return Budget { level: 1, radius: 1, row_px: 80, player_px: 240, spacing_ms: 120 };
     }
-    Budget { level: 0, radius: 3, row_px: 128, player_px: 480, spacing_ms: 68 }
+    Budget { level: 0, radius: 3, row_px: 96, player_px: 240, spacing_ms: 68 }
 }
 
 #[cfg(test)]
@@ -55,7 +55,7 @@ mod tests {
             previous = b.level;
             assert!(b.radius <= 3 && b.spacing_ms >= 68);
             assert!(7 * b.row_px * b.row_px * 4 <= 448 * 1024);
-            assert!(b.player_px <= 480);
+            assert!(b.player_px <= 240);
         }
         assert_eq!(zx_cover_budget(80 * MIB, 185 * 1024, 0).level, 1);
         assert_eq!(zx_cover_budget(80 * MIB, 170 * 1024, 1).level, 1);

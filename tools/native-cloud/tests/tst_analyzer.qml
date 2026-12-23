@@ -74,7 +74,7 @@ Item {
   function dataPoint(seq){return {series:1,seq:seq,live:true,bpm:126,lufs:-14.2,peak:-1.3,key:18,
    left:[-10],right:[-15],corr:.82,width:30,trace:[-1,20,12,17],buffer:8.4,output:"balanced",drops:0};}
   function test_player_shortcut(){
-   var symbols=["lyrics","coverflow","volume","effects","analysis"];
+   var symbols=["lyrics","coverflow","volume","effects"];
    for(var i=0;i<symbols.length;i++){
     var icon=findChild(app,"CloudPlayerUtilityIcon"+i);
     verify(!!icon);compare(icon.symbol,symbols[i]);
@@ -83,19 +83,13 @@ Item {
     var pos=icon.parent.mapToItem(app,0,0);
     verify(pos.x>=0&&pos.x+icon.parent.width<=app.width);
    }
-   var shortcut=findChild(app,"V3AnalysisShortcut");
-   verify(!!shortcut&&shortcut.visible&&shortcut.enabled);
-   var loader=findChild(app,"AnalyzerLoader");
-   for(var pass=0;pass<2;pass++){
-    mouseClick(shortcut);verify(app.analysisOpen);verify(!app.playerMenu);
-    verify(loader.item&&loader.item.visible);compare(app.analysisSony,null);
-    if(pass===0)mouseClick(findChild(loader.item,"AnalyzerBack"));else app.back();
-    verify(!app.analysisOpen);compare(app.page,"player");verify(!loader.item);
-   }
+   verify(findChild(app,"CloudPlayerUtilityIcon4")===null);
+   verify(findChild(app,"V3AnalysisShortcut")===null);
   }
   function test_menu(){
    mouseClick(findChild(app,"CloudPlayerMore"));verify(app.playerMenu);
-   mouseClick(findChild(app,"CloudAnalysisAction"));verify(app.analysisOpen);verify(!app.playerMenu);
+   verify(findChild(app,"CloudAnalysisAction")===null);
+   app.playerMenu=false;app.openAnalyzer(null);
    var v=panel();verify(v.visible);v.reply(200,JSON.stringify(dataPoint(1)));wait(45);
    compare(findChild(v,"AnalyzerMetric0").label,"-14.2");compare(v.value(3),"F#m");
    mouseClick(findChild(v,"AnalyzerHold"));v.accept(dataPoint(2));compare(v.sample.seq,1);

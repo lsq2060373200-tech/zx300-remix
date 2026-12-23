@@ -196,9 +196,13 @@ about 15 MB free while native `artState=ready` and `/art/2723200402` returned
 catalog and lossless paths, while the audio itself played.
 
 `NativeCloud.qml` now always loads `targetArt`; under pressure 2 it decodes at
-240 px instead of nothing, and the memory-heavy `CloudAlbumWash` shader is
-disabled while `catalogCover.pressure>=2`. Memory pressure had returned to 0
-after later boots, but the fallback remains in place.
+160 px instead of 240 px (and no longer 480 px), and the memory-heavy
+`CloudAlbumWash` shader is disabled while `catalogCover.pressure>=2`.
+The player budget is capped at 240 px, list thumbnails at 96 px (low-memory
+tier 80 px), and the source is capped on older launchers too. The player
+cover is hidden until `Image.Ready` so a partially loaded image is not shown.
+Memory pressure had returned to 0 after later boots, but the fallback remains
+in place.
 
 ### Separate NetEase and Walkman effect profiles
 

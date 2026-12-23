@@ -689,7 +689,7 @@ Rectangle {
  // The cached browser paints its own opaque background. Preserve the existing
  // ambient art behind it instead of loading another size of the first jacket.
  property string backgroundId:page==="flow"&&!waveActive?flowSong.id:song.id
- property int artThumbnailSize:128
+ property int artThumbnailSize:96
  readonly property color playerBase:"#202020"
  property color mediaTint:"#454545"
  property int waveStartIndex:0
@@ -1470,7 +1470,7 @@ Rectangle {
   // polling and decode dimensions stay unchanged during a long press.
   parent:app.coverMode?fullJacketSlot:coverPosition
   z:-1 // Reparenting back must keep the wash above the image.
-  opacity:app.coverMode?1:coverPosition.jacketOpacity
+  opacity:status===Image.Ready?(app.coverMode?1:coverPosition.jacketOpacity):0
   x:app.coverMode?0:34*(1-playerReveal);y:app.coverMode?0:capsuleOriginY*(1-playerReveal)
   transformOrigin:Item.TopLeft;scale:app.coverMode?1:52/480+(1-52/480)*playerReveal
   visible:app.boundedArtwork&&!app.analysisOpen
@@ -1502,7 +1502,7 @@ Rectangle {
   onTargetArtChanged:{generation++;checking=false;pressure=2;decodePixels=0;if(targetArt)coverDelay.restart();else coverDelay.stop();}
   Timer {id:coverDelay;interval:120;onTriggered:catalogCover.checkHealth()}
   Timer {interval:1400;running:!!catalogCover.targetArt;repeat:true;onTriggered:catalogCover.checkHealth()}
-  sourceSize:Qt.size(decodePixels||240,decodePixels||240)
+  sourceSize:Qt.size(decodePixels||160,decodePixels||160)
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
@@ -1595,12 +1595,17 @@ Rectangle {
     var state=JSON.parse(text);
     if(!state||state.dark)return null;
     if(state.artPressure===undefined){
-     if(state.pressure===0)return {level:0,playerPixels:480,rowPixels:artThumbnailSize,spacingMs:68};
-     if(state.pressure===1)return {level:1,playerPixels:240,rowPixels:96,spacingMs:68};
+     if(state.pressure===0)return {level:0,playerPixels:240,rowPixels:96,spacingMs:68};
+     if(state.pressure===1)return {level:1,playerPixels:240,rowPixels:80,spacingMs:120};
     }else if((state.artPressure===0||state.artPressure===1)&&
-             (state.playerPixels===240||state.playerPixels===480)&&
-             (state.rowPixels===96||state.rowPixels===128)&&
+             (state.playerPixels===160||state.playerPixels===240||state.playerPixels===480)&&
+             (state.rowPixels===64||state.rowPixels===80||state.rowPixels===96||state.rowPixels===128)&&
              (state.spacingMs===68||state.spacingMs===120)){
+     // Keep compatibility with older launchers but never decode the full-size
+     // 480px player jacket or 128px browsing thumbnails. The cache files stay
+     // unchanged for full-screen exports and local-media covers.
+     state.playerPixels=240;
+     state.rowPixels=state.artPressure===0?96:80;
      state.level=state.artPressure;state.modern=true;return state;
     }
    }catch(e){}
@@ -2447,10 +2452,10 @@ Rectangle {
     }
    }
    Row {y:174;spacing:10;anchors.horizontalCenter:parent.horizontalCenter
-    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音量",symbol:"volume"},{label:"音效",symbol:"effects"},{label:"分析",symbol:"analysis"}]
+    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音量",symbol:"volume"},{label:"音效",symbol:"effects"}]
      Rectangle {width:72;height:48;radius:24;color:smallHit.pressed?"#30ffffff":"#0dffffff";Accessible.role:Accessible.Button;Accessible.name:modelData.label
       Loader {objectName:"CloudPlayerUtilityIcon"+index;anchors.centerIn:parent;width:28;height:28;sourceComponent:glyph;property string symbol:modelData.symbol;property color ink:"#ddffffff"}
-      MouseArea {id:smallHit;objectName:index===3?"CloudPlayerEffects":index===4?"V3AnalysisShortcut":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)showVolume(player.volume);else if(index===3)go("effects","音效");else app.openAnalyzer(null);}}
+      MouseArea {id:smallHit;objectName:index===3?"CloudPlayerEffects":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)showVolume(player.volume);else if(index===3)go("effects","音效");}}
      }
     }
    }
@@ -2843,12 +2848,12 @@ Rectangle {
    MouseArea {anchors.fill:parent}
    Rectangle {x:201;y:14;width:46;height:5;radius:3;color:"#68ffffff"}
    Column {x:16;y:30;width:416;spacing:4
-   Repeater {model:["播放队列","歌词","封面浏览","音量","分析","取消"]
-    Rectangle {width:416;height:60;radius:app.groupRadius;color:choice.pressed?menuPressed:index===5?menuSurface:"transparent"
-      Loader {visible:index!==5;x:18;y:16;width:28;height:28;sourceComponent:glyph;property string symbol:["queue","lyrics","coverflow","volume","analysis","close"][index];property color ink:accent}
-      Text {font.family:app.uiFont;x:index===5?0:64;width:index===5?416:310;horizontalAlignment:index===5?Text.AlignHCenter:Text.AlignLeft;anchors.verticalCenter:parent.verticalCenter;text:modelData;color:primary;font.pixelSize:app.rowType}
+   Repeater {model:["播放队列","歌词","封面浏览","音量","取消"]
+    Rectangle {width:416;height:60;radius:app.groupRadius;color:choice.pressed?menuPressed:index===4?menuSurface:"transparent"
+      Loader {visible:index!==4;x:18;y:16;width:28;height:28;sourceComponent:glyph;property string symbol:["queue","lyrics","coverflow","volume","close"][index];property color ink:accent}
+      Text {font.family:app.uiFont;x:index===4?0:64;width:index===4?416:310;horizontalAlignment:index===4?Text.AlignHCenter:Text.AlignLeft;anchors.verticalCenter:parent.verticalCenter;text:modelData;color:primary;font.pixelSize:app.rowType}
       Rectangle {x:64;y:59;width:334;height:1;color:line;visible:index<4}
-      MouseArea {id:choice;objectName:index===4?"CloudAnalysisAction":"";anchors.fill:parent;onClicked:{playerMenu=false;if(index===0){go("queue","播放队列");rows=sessionData.queue||[];}else if(index===1)go("lyrics","歌词");else if(index===2)openFlow();else if(index===3)showVolume(player.volume);else if(index===4)app.openAnalyzer(null);}}}
+      MouseArea {id:choice;anchors.fill:parent;onClicked:{playerMenu=false;if(index===0){go("queue","播放队列");rows=sessionData.queue||[];}else if(index===1)go("lyrics","歌词");else if(index===2)openFlow();else if(index===3)showVolume(player.volume);}}}
    }
    }
   }
@@ -3007,7 +3012,7 @@ Rectangle {
   opacity:coverMode?1:0
   Behavior on opacity {NumberAnimation {duration:160}}
   Item {id:fullJacketSlot;width:480;height:480;anchors.centerIn:parent}
-  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.boundedArtwork?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:384;sourceSize.height:384}
+  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.boundedArtwork?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:240;opacity:status===Image.Ready?1:0}
   readonly property int jacketStatus:app.boundedArtwork?catalogCover.status:fullArt.status
   Text {font.family:app.uiFont;anchors.centerIn:parent;visible:coverView.jacketStatus!==Image.Ready;text:sessionData.artState==="failed"?"封面暂不可用":app.boundedArtwork&&catalogCover.pressure===2&&!catalogCover.checking?"等待封面加载条件":"正在加载封面";color:secondary;font.pixelSize:24}
   MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}

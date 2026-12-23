@@ -276,13 +276,13 @@ Item {
   }
   function test_slots_survive_scroll_and_release_on_selection(){
    app.api="http://fixture/";
-   health={pressure:0,artPressure:1,rowPixels:96,playerPixels:240,spacingMs:120};
+   health={pressure:1,artPressure:1,rowPixels:80,playerPixels:240,spacingMs:120};
    begin(211);next(true,0);
    var list=find("CloudResults"),pool=[];
    for(var i=0;i<7;i++)pool.push(find("CachedSlot"+i).item);
    verify(!find("CachedSlot7"));
    tryCompare(find("CloudRowArt0"),"status",Image.Ready);
-   compare(find("CloudRowArt0").sourceSize.width,96);
+   compare(find("CloudRowArt0").sourceSize.width,80);
    list.positionViewAtIndex(5,ListView.Beginning);wait(1);
    verify(find("CachedSlot0").z>find("CachedSlot6").z);
    var oldHit=find("CloudTrackRow6");
@@ -337,16 +337,16 @@ Item {
   }
   function test_budget_hysteresis_does_not_reload_current_jacket(){
    app.api="http://fixture/";begin(211);next(true,0);
-   health={pressure:0,artPressure:0,rowPixels:128,playerPixels:480,spacingMs:68};
+   health={pressure:0,artPressure:0,rowPixels:96,playerPixels:240,spacingMs:68};
    app.playFlow(0);
    app.consume({active:true,revision:1,queue:[],lyricRevision:1,lyrics:"",
       player:{offlineOnly:true,song:tracks(0,1,true)[0],catalog:"41",catalogIndex:0},artState:"ready"});
    var image=find("CloudCatalogCover");
-   tryCompare(image,"status",Image.Ready);compare(image.sourceSize.width,480);
-   health={pressure:1,artPressure:1,rowPixels:96,playerPixels:240,spacingMs:120};
-   image.checkHealth();compare(image.sourceSize.width,480);
+   tryCompare(image,"status",Image.Ready);compare(image.sourceSize.width,240);
+   health={pressure:1,artPressure:1,rowPixels:80,playerPixels:240,spacingMs:120};
+   image.checkHealth();compare(image.sourceSize.width,240);
    health={pressure:0,artPressure:2};image.checkHealth();tryCompare(image,"status",Image.Null);
-   health={pressure:1,artPressure:1,rowPixels:96,playerPixels:240,spacingMs:120};
+   health={pressure:1,artPressure:1,rowPixels:80,playerPixels:240,spacingMs:120};
    image.checkHealth();tryCompare(image,"status",Image.Ready);compare(image.sourceSize.width,240);
   }
   function test_cached_play_after_forty_covers(){
@@ -374,7 +374,7 @@ Item {
    verify(!find("CloudCoverFade"),"avoid allocating the full-size canvas");
    var image=find("CloudCatalogCover");
    tryCompare(image,"status",Image.Ready);
-   verify(!image.cache);compare(image.sourceSize.width,480);
+   verify(!image.cache);compare(image.sourceSize.width,240);
    health={pressure:1};image.checkHealth();
    tryCompare(image,"status",Image.Ready);compare(image.sourceSize.width,240);
    health={pressure:2};image.checkHealth();tryCompare(image,"status",Image.Null);
