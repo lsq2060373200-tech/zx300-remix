@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT. NetEase and Audiobooks shortcuts in the Sony top row.
 import QtQuick 2.3
+import QtGraphicalEffects 1.0
 Rectangle {
  id: entry; objectName:"ZX300SonyCloudEntry"
  property var rootItem
@@ -9,6 +10,8 @@ Rectangle {
  property var homeItem:null
  property var nativeLanguageIcon:null
  property string launchUrl:""
+ property bool iconColorLoaded:false
+ property color iconColor:"#dddddd"
  // Keep NetEase rightmost and Audiobooks immediately to its left. The native
  // Language Study button is hidden so the row reflows [DAC, BT, Audiobooks],
  // then the two overlays occupy the third and fourth slots.
@@ -39,6 +42,57 @@ Rectangle {
   if(!homeItem||!homeItem.isAvailableLangStudy)return;
   homeItem.learningIconClicked();
  }
+ // Match the icons inside Audiobooks/Language Study pages to Walkman One's COL setting.
+ function readIconColor(){
+  var colors=["#dddddd","#ffd2b0","#ff6757","#b1cfe5","#aed1b3"];
+  var xhr=new XMLHttpRequest();
+  xhr.onreadystatechange=function(){
+   if(xhr.readyState!==XMLHttpRequest.DONE)return;
+   var m=/^\s*COL\s*=\s*([0-4])\s*$/m.exec(xhr.responseText||"");
+   if(!m)return;
+   entry.iconColor=colors[parseInt(m[1],10)];
+   entry.iconColorLoaded=true;
+   entry.syncLanguageIconTints();
+  };
+  xhr.open("GET","file:///contents/CFW/settings.txt");
+  xhr.send();
+ }
+ function findLanguageIconTint(parent,target){
+  var c=parent.children||[];
+  for(var i=0;i<c.length;i++){var x=c[i];if(x && x.objectName==="ZX300LanguageIconTint" && x.target===target)return x;}
+  return null;
+ }
+ function syncLanguageIconTints(){
+  if(!swipe)return;
+  var q=[swipe],n=0;
+  while(q.length && n<14000){
+   var p=q.shift();n++;
+   var ip=p.iconPath!==undefined?String(p.iconPath):"";
+   if(ip.indexOf("/assets/images/language_study/btn_language_library_filter_")>=0 && p.parent){
+    var o=findLanguageIconTint(p.parent,p);
+    if(!o){try{o=languageIconTintComponent.createObject(p.parent,{target:p,tintColor:entry.iconColor});}catch(e){}}
+    if(o)o.tintColor=entry.iconColor;
+   }
+   var c=p.children||[];
+   for(var i=0;i<c.length;i++)q.push(c[i]);
+  }
+ }
+ Component { id: languageIconTintComponent
+  Item { id: languageIconTintRoot; objectName:"ZX300LanguageIconTint"
+   property Item target:null
+   property color tintColor:"#dddddd"
+   x: target ? target.x : 0
+   y: target ? target.y : 0
+   width: target ? target.width : 0
+   height: target ? target.height : 0
+   z: target ? target.z + 1 : 1
+   visible: target ? target.visible : false
+   ColorOverlay { anchors.fill: parent; source: languageIconTintRoot.target; color: languageIconTintRoot.tintColor }
+  }
+ }
+ Component.onCompleted: readIconColor()
+ Timer {interval:3000;repeat:true;running:!entry.iconColorLoaded;onTriggered:entry.readIconColor()}
+ Timer {interval:2000;repeat:true;running:true;onTriggered:entry.syncLanguageIconTints()}
  Timer {interval:1500;running:homeItem===null;repeat:true;onTriggered:refresh()}
  Timer {interval:1000;repeat:true;running:entry.homeItem!==null && entry.visible;onTriggered:entry.hideNativeLanguage(entry.homeItem)}
  // Sony's own Language Study button image and click target, now in slot three.
