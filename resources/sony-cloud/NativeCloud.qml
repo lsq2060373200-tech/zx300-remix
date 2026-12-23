@@ -1470,7 +1470,10 @@ Rectangle {
   // polling and decode dimensions stay unchanged during a long press.
   parent:app.coverMode?fullJacketSlot:coverPosition
   z:-1 // Reparenting back must keep the wash above the image.
-  opacity:status===Image.Ready?(app.coverMode?1:coverPosition.jacketOpacity):0
+  // Do not reveal the jacket until the lower wash layer is also ready. In
+  // cover mode the wash is intentionally inactive, so only the image state
+  // controls the full-screen view.
+  opacity:(status===Image.Ready&&(app.coverMode||albumWashLoader.ready))?(app.coverMode?1:coverPosition.jacketOpacity):0
   x:app.coverMode?0:34*(1-playerReveal);y:app.coverMode?0:capsuleOriginY*(1-playerReveal)
   transformOrigin:Item.TopLeft;scale:app.coverMode?1:52/480+(1-52/480)*playerReveal
   visible:app.boundedArtwork&&!app.analysisOpen
@@ -1509,16 +1512,21 @@ Rectangle {
  // Keep the same y=300..480 crossfade as the original Canvas below. Sample
  // the one pressure-checked cover, without loading a second JPEG, allocating
  // a full-size Canvas or reading pixels back into the UI thread.
- Loader {objectName:"CloudAlbumWash";active:!app.coverMode&&catalogCover.pressure<2&&catalogCover.visible
-  // Pre-create and compile the wash while the cover is still loading. Keep it
-  // hidden until the cover is ready so the lower player area appears with the
-  // jacket instead of one network/decode cycle later.
-  opacity:catalogCover.status===Image.Ready?1:0
+ Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible
+  // Pre-create and compile the wash while the cover is still loading. The
+  // jacket and the lower player area are revealed only after both the image
+  // and this layer are ready, instead of the wash arriving a frame or more
+  // after the jacket. Keep the shader path independent of memory pressure:
+  // its source is only a 16x16 texture, while the jacket itself is capped.
+  property bool ready:item?item.ready:false
+  opacity:(catalogCover.status===Image.Ready&&albumWashLoader.ready)?1:0
   x:catalogCover.x;y:catalogCover.y+300*catalogCover.scale
   width:480;height:540;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
    Item {id:albumWash
     property bool useShader:Qt.platform.os==="linux"
+    property bool shaderReady:false
+    property bool ready:!useShader||shaderReady
     ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
      opacity:albumWash.useShader?1:coverPosition.jacketOpacity
      y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
@@ -1530,9 +1538,10 @@ Rectangle {
      sourceComponent:Component {
       ShaderEffect {id:albumShader;objectName:"CloudAlbumShader"
        property variant albumTex:albumTexture
-       onStatusChanged:if(status===ShaderEffect.Error)shaderFallback.restart()
+       onStatusChanged:{if(status===ShaderEffect.Compiled)albumWash.shaderReady=true;else if(status===ShaderEffect.Error)shaderFallback.restart()}
+       Component.onCompleted:if(status===ShaderEffect.Compiled)albumWash.shaderReady=true
        Timer {id:shaderFallback;interval:1;onTriggered:albumWash.useShader=false}
-       Timer {running:true;interval:1000;onTriggered:if(albumShader.status!==ShaderEffect.Compiled)albumWash.useShader=false}
+       Timer {running:true;interval:1000;onTriggered:{if(albumShader.status===ShaderEffect.Compiled)albumWash.shaderReady=true;else albumWash.useShader=false}}
        fragmentShader:
         "varying highp vec2 qt_TexCoord0; uniform lowp float qt_Opacity; uniform sampler2D albumTex;"+
         "mediump vec4 sampleTint(mediump vec2 p){"+

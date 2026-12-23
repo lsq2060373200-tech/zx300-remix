@@ -118,8 +118,8 @@ Item {
    },2200);
    wait(90);checkFade();checkLyricBlend();
    if(wash.item.useShader){wash.item.useShader=false;wait(90);checkFade();checkLyricBlend();}
-   health={pressure:2};cover.checkHealth();tryCompare(wash,"active",false);
-   tryVerify(function(){return !find("CloudAlbumPalette");});compare(line.text,"A");
+   health={pressure:2};cover.checkHealth();tryCompare(wash,"active",true);
+   compare(line.text,"A");
    show(3999,89,"",true);compare(line.text,"");compare(line.cues,null);
    show(3999,90,"[00:01.00]缓存歌词",true);compare(line.text,"缓存歌词");
    health={pressure:1};cover.checkHealth();tryCompare(wash,"active",true);
