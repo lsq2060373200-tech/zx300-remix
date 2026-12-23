@@ -153,6 +153,14 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
   - `/system/etc/.mod/HgrmMediaPlayerApp_n`
 - 应用补丁后保持 `hgrm-bridge-launch.sh` 中的 `QML_XHR_ALLOW_FILE_READ=1`，重启后核对电量文字与 bridge 状态。`_np` 变体当前不参与参考配置。
 
+### 可选：有声读物与逐曲续播
+
+- 当前参考机已安装并在设备侧验证；见 [有声读物与逐曲续播](docs/AUDIOBOOKS.md)。该功能**不在 core 或上面的 overlay 表内**。
+- 它会启用隐藏的 Language Study，顶部增加有声读物入口，并把顶部四个图标排为 `DAC → BT 接收器 → 有声读物 → 网易云`；逐曲续播仅作用于 Language Study 播放器，不影响普通音乐。
+- 不要直接刷上游项目的 UPG；上游针对原厂 2.02 并会校验整文件哈希。备份、3.02 字节、qm、resume 库和回退步骤见文档。
+- 有声读物页内的分类图标颜色跟随 Walkman One 的 `COL`（`/contents/CFW/settings.txt`）；当前 `COL=2` 对应 `#FF6757`。顶部入口图标保持默认白色。修改后重启，并保留 `QML_XHR_ALLOW_FILE_READ=1`。
+- 如安装 resume 模块，检查 `/contents/audiobook-resume/log.txt` 的 `module version 2 started`、`healthy` 和实际续播日志。
+
 ### 6. 重启与验证
 
 写入成功后确认 `/system` 恢复只读、文件哈希正确，再按用户授权正常重启。重启后至少检查：

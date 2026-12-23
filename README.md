@@ -19,18 +19,19 @@
 - **无 Wampy 安装路径（设计提案，尚未实现）**：参考 `wlkmnstudio` 的 Python 自动获取 ADB 方式，提议先覆盖已 root 的 Remix B 路线，再研究已 root Walkman One 的无 Wampy 首装；原厂未 root 机仍不能只靠自动获取 ADB 完成首装。讨论见 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)。
 - **主界面电量百分比（可选 app patch）**：使用 [库存状态栏电量补丁](docs/STOCK_BATTERY.md) 从目标设备/已校验备份的库存 `HgrmMediaPlayerApp` 生成补丁版，覆盖主 app、`HgrmMediaPlayerApp_vendor` 和 `/system/etc/.mod/HgrmMediaPlayerApp_n`。补丁保留原版电池图，左侧显示纯白 `NN%`；启动脚本需保留 `QML_XHR_ALLOW_FILE_READ=1`。它不在 core 或 B 路线 overlay 表中，不使用 Patchman。
 - **近期网易云功能**：直接源、专辑搜索、DSD 扫描和本地 DSD 标签已包含在当前 `sony-cloud-body.js`、`cloud-music` 和 bridge/配套代码中；按 [AI 更新指南](Agent_Install_Gudie.md) 重建并覆盖对应产物即可，没有单独的安装包。
+- **有声读物与逐曲续播（可选，设备侧）**：在参考机启用隐藏的 Language Study，顶部四个图标排为 `DAC → BT 接收器 → 有声读物 → 网易云`；有声读物页面内的分类图标颜色跟随 Walkman One `COL`，并为 Language Study 播放器提供逐曲续播。安装、备份、字节和回退见 [有声读物与逐曲续播](docs/AUDIOBOOKS.md)；不在 core 或 B 路线 overlay 中。
 - **源码首装与最终清理（已实现，待完整真机验收）**：按 [源码首装](docs/FIRST_INSTALL.md) 先经匹配的 Wampy 引导开启 root ADB，再安装 core、`verify`，最后用 `finalize` 切换到 Remix-only boot、库存 qeglfs 和 probe 基础层并移除 Wampy payload。完成基础层后，按 [当前配置安装资料](docs/CURRENT_INSTALL.md) 补齐 bridge/WiFi 等当前参考组件。需要独立备份和明确授权；不要对已装 Remix 的机器重复首装。
 
 使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne`、[AI 更新指南](Agent_Install_Gudie.md) 和 [当前配置安装资料](docs/CURRENT_INSTALL.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
 
-[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [核心包补档](docs/CORE_PACKAGE_0.4.0.md) · [库存状态栏电量补丁](docs/STOCK_BATTERY.md) · [无 Wampy 提案](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [旧本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
+[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [核心包补档](docs/CORE_PACKAGE_0.4.0.md) · [库存状态栏电量补丁](docs/STOCK_BATTERY.md) · [有声读物与逐曲续播](docs/AUDIOBOOKS.md) · [无 Wampy 提案](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [旧本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
 ## 当前配置的主要功能
 
 | 模块 | 当前内容 |
 | --- | --- |
 | 启动与注入 | 参考机使用 Remix 自有 init 启动（最终系统无 Wampy）；qeglfs 为库存库，QML 注入由 Remix probe 完成；bridge + probe 由 `hgrm-bridge-launch.sh` 预载；探针为子进程清除 `LD_PRELOAD`；开机动画由 Sony 应用自然停止 |
-| Sony 原生界面 | 首页仅构建网易云入口（参考配置无 wiliwili 入口）；入口只显示图标；播放页底部按钮居中并调整顺序；状态栏保留原版电池图标，在其左侧用纯白文字显示 `NN%` 电量（不使用 Patchman、不替换原版电池图） |
+| Sony 原生界面 | 首页构建网易云入口（参考配置无 wiliwili 入口）；可选有声读物另见 [有声读物与逐曲续播](docs/AUDIOBOOKS.md)，其页面内分类图标跟随 Walkman One `COL`；入口只显示图标；播放页底部按钮居中并调整顺序；状态栏保留原版电池图标，在其左侧用纯白文字显示 `NN%` 电量（不使用 Patchman、不替换原版电池图） |
 | 网易云音乐 | 每日推荐、歌曲/专辑搜索、二维码登录与会话保存、收藏、串流播放、离线缓存与清理；专辑艺术家/年份/曲目总数/光盘总数标签、双语 LRC 与实时翻译（下载 LRC 使用 UTF-8 和两位时间戳）；下载音频内嵌封面，不再写独立封面 JPG；专辑元数据缓存、下载进度、本地音乐标签读取，本地音乐浏览器支持 MP3/FLAC/WAV/AIFF/DSF/DFF/M4A/AAC/WMA，读取常见标签/时长并提取内嵌或目录封面；收藏专辑与每日推荐/歌单/搜索等实时列表封面使用 240px 缩略图；支持关闭下一首预缓存；暂停播放时冻结当前流并停止自动缓存；批量下载复用已验证的完整流；操作请求串行排队 |
 | 播放 / 音效 | `libzx300_player_bridge.so` 在 `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；音效页使用库存 `EffectCtrlDmp` 的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl、直接源（Source Direct）；直接源计入网易云独立音效配置，开启时绕过全部 DSP，其他音效开关会关闭直接源；当前为 VPT-free。`network/cloud-player` 是 bridge 协议 helper；旧 `cloud-player.pcm`/`r20-worker` 回退不在当前参考配置中，源码仍保留可选实现 |
 | 曲库刷新 | `sony-db-scan` 在线刷新 Sony MediaStore 曲库，不重启服务框架 |

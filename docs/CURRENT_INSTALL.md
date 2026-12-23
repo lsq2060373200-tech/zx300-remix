@@ -58,6 +58,8 @@
 
 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
 
+可选的有声读物功能（隐藏 Language Study、顶部图标排序、有声读物页内分类图标的 `COL` 配色、逐曲续播）见 [有声读物与逐曲续播](AUDIOBOOKS.md)。它同样不在 core/overlay 表内，当前只在参考机验证；普通音乐不参与逐曲续播。
+
 ## WiFi 补充材料
 
 当前参考机的 WiFi 使用 [Cinder](https://github.com/superwilso/Cinder) 的 NW-A50 模块及用户态工具（按该项目的来源与许可说明使用匹配 release）。它们不随本仓库分发，需要用户自行取得；本项目提供 `start-wifi.sh`、`wifictl.sh` 和 QML/服务端网络接口。
