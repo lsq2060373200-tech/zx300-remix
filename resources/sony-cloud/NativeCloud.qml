@@ -1503,9 +1503,35 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
+  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.boundedArtwork&&app.mediaPage;property string sampled:"";property int retries:0
+   Timer {id:tintRetry;interval:300;repeat:false;onTriggered:{artTintSampler.sampled="";artTintSampler.requestPaint();}}
+   onVisibleChanged:{if(visible){retries=0;sampled="";if(artTintImage.status===Image.Ready)tintRetry.restart();}}
+   onPaint:{
+    if(!visible||artTintImage.status!==Image.Ready)return;
+    var key=String(artTintImage.source);if(!key||sampled===key)return;
+    var c=app.paintContext(artTintSampler);if(!c)return;
+    c.reset();c.clearRect(0,0,16,16);c.drawImage(artTintImage,0,0,16,16);
+    var pixels=c.getImageData(0,0,16,16).data;
+    var any=false;for(var i=3;i<pixels.length;i+=4){if(pixels[i]){any=true;break;}}
+    if(!any){if(retries<10){retries++;tintRetry.restart();}return;}
+    var buckets={},best=null;
+    for(var py=1;py<16;py+=2)for(var px=1;px<16;px+=2){
+     var at=(py*16+px)*4,r=pixels[at],g=pixels[at+1],b=pixels[at+2],high=Math.max(r,g,b),low=Math.min(r,g,b);
+     if(high-low<35||high<55)continue;
+     var bucketKey=Math.floor(r/48)*36+Math.floor(g/48)*6+Math.floor(b/48),bucket=buckets[bucketKey]||{n:0,r:0,g:0,b:0};
+     bucket.n++;bucket.r+=r;bucket.g+=g;bucket.b+=b;buckets[bucketKey]=bucket;
+     if(!best||bucket.n>best.n)best=bucket;
+    }
+    if(!best){if(retries<8){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
+    app.mediaTint=Qt.rgba(best.r/best.n/255*0.8,best.g/best.n/255*0.8,best.b/best.n/255*0.8,1);
+    sampled=key;retries=0;
+   }
+   Image {id:artTintImage;anchors.fill:parent;source:artTintSampler.visible?app.art(app.song.id):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.Stretch;onStatusChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}onSourceChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}}
+  }
+  Rectangle {anchors.fill:parent;color:mediaPage?app.playerBase:app.baseInk}
   Image {id:atmosphere;anchors.fill:parent;source:visible?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
-  Rectangle {anchors.fill:parent;color:app.boundedArtwork?app.playerBase:mediaTint;opacity:mediaPage?(app.boundedArtwork?0.55:0.72):0}
+  Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage?0.72:0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
  // Fade the artwork alone. Qt applies parent opacity to each child, so
@@ -1575,7 +1601,7 @@ Rectangle {
     property bool useShader:Qt.platform.os==="linux"
     property bool shaderReady:false
     property bool ready:!useShader||shaderReady
-    ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
+    ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:false
      opacity:albumWash.useShader?1:coverPosition.jacketOpacity
      y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
      sourceRect:Qt.rect(0,0,480,480)
@@ -1610,16 +1636,15 @@ Rectangle {
       }
      }
     }
-    // On software renderers stretch the same 16x16 palette texture over the
-    // player background so the lower area still gets a colour blur. Keep the
-    // shade below the join so there is no dark band followed by a rebound.
-    Rectangle {objectName:"CloudAlbumShade";anchors.fill:parent;visible:!albumWash.useShader
+    // On software renderers fade the jacket into the same dominant colour used
+    // by the local-player background, then keep the lower area a pure tint.
+    Rectangle {objectName:"CloudAlbumTintFade";visible:!albumWash.useShader;y:0;width:480;height:180;opacity:coverPosition.jacketOpacity
      gradient:Gradient {
       GradientStop {position:0;color:"transparent"}
-      GradientStop {position:1/3;color:"#a0000000"}
-      GradientStop {position:1;color:"#a0000000"}
+      GradientStop {position:1;color:app.mediaTint}
      }
     }
+    Rectangle {objectName:"CloudAlbumTint";visible:!albumWash.useShader;y:180;width:480;height:360;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
    }
   }
  }

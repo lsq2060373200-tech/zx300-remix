@@ -46,16 +46,16 @@ Item {
   function init(){
    holdHealth=false;healthReads=[];health={pressure:0,dark:false};
    app.visible=true;app.api="";app.history=[];app.page="home";app.listing="";
-   app.pending=false;app.seen=-1;app.cacheFetchPending=false;app.cachePrompt=null;
+   app.pending=false;app.seen=-1;app.cacheFetchPending=false;app.cachePrompt=null;app.mediaTint="#454545";
    app.thumbnailSeen=-1;app.thumbnailVersions={};app.imageRetries={};app.imageRetryQueue=[];
    app.thumbnailPending=false;app.thumbnailTried={};app.sessionData={active:true,player:{volume:30},network:"disconnected",queue:[]};
    app.rows=[];app.load("cached","已缓存音乐");compare(command,"cached");compare(arg,"0");
    command="";arg="";body={};reads=[];downloads=[];answer=202;
   }
   function cleanup(){app.api="";app.visible=false;}
-  // The desktop software backend uses the 16x16 palette texture below the
-  // jacket. Exercise its opaque endpoint even when the legacy fragment shader
-  // is unavailable.
+  // The desktop software backend fades the jacket into the sampled dominant
+  // cover colour. Exercise its opaque endpoint even when the legacy fragment
+  // shader is unavailable.
   Component {id:opaqueTint;Rectangle {x:0;y:176;width:480;height:10;color:"#685644"}}
   function checkLyricBlend(){
    app.openLyrics();tryVerify(function(){return !app.lyricAnimating;},1200);
@@ -116,6 +116,7 @@ Item {
     var shader=find("CloudAlbumShader");
     return !wash.item.useShader||(shader&&shader.status===ShaderEffect.Compiled);
    },2200);
+   tryVerify(function(){return String(app.mediaTint).toLowerCase()!=="#454545";},2000);
    wait(90);checkFade();checkLyricBlend();
    if(wash.item.useShader){wash.item.useShader=false;wait(90);checkFade();checkLyricBlend();}
    health={pressure:2};cover.checkHealth();tryCompare(wash,"active",true);
