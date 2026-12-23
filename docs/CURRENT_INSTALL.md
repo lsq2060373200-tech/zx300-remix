@@ -29,7 +29,7 @@
 ## 支持的起点
 
 1. **已有当前 B 路线基线的设备**：按 [AI 更新指南](../Agent_Install_Gudie.md) 做 overlay 更新；这是当前参考机上已验证的路径。
-2. **Walkman One / Wampy 基础设备**：先按 [源码首装](FIRST_INSTALL.md) 使用 Wampy 开启 root ADB、`first_install`、`verify`、`finalize`，得到 Remix init + 库存 qeglfs + probe 基础层；之后按本页和 [AI 更新指南](../Agent_Install_Gudie.md) 安装 bridge、当前脚本和 WiFi 组件。
+2. **Walkman One / Wampy 基础设备**：先按 [源码首装](FIRST_INSTALL.md) 使用 Wampy 开启 root ADB、`first_install`、`verify`、`finalize`，得到 Remix init + 库存 qeglfs + probe 基础层（可使用的 core 包见 [核心包补档](CORE_PACKAGE_0.4.0.md)）；之后按本页和 [AI 更新指南](../Agent_Install_Gudie.md) 安装 bridge、当前脚本和 WiFi 组件。
 3. 其他机型、其他固件、没有匹配基线或存在未完成事务的设备：停止，不要套用本页。
 
 源码首装 + finalize 解决的是启动/probe 基础层；**当前源码核心包尚未自动包含 bridge 协议 helper、bridge 库、`hgrm-bridge-launch.sh`、WiFi 控制/启动脚本和 Cinder WiFi 模块**。当前参考机是分段验证后手动合并的；从原厂一路到 bridge/WiFi 的单事务首装尚未完成真机验收。
@@ -87,4 +87,4 @@ start-wifi.sh
 - 不要发布 Sony 私有库、个人 WiFi 配置、账号、Cookie、配对状态或设备备份。
 - 本配置不包含 wiliwili；上游源码仍保留，但不在当前参考构建/验证范围内。
 
-相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)
+相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [核心包补档](CORE_PACKAGE_0.4.0.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)

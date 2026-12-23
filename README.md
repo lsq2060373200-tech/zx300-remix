@@ -13,11 +13,12 @@
 ### 安装路径
 
 - **已有当前 B 路线基线的 overlay 更新（已真机验证）**：按 [AI 更新指南](Agent_Install_Gudie.md) 备份、只读核对并仅写入指南表格中的文件；不运行首装事务，不修改 boot/qeglfs。指南包含当前 bridge、probe、入口脚本和 `HgrmMediaPlayerApp.appcfg` 的必要更新。
+- **Windows/源码首装需要的 core 包（补档）**：上游 `v0.4.0` core 附件已失效，现使用 [补档 `zx300-remix-core-0.4.0.zip`](https://github.com/lsq2060373200-tech/zx300-remix/releases/download/v0.4.0-core.20261223/zx300-remix-core-0.4.0.zip)（SHA-256 `8fd661ba0c993cb82e84fa01964ec97f75a262eacf4b8fc8c0aa41df5071fb05`）。用法和旧 EXE 限制见 [核心包补档](docs/CORE_PACKAGE_0.4.0.md)。这补的是安装器所需 core，不代表整机首装已经真机验收。
 - **源码首装与最终清理（已实现，待完整真机验收）**：按 [源码首装](docs/FIRST_INSTALL.md) 先经匹配的 Wampy 引导开启 root ADB，再安装 core、`verify`，最后用 `finalize` 切换到 Remix-only boot、库存 qeglfs 和 probe 基础层并移除 Wampy payload。完成基础层后，按 [当前配置安装资料](docs/CURRENT_INSTALL.md) 补齐 bridge/WiFi 等当前参考组件。需要独立备份和明确授权；不要对已装 Remix 的机器重复首装。
 
 使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix`、[AI 更新指南](Agent_Install_Gudie.md) 和 [当前配置安装资料](docs/CURRENT_INSTALL.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
 
-[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
+[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [核心包补档](docs/CORE_PACKAGE_0.4.0.md) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
 ## 当前配置的主要功能
 

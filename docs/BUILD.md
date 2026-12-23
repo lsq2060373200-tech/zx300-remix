@@ -59,7 +59,7 @@ Sony 的 libMali_linux.so、音频服务、平台插件和设备接口从用户�
 
 ## 从当前提交构建首装核心包
 
-`scripts/package_first_install.py` 写入的 `version` 可能仍为 `0.4.0`。本次源码修订由 `source_commit` 标识。不要从历史 Release 补取同名核心包。
+`scripts/package_first_install.py` 写入的 `version` 可能仍为 `0.4.0`。本次源码修订由 `source_commit` 标识。上游 `v0.4.0` Release 的 core 附件已失效；需要现成 core 时使用 [核心包补档](CORE_PACKAGE_0.4.0.md)，不要从其他历史 Release 或旧 EXE 内置地址补取同名核心包。
 
 先用 `scripts/build_first_install_native.sh` 重建 native，再分别执行 `tools/build_pan_client.sh` 和 `ZX300_PAN_AUDIO=1 tools/build_pan_client.sh`，生成普通 PAN 和 PAN+A2DP 两个客户端。打包时必须通过 `--pan-client`、`--pan-audio` 显式传入本次产物，避免遗漏耳机共存功能。`--native` 指向本次 native 目录，`--build-workspace` 指向含锁定依赖和既有 AstraPod/wiliwili 构建产物的工作区。
 

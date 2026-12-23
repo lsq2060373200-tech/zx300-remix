@@ -2,6 +2,8 @@
 
 **这是 `lsq2060373200-tech/zx300-remix` 的当前配置 fork，不是上游官方发行版。** 本指南用于**已有当前 B 路线基线的设备**做 overlay 更新：Remix 自有 init、库存 `libqeglfs.so` + Remix 探针、Wampy-free 运行时、`PlayerService` bridge、VPT-free。原厂机、仍由 Wampy/旧 qeglfs 启动的设备、其他机型/固件或状态不明的设备必须停下；完整源码首装流程见 [源码首装](docs/FIRST_INSTALL.md)，当前配置的组件/构建说明见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
 
+> **需要源码首装时**：Windows/源码安装器原先固定使用的上游 `v0.4.0` core 附件已失效。当前 fork 的 [0.4.0 核心包补档](docs/CORE_PACKAGE_0.4.0.md) 提供可校验的 `zx300-remix-core-0.4.0.zip` 和 `prepare` 参数；按 [源码首装](docs/FIRST_INSTALL.md) 使用。本页的 overlay 步骤仍不适用于原厂/Wampy 首装。
+
 ## 参考设备与范围
 
 - 设备：NW-ZX300A，Walkman One 01.10（`/proc/cmdline` 中模型 ID `0x21000008`），root ADB。
