@@ -139,7 +139,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
   `command: /system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`；保留 `name`、`type`、`hidden` 等字段，并保留备份。
 - 不替换 `/system/vendor/sony/plugins/platforms/libqeglfs.so`、`/init.rc` 或 boot 镜像。缺少 Wampy-free init/stock qeglfs/probe 基线时，本表格不适用；先走 [源码首装](docs/FIRST_INSTALL.md)。
 - 若设备还没有 bridge 所需的 Sony 私有库或设备库不匹配，停止并报告；不要从其他设备借用。
-- 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签）由第 4 节重建的 `sony-cloud-body.js`、`cloud-music` 和 bridge/配套代码提供；按本节覆盖即可，没有单独的安装器。
+- 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词）由同一次构建的 `sony-cloud-body.js`、`cloud-music`、`launcher` 和 bridge/配套代码提供；按本节成组覆盖即可，没有单独的安装器。本地歌词依赖同一批 QML、launcher 和 `cloud-music`，只替换其中一件时会缺少 `lyricPending` 状态或本地歌词任务。
 
 ### 可选：主界面电量百分比
 
