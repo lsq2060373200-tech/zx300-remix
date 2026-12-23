@@ -1,8 +1,10 @@
-# zx300-remix（Walkman One 当前配置 fork）
+# ZX300 Remix（Walkman One 当前配置 fork）
 
 这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐、网络连接（WiFi / 蓝牙 PAN）、AstraPod / Rockbox 播放体验。**本 fork 不是上游官方发行版，也不是一键原厂机首装包。**
 
-本仓库地址：`https://github.com/lsq2060373200-tech/zx300-remix`。
+> 最近状态（2026-12-23）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。
+
+本仓库地址：`https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne`（旧的 `zx300-remix` 路径会重定向到当前仓库）。
 
 ## 当前配置与安装范围
 
@@ -13,19 +15,20 @@
 ### 安装路径
 
 - **已有当前 B 路线基线的 overlay 更新（已真机验证）**：按 [AI 更新指南](Agent_Install_Gudie.md) 备份、只读核对并仅写入指南表格中的文件；不运行首装事务，不修改 boot/qeglfs。指南包含当前 bridge、probe、入口脚本和 `HgrmMediaPlayerApp.appcfg` 的必要更新。
-- **Windows/源码首装需要的 core 包（补档）**：上游 `v0.4.0` core 附件已失效，现使用 [补档 `zx300-remix-core-0.4.0.zip`](https://github.com/lsq2060373200-tech/zx300-remix/releases/download/v0.4.0-core.20261223/zx300-remix-core-0.4.0.zip)（SHA-256 `8fd661ba0c993cb82e84fa01964ec97f75a262eacf4b8fc8c0aa41df5071fb05`）。用法和旧 EXE 限制见 [核心包补档](docs/CORE_PACKAGE_0.4.0.md)。这补的是安装器所需 core，不代表整机首装已经真机验收。
+- **Windows/源码首装需要的 core 包（补档）**：上游 `v0.4.0` core 附件已失效，现使用 [补档 `zx300-remix-core-0.4.0.zip`](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/releases/download/v0.4.0-core.20261223/zx300-remix-core-0.4.0.zip)（SHA-256 `8fd661ba0c993cb82e84fa01964ec97f75a262eacf4b8fc8c0aa41df5071fb05`）。用法和旧 EXE 限制见 [核心包补档](docs/CORE_PACKAGE_0.4.0.md)。这补的是安装器所需 core，不代表整机首装已经真机验收。
+- **无 Wampy 安装路径（设计提案，尚未实现）**：参考 `wlkmnstudio` 的 Python 自动获取 ADB 方式，提议先覆盖已 root 的 Remix B 路线，再研究已 root Walkman One 的无 Wampy 首装；原厂未 root 机仍不能只靠自动获取 ADB 完成首装。讨论见 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)。
 - **源码首装与最终清理（已实现，待完整真机验收）**：按 [源码首装](docs/FIRST_INSTALL.md) 先经匹配的 Wampy 引导开启 root ADB，再安装 core、`verify`，最后用 `finalize` 切换到 Remix-only boot、库存 qeglfs 和 probe 基础层并移除 Wampy payload。完成基础层后，按 [当前配置安装资料](docs/CURRENT_INSTALL.md) 补齐 bridge/WiFi 等当前参考组件。需要独立备份和明确授权；不要对已装 Remix 的机器重复首装。
 
-使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix`、[AI 更新指南](Agent_Install_Gudie.md) 和 [当前配置安装资料](docs/CURRENT_INSTALL.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
+使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne`、[AI 更新指南](Agent_Install_Gudie.md) 和 [当前配置安装资料](docs/CURRENT_INSTALL.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
 
-[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [核心包补档](docs/CORE_PACKAGE_0.4.0.md) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
+[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [核心包补档](docs/CORE_PACKAGE_0.4.0.md) · [无 Wampy 提案](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
 ## 当前配置的主要功能
 
 | 模块 | 当前内容 |
 | --- | --- |
 | 启动与注入 | 参考机使用 Remix 自有 init 启动（最终系统无 Wampy）；qeglfs 为库存库，QML 注入由 Remix probe 完成；bridge + probe 由 `hgrm-bridge-launch.sh` 预载；探针为子进程清除 `LD_PRELOAD`；开机动画由 Sony 应用自然停止 |
-| Sony 原生界面 | 首页仅构建网易云入口（参考配置无 wiliwili 入口）；入口只显示图标；播放页底部按钮居中并调整顺序 |
+| Sony 原生界面 | 首页仅构建网易云入口（参考配置无 wiliwili 入口）；入口只显示图标；播放页底部按钮居中并调整顺序；状态栏保留原版电池图标，在其左侧用纯白文字显示 `NN%` 电量（不使用 Patchman、不替换原版电池图） |
 | 网易云音乐 | 每日推荐、歌曲/专辑搜索、二维码登录与会话保存、收藏、串流播放、离线缓存与清理；专辑艺术家/年份/曲目总数/光盘总数标签、双语 LRC 与实时翻译（下载 LRC 使用 UTF-8 和两位时间戳）；下载音频内嵌封面，不再写独立封面 JPG；专辑元数据缓存、下载进度、本地音乐标签读取，本地音乐浏览器支持 MP3/FLAC/WAV/AIFF/DSF/DFF/M4A/AAC/WMA，读取常见标签/时长并提取内嵌或目录封面；收藏专辑与每日推荐/歌单/搜索等实时列表封面使用 240px 缩略图；支持关闭下一首预缓存；暂停播放时冻结当前流并停止自动缓存；批量下载复用已验证的完整流；操作请求串行排队 |
 | 播放 / 音效 | `libzx300_player_bridge.so` 在 `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；音效页使用库存 `EffectCtrlDmp` 的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl、直接源（Source Direct）；直接源计入网易云独立音效配置，开启时绕过全部 DSP，其他音效开关会关闭直接源；当前为 VPT-free。`network/cloud-player` 是 bridge 协议 helper；旧 `cloud-player.pcm`/`r20-worker` 仅作本地回退，详见 PlayerService bridge 与 R25.7 文档 |
 | 曲库刷新 | `sony-db-scan` 在线刷新 Sony MediaStore 曲库，不重启服务框架 |
@@ -60,6 +63,7 @@
 
 ```sh
 python3 scripts/fetch_sources.py astrapod
+# wiliwili 不在当前参考配置中；仅上游完整构建需要
 python3 scripts/fetch_sources.py wiliwili
 python3 scripts/package_ui.py
 python3 -m unittest discover -s installer/tests -v
