@@ -8,6 +8,8 @@ A="$G/attempted"
 F="$G/failed"
 H="$G/healthy"
 L="$G/launch.log"
+# Battery percentage overlay in the stock status bar reads battery sysfs.
+export QML_XHR_ALLOW_FILE_READ=1
 if [ -d "$G" ] && [ -f "$E" ] && [ ! -f "$F" ]; then
     if [ -f "$A" ] && [ ! -f "$H" ]; then
         : > "$F"
