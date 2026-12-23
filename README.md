@@ -17,13 +17,14 @@
 
 使用 AI 时，请把 `https://github.com/lsq2060373200-tech/zx300-remix`、[AI 更新指南](Agent_Install_Gudie.md) 和 [当前配置安装资料](docs/CURRENT_INSTALL.md) 一起提供。AI 必须先读 [AGENTS.md](AGENTS.md) 和指南，核对提交、设备基线、备份和用户授权；没有匹配基线的设备必须停下，不要刷机或覆盖旧事务。
 
-[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [构建与依赖](docs/BUILD.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
+[当前配置安装资料](docs/CURRENT_INSTALL.md) · [AI 更新指南](Agent_Install_Gudie.md) · [源码首装与最终清理](docs/FIRST_INSTALL.md) · [构建与依赖](docs/BUILD.md) · [Fast Boot](docs/FAST_BOOT.md) · [架构与状态](docs/ARCHITECTURE.md) · [Remix QML probe](tools/remix_qml_probe.md) · [PlayerService bridge](tools/native-cloud/WALKMAN_PLAYER_NOTES.md) · [本地 DSEE 回退说明](tools/native-cloud/R25.7-LOCAL-DSEE.md) · [更新停滞时的只读检查](docs/UPDATE_STALLED.md)
 
 ## 当前配置的主要功能
 
 | 模块 | 当前内容 |
 | --- | --- |
 | 启动与注入 | 参考机使用 Remix 自有 init 启动（最终系统无 Wampy）；qeglfs 为库存库，QML 注入由 Remix probe 完成；bridge + probe 由 `hgrm-bridge-launch.sh` 预载；探针为子进程清除 `LD_PRELOAD`；开机动画由 Sony 应用自然停止 |
+| 快速启动 | 参考机已应用 Sony `libMediaStoreService.so` 的 Fast Boot 补丁，启动时跳过媒体数据库扫描；USB 传输后由启动脚本监视器自动触发重扫。工具与应用方法见 [Fast Boot](docs/FAST_BOOT.md) |
 | Sony 原生界面 | 首页仅构建网易云入口（参考配置无 wiliwili 入口）；入口只显示图标；播放页底部按钮居中并调整顺序 |
 | 网易云音乐 | 每日推荐、搜索、二维码登录与会话保存、收藏、串流播放、离线缓存与清理；专辑艺术家/年份/曲目总数/光盘总数标签、双语 LRC 与实时翻译（下载 LRC 使用 UTF-8 和两位时间戳）；下载音频内嵌封面，不再写独立封面 JPG；专辑元数据缓存、下载进度、本地音乐标签读取；收藏专辑与每日推荐/歌单/搜索等实时列表封面使用 240px 缩略图；支持关闭下一首预缓存；暂停播放时冻结当前流并停止自动缓存；批量下载复用已验证的完整流；操作请求串行排队 |
 | 播放 / 音效 | `libzx300_player_bridge.so` 在 `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；音效页使用库存 `EffectCtrlDmp` 的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl；当前为 VPT-free。`network/cloud-player` 是 bridge 协议 helper；旧 `cloud-player.pcm`/`r20-worker` 仅作本地回退，详见 PlayerService bridge 与 R25.7 文档 |

@@ -21,6 +21,24 @@ if test -f /data/rockbox-zx300/enabled && test ! -e /contents/ZX300_REMIX_DISABL
             i=$((i+1))
         done
     fi
+    # Fast Boot (wlkmnstudio-style media-store gate): the patched scanner
+    # skips the boot crawl unless /data/wlkmn_rescan exists. Arm the watcher
+    # only after the boot mount wait above, and only set the marker after
+    # /contents has been seen mounted and then removed for USB transfer.
+    if /system/xbin/busybox mkdir /tmp/wlkmn_scanwatch.lock 2>/dev/null; then
+        (
+            echo $$ > /tmp/wlkmn_scanwatch.pid
+            _seen=0
+            while true; do
+                if /system/xbin/busybox grep -q ' /contents ' /proc/mounts; then
+                    _seen=1
+                elif test "$_seen" = 1; then
+                    echo 1 > /data/wlkmn_rescan
+                fi
+                /system/xbin/busybox sleep 1
+            done
+        ) </dev/null >/dev/null 2>&1 &
+    fi
     /system/vendor/rockbox-zx300/launcher
     if test -f /data/rockbox-zx300/autostart &&
        test -f /system/vendor/rockbox-zx300/autostart.sh; then
