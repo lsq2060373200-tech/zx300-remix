@@ -117,7 +117,7 @@ Item {
     return !wash.item.useShader||(shader&&shader.status===ShaderEffect.Compiled);
    },2200);
    tryVerify(function(){return String(app.mediaTint).toLowerCase()!=="#454545";},2000);
-   wait(90);checkFade();checkLyricBlend();
+   wait(300);checkFade();checkLyricBlend();
    if(wash.item.useShader){wash.item.useShader=false;wait(90);checkFade();checkLyricBlend();}
    health={pressure:2};cover.checkHealth();tryCompare(wash,"active",true);
    compare(line.text,"A");

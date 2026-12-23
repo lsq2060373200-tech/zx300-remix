@@ -1503,7 +1503,7 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
-  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.boundedArtwork&&app.mediaPage;property string sampled:"";property int retries:0
+  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.boundedArtwork;property string sampled:"";property int retries:0
    Timer {id:tintRetry;interval:300;repeat:false;onTriggered:{artTintSampler.sampled="";artTintSampler.requestPaint();}}
    onVisibleChanged:{if(visible){retries=0;sampled="";if(artTintImage.status===Image.Ready)tintRetry.restart();}}
    onPaint:{
@@ -1513,7 +1513,7 @@ Rectangle {
     c.reset();c.clearRect(0,0,16,16);c.drawImage(artTintImage,0,0,16,16);
     var pixels=c.getImageData(0,0,16,16).data;
     var any=false;for(var i=3;i<pixels.length;i+=4){if(pixels[i]){any=true;break;}}
-    if(!any){if(retries<10){retries++;tintRetry.restart();}return;}
+    if(!any){if(retries<10){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
     var buckets={},best=null;
     for(var py=1;py<16;py+=2)for(var px=1;px<16;px+=2){
      var at=(py*16+px)*4,r=pixels[at],g=pixels[at+1],b=pixels[at+2],high=Math.max(r,g,b),low=Math.min(r,g,b);
@@ -1534,6 +1534,9 @@ Rectangle {
   Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage?0.72:0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
+  readonly property bool tintReady:artTintSampler.sampled!==""&&artTintSampler.sampled===app.art(song.id)
+  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||(albumWashLoader.ready&&tintReady)))?1:0
+  Behavior on reveal {NumberAnimation {duration:160;easing.type:Easing.OutCubic}}
  // Fade the artwork alone. Qt applies parent opacity to each child, so
  // fading the wash as well would leak the jacket through its last row.
  readonly property real jacketOpacity:app.page==="lyrics"?1-0.12*app.lyricReveal:1
@@ -1547,7 +1550,7 @@ Rectangle {
   // Do not reveal the jacket until the lower wash layer is also ready. In
   // cover mode the wash is intentionally inactive, so only the image state
   // controls the full-screen view.
-  opacity:(status===Image.Ready&&(app.coverMode||albumWashLoader.ready))?(app.coverMode?1:coverPosition.jacketOpacity):0
+  opacity:app.coverMode?(status===Image.Ready?1:0):coverPosition.reveal*coverPosition.jacketOpacity
   x:app.coverMode?0:34*(1-playerReveal);y:app.coverMode?0:capsuleOriginY*(1-playerReveal)
   transformOrigin:Item.TopLeft;scale:app.coverMode?1:52/480+(1-52/480)*playerReveal
   visible:app.boundedArtwork&&!app.analysisOpen
@@ -1593,7 +1596,7 @@ Rectangle {
   // after the jacket. Keep the shader path independent of memory pressure:
   // its source is only a 16x16 texture, while the jacket itself is capped.
   property bool ready:item?item.ready:false
-  opacity:(catalogCover.status===Image.Ready&&albumWashLoader.ready)?1:0
+  opacity:coverPosition.reveal
   x:catalogCover.x;y:catalogCover.y+300*catalogCover.scale
   width:480;height:540;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
@@ -1657,7 +1660,7 @@ Rectangle {
   property string artwork:art(song.id)
   property string loadedArtwork:""
   property string sampledArtwork:""
-  function refreshCover(){if(!app.canvasAttached(coverFade))return;if(artwork&&!isImageLoaded(artwork)&&!isImageLoading(artwork))loadImage(artwork);requestPaint();}
+  function refreshCover(){if(!app.canvasAttached(coverFade))return;if(!artwork){requestPaint();return;}if(isImageLoaded(artwork)){requestPaint();return;}if(!isImageLoading(artwork))loadImage(artwork);}
   onArtworkChanged:{if(available&&loadedArtwork&&loadedArtwork!==artwork)unloadImage(loadedArtwork);loadedArtwork=artwork;refreshCover();}
   onAvailableChanged:if(available)refreshCover()
   onVisibleChanged:if(visible)refreshCover()
@@ -2553,10 +2556,10 @@ Rectangle {
     }
    }
    Row {y:174;spacing:10;anchors.horizontalCenter:parent.horizontalCenter
-    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音量",symbol:"volume"},{label:"音效",symbol:"effects"},{label:"播放队列",symbol:"queue"}]
+    Repeater {model:[{label:"歌词",symbol:"lyrics"},{label:"封面浏览",symbol:"coverflow"},{label:"音效",symbol:"effects"},{label:"播放队列",symbol:"queue"}]
      Rectangle {width:72;height:48;radius:24;color:smallHit.pressed?"#30ffffff":"#0dffffff";Accessible.role:Accessible.Button;Accessible.name:modelData.label
       Loader {objectName:"CloudPlayerUtilityIcon"+index;anchors.centerIn:parent;width:28;height:28;sourceComponent:glyph;property string symbol:modelData.symbol;property color ink:"#ddffffff"}
-      MouseArea {id:smallHit;objectName:index===3?"CloudPlayerEffects":index===4?"CloudPlayerQueue":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)showVolume(player.volume);else if(index===3)go("effects","音效");else if(index===4){go("queue","播放队列");rows=sessionData.queue||[];}}}
+      MouseArea {id:smallHit;objectName:index===2?"CloudPlayerEffects":index===3?"CloudPlayerQueue":"";anchors.fill:parent;onClicked:{if(index===0)go("lyrics","歌词");else if(index===1)openFlow();else if(index===2)go("effects","音效");else if(index===3){go("queue","播放队列");rows=sessionData.queue||[];}}}
      }
     }
    }
