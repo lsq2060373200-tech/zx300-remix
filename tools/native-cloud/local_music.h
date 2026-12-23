@@ -34,6 +34,120 @@ struct local_audio_info {
     unsigned bits;
     unsigned channels;
 };
+static unsigned local_u16le(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
+static unsigned local_u16be(const unsigned char *p){return ((unsigned)p[0]<<8)|p[1];}
+static void local_info_dsf(int fd,off_t size,struct local_audio_info *out){
+    unsigned char h[80];
+    if(size<80||!tag_read_at(fd,0,h,sizeof(h))||memcmp(h,"DSD ",4))return;
+    out->sample_rate=tag_u32le(h+56);
+    out->channels=tag_u32le(h+52);
+    out->bits=tag_u32le(h+60);
+    uint64_t samples=tag_u64le(h+64);
+    if(out->sample_rate&&samples)out->duration_ms=(unsigned)((samples*1000ULL)/out->sample_rate);
+    if(out->duration_ms)out->bitrate=(unsigned)(((uint64_t)size*8000ULL)/out->duration_ms);
+}
+static unsigned local_aiff_rate(const unsigned char *p){
+    unsigned e=((unsigned)(p[0]&0x7f)<<8)|p[1];
+    uint64_t mant=tag_u64be(p+2);
+    if(e<16383+63){unsigned shift=16383+63-e;return shift>=64?0:(unsigned)(mant>>shift);}
+    unsigned shift=e-(16383+63);return shift>31?0:(unsigned)(mant<<shift);
+}
+static void local_info_aiff(int fd,off_t size,struct local_audio_info *out){
+    unsigned char h[12];
+    if(size<12||!tag_read_at(fd,0,h,sizeof(h))||memcmp(h,"FORM",4))return;
+    uint64_t file=(uint64_t)size;off_t pos=12;
+    while((uint64_t)pos+8<=file){
+        unsigned char c[8],d[18];if(!tag_read_at(fd,pos,c,8))break;
+        uint64_t n=tag_u32be(c+4);if(n>file-(uint64_t)pos-8)break;
+        if(!memcmp(c,"COMM",4)&&n>=18&&tag_read_at(fd,pos+8,d,18)){
+            out->channels=local_u16be(d);
+            uint64_t frames=tag_u32be(d+2);
+            out->bits=local_u16be(d+6);
+            out->sample_rate=local_aiff_rate(d+8);
+            if(out->sample_rate&&frames)out->duration_ms=(unsigned)((frames*1000ULL)/out->sample_rate);
+        }
+        pos+=(off_t)(8+n+(n&1));
+    }
+    if(out->duration_ms)out->bitrate=(unsigned)(((uint64_t)size*8000ULL)/out->duration_ms);
+}
+static void local_info_wav(int fd,off_t size,struct local_audio_info *out){
+    unsigned char h[12];
+    if(size<12||!tag_read_at(fd,0,h,sizeof(h))||memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4))return;
+    uint64_t file=(uint64_t)size;off_t pos=12;unsigned rate=0,byte_rate=0,channels=0,bits=0;uint64_t data=0;
+    while((uint64_t)pos+8<=file){
+        unsigned char c[8];if(!tag_read_at(fd,pos,c,8))break;
+        uint64_t n=tag_u32le(c+4);if(n>file-(uint64_t)pos-8)break;
+        if(!memcmp(c,"fmt ",4)&&n>=16){
+            unsigned char d[16];if(tag_read_at(fd,pos+8,d,16)){
+                channels=local_u16le(d+2);rate=tag_u32le(d+4);byte_rate=tag_u32le(d+8);bits=local_u16le(d+14);
+            }
+        }else if(!memcmp(c,"data",4))data=n;
+        pos+=(off_t)(8+n+(n&1));
+    }
+    out->channels=channels;out->sample_rate=rate;out->bits=bits;
+    if(data&&byte_rate)out->duration_ms=(unsigned)((data*1000ULL)/byte_rate);
+    if(byte_rate)out->bitrate=byte_rate*8;
+    else if(out->duration_ms)out->bitrate=(unsigned)(((uint64_t)size*8000ULL)/out->duration_ms);
+}
+static void local_info_dff(int fd,off_t size,struct local_audio_info *out){
+    unsigned char h[16];
+    if(size<16||!tag_read_at(fd,0,h,sizeof(h))||memcmp(h,"FRM8",4)||memcmp(h+12,"DSD ",4))return;
+    uint64_t file=(uint64_t)size;off_t pos=16;unsigned rate=0,channels=0;uint64_t data=0;
+    while((uint64_t)pos+12<=file){
+        unsigned char c[12];if(!tag_read_at(fd,pos,c,12))break;
+        uint64_t n=tag_u64be(c+4);if(n>file-(uint64_t)pos-12)break;
+        off_t body=pos+12;
+        if(!memcmp(c,"PROP",4)&&n>=4){
+            unsigned char form[4];uint64_t p=0;
+            if(tag_read_at(fd,body,form,4)&&!memcmp(form,"SND ",4))p=4;
+            while(p+12<=n){
+                unsigned char s[12];if(!tag_read_at(fd,body+(off_t)p,s,12))break;
+                uint64_t sn=tag_u64be(s+4);if(sn>n-p-12)break;
+                if(!memcmp(s,"FS  ",4)&&sn>=4){
+                    unsigned char d[4];if(tag_read_at(fd,body+(off_t)p+12,d,4))rate=tag_u32be(d);
+                }else if(!memcmp(s,"CHNL",4)&&sn>=2){
+                    unsigned char d[2];if(tag_read_at(fd,body+(off_t)p+12,d,2))channels=local_u16be(d);
+                }
+                p+=12+sn+(sn&1);
+            }
+        }else if(!memcmp(c,"DSD ",4))data=n;
+        pos=body+(off_t)n+(off_t)(n&1);
+    }
+    if(!channels)channels=2;if(!rate)rate=2822400;
+    out->channels=channels;out->sample_rate=rate;out->bits=1;
+    if(data&&rate&&channels)out->duration_ms=(unsigned)((data*8000ULL)/(uint64_t)rate/channels);
+    if(out->duration_ms)out->bitrate=(unsigned)(((uint64_t)size*8000ULL)/out->duration_ms);
+}
+static void local_info_m4a(int fd,off_t size,struct local_audio_info *out){
+    off_t pos=0;bool found=false;
+    while(pos+8<=size){
+        struct tag_m4a_atom outer;
+        if(!tag_m4a_atom_read(fd,pos,size,&outer))break;
+        if(!memcmp(outer.type,"moov",4)){
+            off_t q=outer.body;
+            while(q+8<=outer.end){
+                struct tag_m4a_atom child;
+                if(!tag_m4a_atom_read(fd,q,outer.end,&child))break;
+                if(!memcmp(child.type,"mvhd",4)&&child.size>=28){
+                    unsigned char d[32];size_t take=child.size-8;if(take>sizeof(d))take=sizeof(d);
+                    if(tag_read_at(fd,child.body,d,take)){
+                        unsigned ver=d[0];
+                        if((ver==1&&take>=32)||(ver==0&&take>=20)){
+                            uint32_t ts=ver==1?tag_u32be(d+20):tag_u32be(d+12);
+                            uint64_t dur=ver==1?tag_u64be(d+24):tag_u32be(d+16);
+                            if(ts&&dur)out->duration_ms=(unsigned)(dur*1000ULL/ts);
+                            found=true;
+                        }
+                    }
+                }
+                q=child.end;
+            }
+        }
+        pos=outer.end;
+    }
+    if(!found)return;
+    if(out->duration_ms)out->bitrate=(unsigned)(((uint64_t)size*8000ULL)/out->duration_ms);
+}
 static bool local_audio_info_read(const char *path,off_t size,struct local_audio_info *out){
     memset(out,0,sizeof(*out));
     const char *extension_format=local_ext_format(path);
@@ -58,6 +172,11 @@ static bool local_audio_info_read(const char *path,off_t size,struct local_audio
         }
         close(fd);return true;
     }
+    if(!strcmp(extension_format,"dsf")){local_info_dsf(fd,size,out);close(fd);return true;}
+    if(!strcmp(extension_format,"dff")){local_info_dff(fd,size,out);close(fd);return true;}
+    if(!strcmp(extension_format,"wav")){local_info_wav(fd,size,out);close(fd);return true;}
+    if(!strcmp(extension_format,"aiff")){local_info_aiff(fd,size,out);close(fd);return true;}
+    if(!strcmp(extension_format,"m4a")){local_info_m4a(fd,size,out);close(fd);return true;}
     if(strcmp(extension_format,"mp3")){close(fd);return true;}
     off_t at=0;
     if(!memcmp(head,"ID3",3)){
@@ -130,8 +249,25 @@ static bool local_copy_file(const char *src,const char *dst){
     if(!ok)unlink(dst);
     return ok;
 }
-/* Prefer an explicitly supplied same-basename cover, then embedded art. The
- * generated private JPEG is what the existing /art/<id> route serves. */
+static bool local_folder_cover(const char *audio,char *out,size_t size){
+    char dir[560];const char *slash=strrchr(audio,'/');
+    if(!slash||(size_t)(slash-audio)>=sizeof(dir))return false;
+    memcpy(dir,audio,(size_t)(slash-audio));dir[slash-audio]=0;
+    DIR *d=opendir(dir);if(!d)return false;
+    static const char *names[]={"folder.jpg","folder.jpeg","folder.png","cover.jpg","cover.jpeg","cover.png"};
+    bool found=false;struct dirent *e;
+    while((e=readdir(d))&&!found){
+        if(e->d_name[0]=='.')continue;
+        for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++)if(!strcasecmp(e->d_name,names[i])){
+            found=snprintf(out,size,"%s/%s",dir,e->d_name)>0&&strlen(dir)+strlen(e->d_name)+2<size;
+            break;
+        }
+    }
+    closedir(d);return found;
+}
+/* Prefer an explicitly supplied same-basename cover, then embedded art, then
+ * an album-folder image (folder.jpg/cover.png etc.). The generated private
+ * JPEG is what the existing /art/<id> route serves. */
 static bool local_cover_install(const char *id,const char *audio){
     char dest[520],tmp[560],side[560];
     snprintf(dest,sizeof(dest),NCACHE "/%s.jpg",id);
@@ -147,6 +283,17 @@ static bool local_cover_install(const char *id,const char *audio){
     if(!ok){
         struct song_tags tags;
         ok=tag_read_audio(audio,&tags,tmp);
+        if(ok){
+            struct stat st;
+            if(lstat(tmp,&st)||!S_ISREG(st.st_mode)||st.st_size<=0){unlink(tmp);ok=false;}
+        }
+    }
+    if(!ok){
+        char folder[560];
+        if(local_folder_cover(audio,folder,sizeof(folder))){
+            unlink(tmp);
+            ok=local_copy_file(folder,tmp);
+        }
     }
     if(ok&&rename(tmp,dest))ok=false;
     if(!ok)unlink(tmp);
@@ -226,7 +373,9 @@ static void local_tracks_walk(cJSON *items,const char *dir,const char *rel,unsig
         if(!o)continue;
         cJSON_AddStringToObject(o,"id",id);
         cJSON_AddStringToObject(o,"name",*tags.title?tags.title:(*name?name:e->d_name));
-        cJSON_AddStringToObject(o,"artist",*tags.artist?tags.artist:(rel&&*rel?rel:source));
+        const char *fallback=rel&&*rel?rel:source,*leaf=strrchr(fallback,'/');
+        if(leaf)fallback=leaf+1;
+        cJSON_AddStringToObject(o,"artist",*tags.artist?tags.artist:fallback);
         if(*tags.album)cJSON_AddStringToObject(o,"album",tags.album);
         cJSON_AddNumberToObject(o,"duration",info.duration_ms);
         cJSON_AddNumberToObject(o,"bitrate",info.bitrate);
@@ -257,7 +406,7 @@ static char *native_local_tracks_build(void){
     unsigned count=0;
     const char *base=NETEASE_MUSIC_ROOT,*rel="",*source="本机";
     bool cover=true;
-    if(library_folder_sd(folder)){base=LOCAL_SD_MUSIC_ROOT;rel=folder+3;source="SD卡";cover=false;}
+    if(library_folder_sd(folder)){base=LOCAL_SD_MUSIC_ROOT;rel=folder+3;source="SD卡";}
     else if(!strncmp(folder,"i:",2))rel=folder+2;
     else if(strcmp(folder,"."))rel=folder;
     char dir[1024];

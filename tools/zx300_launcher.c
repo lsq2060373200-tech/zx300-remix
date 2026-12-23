@@ -166,7 +166,7 @@ int main(void)
             if(p==inject_child){if(WIFEXITED(status)&&!WEXITSTATUS(status))injected=inject_target;inject_child=0;}
         }
         if(listener>=0 && !child && !inject_child && !native.active && !native.player && now()>=inject_after && access("/tmp/zx300-launch-session",F_OK)!=0) {
-            pid_t sony=sony_pid();inject_after=now()+10000;
+            pid_t sony=sony_pid();inject_after=now()+2000;
 #ifdef ZX300_RUST_LITE
             sony_ui_pid=sony;
 #endif

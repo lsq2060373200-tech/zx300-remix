@@ -185,13 +185,248 @@ skip:
     }
     return have;
 }
+static bool tag_read_at(int fd,off_t at,void *dst,size_t size){
+    unsigned char *p=dst;
+    while(size){
+        ssize_t n=pread(fd,p,size,at);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)return false;
+        p+=n;at+=(off_t)n;size-=(size_t)n;
+    }
+    return true;
+}
+static uint32_t tag_u32be(const unsigned char *p){
+    return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
+}
+static uint64_t tag_u64be(const unsigned char *p){
+    return ((uint64_t)tag_u32be(p)<<32)|tag_u32be(p+4);
+}
+static uint64_t tag_u64le(const unsigned char *p){
+    return (uint64_t)tag_u32le(p)|((uint64_t)tag_u32le(p+4)<<32);
+}
+static bool tag_id3_region(int fd,off_t base,uint64_t file,struct song_tags *t,const char *cover_out){
+    if(base<0||(uint64_t)base+10>file)return false;
+    unsigned char h[10];
+    if(!tag_read_at(fd,base,h,10)||memcmp(h,"ID3",3)||h[3]<3||h[3]>4)return false;
+    unsigned len;
+    if(!tag_sync(h+6,&len)||(uint64_t)base+10+len>file)return false;
+    uint64_t end=(uint64_t)base+10+len,pos=(uint64_t)base+10;
+    bool have=false;unsigned char *best=NULL;size_t bestlen=0;
+    while(pos+10<=end){
+        unsigned char f[10];
+        if(!tag_read_at(fd,(off_t)pos,f,10)||!f[0])break;
+        unsigned size;
+        if(h[3]==4){if(!tag_sync(f+4,&size))break;}
+        else size=((unsigned)f[4]<<24)|(f[5]<<16)|(f[6]<<8)|f[7];
+        if(!size||size>end-pos-10)break;
+        if(!memcmp(f,"TIT2",4)||!memcmp(f,"TPE1",4)||!memcmp(f,"TALB",4)){
+            unsigned char buf[1024];unsigned take=size<sizeof(buf)?size:sizeof(buf);
+            if(take>1&&tag_read_at(fd,(off_t)pos+10,buf,take)){
+                int enc=buf[0];const unsigned char *text=buf+1;size_t textlen=take-1;
+                if(!memcmp(f,"TIT2",4))have|=tag_read_text(t->title,sizeof(t->title),text,textlen,enc);
+                else if(!memcmp(f,"TPE1",4))have|=tag_read_text(t->artist,sizeof(t->artist),text,textlen,enc);
+                else have|=tag_read_text(t->album,sizeof(t->album),text,textlen,enc);
+            }
+        }else if(cover_out&&!memcmp(f,"APIC",4)&&size<=8*1024*1024){
+            unsigned char *buf=malloc(size);
+            unsigned type;size_t off=0,clen=0;
+            if(buf&&tag_read_at(fd,(off_t)pos+10,buf,size)&&tag_apic(buf,size,&type,&off,&clen)){
+                if(!best){best=malloc(clen);if(best){memcpy(best,buf+off,clen);bestlen=clen;}}
+            }
+            free(buf);
+        }
+        pos+=10+size;
+    }
+    if(best){have=tag_cover_file(cover_out,best,bestlen)||have;free(best);}
+    return have;
+}
+static bool tag_read_dsf(int fd,struct song_tags *t,const char *cover_out){
+    struct stat st;unsigned char h[28];
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<28||!tag_read_at(fd,0,h,sizeof(h))||memcmp(h,"DSD ",4))return false;
+    uint64_t ptr=tag_u64le(h+20),file=(uint64_t)st.st_size;
+    if(ptr<28||ptr+10>file)return false;
+    return tag_id3_region(fd,(off_t)ptr,file,t,cover_out);
+}
+static bool tag_dff_diin(int fd,off_t start,uint64_t size,struct song_tags *t){
+    uint64_t end=(uint64_t)start+size;off_t pos=start;bool have=false;
+    while((uint64_t)pos+12<=end){
+        unsigned char c[12];if(!tag_read_at(fd,pos,c,12))break;
+        uint64_t sub=tag_u64be(c+4);
+        if(sub>end-(uint64_t)pos-12)break;
+        off_t data=pos+12;
+        if((!memcmp(c,"DITI",4)||!memcmp(c,"DIAR",4)||!memcmp(c,"DIAA",4))&&sub>4){
+            unsigned char buf[512];size_t n=(size_t)(sub-4);if(n>sizeof(buf)-1)n=sizeof(buf)-1;
+            if(tag_read_at(fd,data+4,buf,n)){
+                if(!memcmp(c,"DITI",4))have|=tag_read_text(t->title,sizeof(t->title),buf,n,3);
+                else if(!memcmp(c,"DIAR",4))have|=tag_read_text(t->artist,sizeof(t->artist),buf,n,3);
+                else have|=tag_read_text(t->album,sizeof(t->album),buf,n,3);
+            }
+        }
+        pos=data+(off_t)sub+(off_t)(sub&1);
+    }
+    return have;
+}
+static bool tag_read_dff(int fd,struct song_tags *t,const char *cover_out){
+    struct stat st;unsigned char h[16];
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<16||!tag_read_at(fd,0,h,sizeof(h))||
+       memcmp(h,"FRM8",4)||memcmp(h+12,"DSD ",4))return false;
+    uint64_t file=(uint64_t)st.st_size;off_t pos=16;bool have=false;
+    while((uint64_t)pos+12<=file){
+        unsigned char c[12];if(!tag_read_at(fd,pos,c,12))break;
+        uint64_t size=tag_u64be(c+4);
+        if(size>file-(uint64_t)pos-12)break;
+        off_t data=pos+12;
+        if(!memcmp(c,"ID3 ",4)||!memcmp(c,"id3 ",4))
+            have|=tag_id3_region(fd,data,file,t,cover_out);
+        else if(!memcmp(c,"DIIN",4))
+            have|=tag_dff_diin(fd,data,size,t);
+        pos=data+(off_t)size+(off_t)(size&1);
+    }
+    return have;
+}
+static bool tag_read_wav_tags(int fd,struct song_tags *t,const char *cover_out){
+    struct stat st;unsigned char h[12];
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<12||!tag_read_at(fd,0,h,sizeof(h))||
+       memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4))return false;
+    uint64_t file=(uint64_t)st.st_size;off_t pos=12;bool have=false;
+    while((uint64_t)pos+8<=file){
+        unsigned char c[8];if(!tag_read_at(fd,pos,c,8))break;
+        uint64_t size=tag_u32le(c+4);if(size>file-(uint64_t)pos-8)break;
+        off_t data=pos+8;
+        if(!memcmp(c,"id3 ",4)||!memcmp(c,"ID3 ",4)){
+            have|=tag_id3_region(fd,data,file,t,cover_out);
+        }else if(!memcmp(c,"LIST",4)&&size>=4){
+            unsigned char form[4];
+            if(tag_read_at(fd,data,form,4)&&!memcmp(form,"INFO",4)){
+                off_t p=data+4;uint64_t end=(uint64_t)data+size;
+                while((uint64_t)p+8<=end){
+                    unsigned char s[8];if(!tag_read_at(fd,p,s,8))break;
+                    uint64_t n=tag_u32le(s+4);if(n>end-(uint64_t)p-8)break;
+                    if(n&&n<512){
+                        unsigned char buf[512];
+                        if(tag_read_at(fd,p+8,buf,n)){
+                            if(!memcmp(s,"INAM",4)&&!*t->title)have|=tag_read_text(t->title,sizeof(t->title),buf,n,3);
+                            else if(!memcmp(s,"IART",4)&&!*t->artist)have|=tag_read_text(t->artist,sizeof(t->artist),buf,n,3);
+                            else if(!memcmp(s,"IPRD",4)&&!*t->album)have|=tag_read_text(t->album,sizeof(t->album),buf,n,3);
+                        }
+                    }
+                    p+=(off_t)(8+n+(n&1));
+                }
+            }
+        }
+        pos=data+(off_t)size+(off_t)(size&1);
+    }
+    return have;
+}
+static bool tag_read_aiff_tags(int fd,struct song_tags *t,const char *cover_out){
+    struct stat st;unsigned char h[12];
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<12||!tag_read_at(fd,0,h,sizeof(h))||
+       memcmp(h,"FORM",4)||(memcmp(h+8,"AIFF",4)&&memcmp(h+8,"AIFC",4)))return false;
+    uint64_t file=(uint64_t)st.st_size;off_t pos=12;bool have=false;
+    while((uint64_t)pos+8<=file){
+        unsigned char c[8];if(!tag_read_at(fd,pos,c,8))break;
+        uint64_t size=tag_u32be(c+4);if(size>file-(uint64_t)pos-8)break;
+        off_t data=pos+8;
+        if(!memcmp(c,"ID3 ",4)||!memcmp(c,"id3 ",4)){
+            have|=tag_id3_region(fd,data,file,t,cover_out);
+        }else if((!memcmp(c,"NAME",4)||!memcmp(c,"AUTH",4))&&size>0){
+            size_t n=(size_t)size;if(n>511)n=511;unsigned char buf[512];
+            if(tag_read_at(fd,data,buf,n)){
+                if(!memcmp(c,"NAME",4)&&!*t->title)have|=tag_read_text(t->title,sizeof(t->title),buf,n,3);
+                else if(!memcmp(c,"AUTH",4)&&!*t->artist)have|=tag_read_text(t->artist,sizeof(t->artist),buf,n,3);
+            }
+        }
+        pos=data+(off_t)size+(off_t)(size&1);
+    }
+    return have;
+}
+struct tag_m4a_atom {uint64_t size;off_t body,end;unsigned char type[4];};
+static bool tag_m4a_atom_read(int fd,off_t pos,off_t limit,struct tag_m4a_atom *a){
+    unsigned char h[16];if(pos<0||limit-pos<8||!tag_read_at(fd,pos,h,8))return false;
+    uint64_t size=tag_u32be(h);int header=8;
+    if(size==1){
+        if(limit-pos<16||!tag_read_at(fd,pos+8,h+8,8))return false;
+        size=tag_u64be(h+8);header=16;
+    }else if(size==0)size=(uint64_t)(limit-pos);
+    if(size<(uint64_t)header||size>(uint64_t)(limit-pos))return false;
+    memcpy(a->type,h+4,4);a->size=size;a->body=pos+header;a->end=pos+(off_t)size;
+    return true;
+}
+static bool tag_m4a_ilst(int fd,off_t start,off_t end,struct song_tags *t,const char *cover_out){
+    static const unsigned char names[3][4]={{0xa9,'n','a','m'},{0xa9,'A','R','T'},{0xa9,'a','l','b'}};
+    static const unsigned char cover[4]={'c','o','v','r'};
+    off_t pos=start;bool have=false;
+    while(pos+8<=end){
+        struct tag_m4a_atom item;if(!tag_m4a_atom_read(fd,pos,end,&item))break;
+        int field=-1;
+        for(int i=0;i<3;i++)if(!memcmp(item.type,names[i],4)){field=i;break;}
+        bool cov=!memcmp(item.type,cover,4);
+        if(field>=0||cov){
+            off_t q=item.body;
+            while(q+8<=item.end){
+                struct tag_m4a_atom data;if(!tag_m4a_atom_read(fd,q,item.end,&data))break;
+                if(!memcmp(data.type,"data",4)&&data.size>=16){
+                    unsigned char dh[8];if(!tag_read_at(fd,data.body,dh,8))break;
+                    unsigned dtype=tag_u32be(dh);size_t n=(size_t)(data.size-16);
+                    if(cov&&cover_out&&(dtype==13||dtype==14)&&n<=8*1024*1024){
+                        unsigned char *buf=malloc(n);
+                        if(buf&&tag_read_at(fd,data.body+8,buf,n))have=tag_cover_file(cover_out,buf,n)||have;
+                        free(buf);
+                    }else if(field>=0&&(dtype==1||dtype==2)&&n){
+                        unsigned char buf[1024];size_t take=n<sizeof(buf)?n:sizeof(buf);
+                        if(tag_read_at(fd,data.body+8,buf,take)){
+                            int enc=dtype==2?2:3;
+                            if(field==0)have|=tag_read_text(t->title,sizeof(t->title),buf,take,enc);
+                            else if(field==1)have|=tag_read_text(t->artist,sizeof(t->artist),buf,take,enc);
+                            else have|=tag_read_text(t->album,sizeof(t->album),buf,take,enc);
+                        }
+                    }
+                }
+                q=data.end;
+            }
+        }
+        pos=item.end;
+    }
+    return have;
+}
+static bool tag_m4a_scan(int fd,off_t start,off_t end,struct song_tags *t,const char *cover_out,int depth){
+    if(depth>8)return false;
+    off_t pos=start;bool have=false;
+    while(pos+8<=end){
+        struct tag_m4a_atom a;if(!tag_m4a_atom_read(fd,pos,end,&a))break;
+        if(!memcmp(a.type,"moov",4)||!memcmp(a.type,"udta",4))
+            have|=tag_m4a_scan(fd,a.body,a.end,t,cover_out,depth+1);
+        else if(!memcmp(a.type,"meta",4)&&a.body+4<=a.end)
+            have|=tag_m4a_scan(fd,a.body+4,a.end,t,cover_out,depth+1);
+        else if(!memcmp(a.type,"ilst",4))
+            have|=tag_m4a_ilst(fd,a.body,a.end,t,cover_out);
+        pos=a.end;
+    }
+    return have;
+}
+static bool tag_read_m4a(int fd,struct song_tags *t,const char *cover_out){
+    struct stat st;unsigned char h[8];
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<8||!tag_read_at(fd,0,h,8)||memcmp(h+4,"ftyp",4))return false;
+    uint64_t file=(uint64_t)st.st_size;off_t pos=0;bool have=false;
+    while((uint64_t)pos+8<=file){
+        struct tag_m4a_atom a;if(!tag_m4a_atom_read(fd,pos,(off_t)file,&a))break;
+        if(!memcmp(a.type,"moov",4))have|=tag_m4a_scan(fd,a.body,a.end,t,cover_out,0);
+        pos=a.end;
+    }
+    return have;
+}
 static bool tag_read_audio(const char *path,struct song_tags *t,const char *cover_out){
     memset(t,0,sizeof(*t));
     int fd=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
     if(fd<0)return false;
-    unsigned char magic[4];bool ok=false;
-    if(pread(fd,magic,4,0)==4){
+    unsigned char magic[12];bool ok=false;
+    if(pread(fd,magic,12,0)==12){
         if(!memcmp(magic,"fLaC",4))ok=tag_read_flac(fd,t,cover_out);
+        else if(!memcmp(magic,"DSD ",4))ok=tag_read_dsf(fd,t,cover_out);
+        else if(!memcmp(magic,"FRM8",4))ok=tag_read_dff(fd,t,cover_out);
+        else if(!memcmp(magic,"RIFF",4)&&!memcmp(magic+8,"WAVE",4))ok=tag_read_wav_tags(fd,t,cover_out);
+        else if(!memcmp(magic,"FORM",4)&&(!memcmp(magic+8,"AIFF",4)||!memcmp(magic+8,"AIFC",4)))ok=tag_read_aiff_tags(fd,t,cover_out);
+        else if(!memcmp(magic+4,"ftyp",4))ok=tag_read_m4a(fd,t,cover_out);
         else if(!memcmp(magic,"ID3",3)||(magic[0]==255&&(magic[1]&0xe6)==0xe2))ok=tag_read_mp3(fd,t,cover_out);
     }
     close(fd);return ok;
