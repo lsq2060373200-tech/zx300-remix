@@ -40,6 +40,12 @@ Rectangle {
  onSessionDataChanged: {if(sessionData&&typeof sessionData.lyricSize==="number"){var n=Math.max(28,Math.min(60,Math.round(sessionData.lyricSize)));if(n!==lyricFontSize)lyricFontSize=n;}}
  property string page: "home"
  property string pageTitle: "网易云音乐"
+ property int navEpoch: 0
+ property string pageLoadKind: ""
+ property string pageLoadPage: ""
+ property string pageLoadListing: ""
+ property int pageLoadEpoch: 0
+ property bool pageLoadAbandoned: false
  
  property int tab: 0
  property var history: []
@@ -73,7 +79,8 @@ Rectangle {
   onStopped:if(page==="lyrics"&&!lyricTransitionPending){if(lyricRefreshPending){lyricRefreshPending=false;lyricRows=lyrics;enterLyrics(false);}else updateActiveLyric();}
  }
  Component.onCompleted: {lyricReady=true;if(page==="lyrics")enterLyrics();}
- onPageChanged: {cancelCatalog();if(page!=="connection")forgetTarget=null;if(page!=="headphones"){audioScanPending=false;scanState="idle";}if(page!=="player"){capsuleMotion.stop();playerReveal=1;}if(page==="player"||page==="lyrics")ensureArt(true);if(!lyricReady)return;if(page==="lyrics")enterLyrics(true);else{lyricEntry.stop();lyricReturn.stop();lyricPageMotion.stop();lyricTransitionPending=false;lyricReveal=1;lyricEntering=false;resetLyricVisuals();if(lyricRefreshPending){lyricRefreshPending=false;lyricRows=lyrics;}updateActiveLyric();}}
+ onPageChanged: {retirePageLoadForNavigation();cancelCatalog();if(page!=="connection")forgetTarget=null;if(page!=="headphones"){audioScanPending=false;scanState="idle";}if(page!=="player"){capsuleMotion.stop();playerReveal=1;}if(page==="player"||page==="lyrics")ensureArt(true);if(!lyricReady)return;if(page==="lyrics")enterLyrics(true);else{lyricEntry.stop();lyricReturn.stop();lyricPageMotion.stop();lyricTransitionPending=false;lyricReveal=1;lyricEntering=false;resetLyricVisuals();if(lyricRefreshPending){lyricRefreshPending=false;lyricRows=lyrics;}updateActiveLyric();}}
+ onListingChanged: retirePageLoadForNavigation()
  onLyricsChanged: {lyricPreparedLine=-2;if(lyricAnimating){lyricRefreshPending=true;return;}lyricRefreshPending=false;lyricRows=lyrics;if(lyricReady){updateActiveLyric();if(page==="lyrics")enterLyrics();}}
  function resetLyricVisuals(){playerMetadata.y=0;coverPosition.y=0;playerControls.opacity=1;lyricList.y=480;lyricList.opacity=0;emptyLyrics.opacity=0;}
  function updateActiveLyric(){
@@ -897,6 +904,7 @@ Rectangle {
    opening=false;
    if(code!==202){notice="请先暂停 Sony 播放，再打开网易云音乐";return;}
    page="home";pageTitle="网易云音乐";history=[];notice="";networkReturnPending=false;
+   closePageLoad();
    resetPoll();firstStatus=true;seen=-1;lyricSeen=-1;loginPolling=false;loginState=0;
    restorePending=true;restoreAttempts=0;restoreAfter=0;
    wantAccount();visible=true;
@@ -905,6 +913,40 @@ Rectangle {
  }
  function wantAccount(){
   accountAfterConnect=true;accountRetries=0;accountRetryAfter=0;
+ }
+ function isListPageKind(k){return k==="daily"||k==="search"||k==="album-search"||k==="favorites"||k==="playlists"||k==="albums"||k==="album"||k==="playlist";}
+ function listContextMatches(k){
+  if(k==="daily")return page==="list"&&listing==="daily";
+  return k===listing&&(page==="list"||page==="search");
+ }
+ function clearPageLoad(){pageLoadKind="";pageLoadPage="";pageLoadListing="";pageLoadEpoch=0;}
+ function beginPageLoad(item){
+  pageLoadKind=item.cmd;pageLoadPage=page;pageLoadListing=listing;
+  pageLoadEpoch=item.epoch===undefined?navEpoch:item.epoch;
+  pageLoadAbandoned=false;
+ }
+ function retirePageLoadForNavigation(){
+  navEpoch++;
+  if(pageLoadKind){
+   var waiting=!!sessionData.busy||pending;
+   clearPageLoad();
+   pageLoadAbandoned=true;
+   if(waiting)action("cancel");
+  }
+  if(actionQueue&&actionQueue.length){
+   var kept=[];
+   for(var i=0;i<actionQueue.length;i++){
+    var queued=actionQueue[i];
+    if(isListPageKind(queued.cmd)&&(queued.epoch===undefined||queued.epoch!==navEpoch))continue;
+    kept.push(queued);
+   }
+   if(kept.length!==actionQueue.length)actionQueue=kept;
+  }
+ }
+ function closePageLoad(){
+  navEpoch++;
+  clearPageLoad();
+  pageLoadAbandoned=false;
  }
  function cancelRestore(){
   restorePending=false;restoreAttempts=0;restoreAfter=0;
@@ -952,6 +994,7 @@ Rectangle {
  function closeApp(){
   if(closing)return;
   closing=true;resetPoll();actionQueue=[];
+  closePageLoad();
   forgetTarget=null;cancelRestore();firstStatus=false;accountAfterConnect=false;cachePrompt=null;exitCacheSelection();closeAnalyzer();clearCacheConfirm=false;coverMode=false;loginPolling=false;keyboard=false;
   // Keep the Sony controls covered until the service confirms audio release.
   function finish(ok){
@@ -974,6 +1017,7 @@ Rectangle {
   }
   var body=extra||{};body.command=cmd;body.arg=arg||"";
   var item={cmd:cmd,body:body};
+  if(isListPageKind(cmd)){item.page=page;item.listing=listing;item.epoch=navEpoch;}
   if(pending){
    if(cmd==="volume"||cmd==="seek"||cmd==="play"){
     var kept=[];for(var i=0;i<actionQueue.length;i++)if(actionQueue[i].cmd!==cmd)kept.push(actionQueue[i]);
@@ -988,6 +1032,14 @@ Rectangle {
  }
  function dispatchAction(item){
   var cmd=item.cmd,body=item.body;
+  if(isListPageKind(cmd)){
+   if(item.epoch!==undefined&&(item.epoch!==navEpoch||item.page!==page||item.listing!==listing)){
+    if(actionQueue.length){var queuedNext=actionQueue[0];actionQueue=actionQueue.slice(1);dispatchAction(queuedNext);}
+    else pending=false;
+    return;
+   }
+   beginPageLoad(item);
+  }
   if(["wifi-scan","wifi-connect","wifi-disconnect","wifi-forget","connect","disconnect","forget-phone","scan","select-phone","scan-headphones","select-headphone","audio-output","cancel"].indexOf(cmd)>=0)cancelRestore();
   if(cmd==="logout"||cmd==="login"||cmd==="verify")accountAfterConnect=false;
   if(cmd==="audio-output"||cmd==="scan-headphones"||cmd==="select-headphone"){accountAfterConnect=false;networkReturnPending=false;}
@@ -999,6 +1051,12 @@ Rectangle {
   request("POST","action",body,function(code){
    try{
     if(code===202){if(cmd==="sony-db-update"){notice="已开始在线刷新原生播放器曲库…";poll();return;}if(cmd==="cache-current"){notice="已开始缓存当前歌曲";poll();return;}if(cmd==="local-folder"&&listing==="local"&&page==="list")fetchLocal();poll();return;}
+    var stalePageAction=isListPageKind(cmd)&&(item.epoch===undefined||item.epoch!==navEpoch||item.page!==page||item.listing!==listing);
+    if(cmd==="cancel"){poll();return;}
+    if(isListPageKind(cmd)){
+     if(pageLoadKind===cmd)clearPageLoad();
+     if(stalePageAction){poll();return;}
+    }
     if(cmd==="play-mode"){notice="";poll();return;}
     if(cmd==="daily"){
      if(dailyList&&dailyRequest>=0){dailyRequest=-1;notice="每日推荐暂时不可用，请稍后重试";}
@@ -1349,6 +1407,8 @@ Rectangle {
   var phoneReceipt=s.kind==="wifi-connect"||s.kind==="wifi-disconnect"||s.kind==="wifi-forget"||s.kind==="select-phone"||s.kind==="connect"||s.kind==="disconnect"||s.kind==="forget-phone"||s.kind==="restore-network";
   if(first||s.revision!==seen)scopedReceipt=(discovery||phoneReceipt)?s.message||"":"";
   var message=s.message&&s.message!=="正在连接音源…"&&s.message!=="正在缓冲"?s.message:"";
+  var listResultStale=isListPageKind(s.kind)&&(!listContextMatches(s.kind)||pageLoadAbandoned);
+  if(listResultStale){if(notice===s.message)notice="";message="";}
    if(wifiConnecting&&message==="请求未完成，请检查网络后重试")message="正在连接 WiFi…";
   if(message===scopedReceipt&&(discovery||!phonePanel||first||(s.revision===seen&&notice!==scopedReceipt)))message="";
   if(message)notice=message;else if(notice===backendNotice)notice="";backendNotice=message;
@@ -1364,7 +1424,10 @@ Rectangle {
    }
   }
   if(requestedOutput&&!s.busy&&!pending){if(!s.message&&s.audioOutput===requestedOutput)outputFeedback(requestedOutput);requestedOutput="";}
-  if(s.revision===seen)return;seen=s.revision;var k=s.kind,r=s.result||"";if(!s.message)notice="";
+  if(!s.busy&&!pending)pageLoadAbandoned=false;
+  if(s.revision===seen)return;
+  seen=s.revision;var k=s.kind,r=s.result||"";if(!s.message)notice="";
+  if(pageLoadKind&&(k===pageLoadKind||(!s.busy&&!pending)))clearPageLoad();
   // The local service only retains its latest foreground reply. A newer
   // command can supersede the daily result between status polls.
   if(dailyRequest>=0&&k!=="daily"&&!s.busy&&!pending){
@@ -2945,7 +3008,7 @@ Rectangle {
   Text {font.family:app.uiFont;id:noticeText;x:18;y:12;width:396;textFormat:Text.PlainText;text:notice;color:primary;font.pixelSize:20;wrapMode:Text.Wrap}
   MouseArea {anchors.fill:parent;onClicked:notice=""}
  }
- Rectangle {x:170;y:90;width:140;height:34;radius:17;color:sheetInk;border.width:1;border.color:menuEdge;visible:(!!sessionData.busy||!!catalogJob)&&page!=="headphones"&&(!dailyList||rows.length>0)
+ Rectangle {x:170;y:90;width:140;height:34;radius:17;color:sheetInk;border.width:1;border.color:menuEdge;visible:((!!sessionData.busy&&!pageLoadAbandoned)||!!catalogJob)&&page!=="headphones"&&(!dailyList||rows.length>0)
   Text {font.family:app.uiFont;anchors.centerIn:parent;text:"正在加载";color:primary;font.pixelSize:18}
  }
  Rectangle {

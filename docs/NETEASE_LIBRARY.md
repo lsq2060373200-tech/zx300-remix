@@ -57,6 +57,12 @@
 - 手动在界面里断开 WiFi 后不会被立刻重连；退出后重新进入，或重新连接后再次经历息屏断网/亮屏恢复时，会自动连接。自动连接期间可以照常浏览网格；依赖网络的搜索、加载和在线播放会提示“正在连接 WiFi，请稍候…”而不会把请求失败显示成“请求未完成，请检查网络后重试”。
 - 该功能只断开 WiFi，不删除已保存网络。日志关键字见 `/data/rockbox-zx300/launcher.log` 的 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready`、`wifi: wake reconnect`、`wifi: playback reconnect`、`wifi: screen off idle disconnect`、`wifi: exit disconnect`。
 
+## 离开列表页时取消未完成的加载
+
+- 进入每日推荐、搜索、喜欢、歌单或专辑列表后，如果在请求完成前返回、切换标签、进入播放页或关闭会话，QML 会把当前页面请求标记为过期，并丢弃随后到达的结果与错误；尚未派发的同页列表请求也会从等待队列中移除。
+- 后端作业已经开始时，离开页面会发送 `cancel` 取消该页面的独立 worker。加载提示随页面退出隐藏；列表结果只在当前页面与列表类型仍匹配时更新，旧页面的“请求未完成”不会在另一个页面重新出现。
+- 账号刷新、WiFi 连接和在线播放等跨页面后台任务仍按自身状态处理，不属于列表加载。该机制只处理退出页面导致的过期结果，不会掩盖设备到网关的真实网络不可达；如果设备已经取得 IPv4 但网关/外网本身不通，在线请求仍会真实失败，需要先检查 WiFi。
+
 ## 真机验收
 
 1. 在线播放一首 MP3 和一首 FLAC，等「已缓存音乐」出现对应条目。中途打断另一首未下载完的歌曲，确认它没有进入公开目录。
@@ -68,3 +74,4 @@
 7. 播放实时 FLAC，确认播放页封面下方按钮区按封面主色做纯色过渡，回主页后背景与底部导航（音乐、搜索、我的、设置）一起随封面变色；切换到本地曲目和在线 MP3 再确认底栏颜色跟随，且本地播放的封面主色过渡没有回退。
 8. 退出网易云界面，确认 `wlan0` 失去 IPv4、`/tmp/zx300-pan-r22/status` 为 `disconnected`；重新打开网易云，不手动操作 WiFi，确认 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready` 依次出现且 `wlan0` 恢复 IPv4。
 9. 保持网易云界面打开且不播放，息屏约 60 秒确认断网；亮屏后确认 `wifi: wake reconnect`、`wifi: auto connect started (wifi-resume)` 与 `wifi: auto connect ready` 出现且 WiFi 恢复。播放本地歌曲并息屏 60 秒确认 WiFi 保持连接；在界面里手动断开 WiFi 后确认不会立即重连。
+10. 打开每日推荐或搜索，在加载中转回或切换标签；确认加载提示消失，随后旧页面请求即使失败也不会在当前页面弹出“请求未完成”。如果仍有新的同类提示，先确认设备能访问网关和外网。
