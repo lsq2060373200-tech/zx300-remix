@@ -751,9 +751,15 @@ Rectangle {
  }
  readonly property bool boundedArtwork:catalogMedia||streamingFlac
  readonly property bool localMedia:!!(player.song&&player.song.localPath)
+ readonly property bool streamingMedia:!!(player.song&&!player.offline&&!localMedia&&!player.catalog)
  readonly property bool playerBoundedArt:boundedArtwork||localMedia
+ // Local files and live streams must not decode the cover again just to sample
+ // a dominant color; their backgrounds stay neutral and the cover itself is
+ // the only bounded artwork decode.
+ readonly property bool tintEnabled:!localMedia&&!streamingMedia
  readonly property int localListPixels:96
  readonly property int localAlbumPixels:64
+ onTintEnabledChanged:if(!tintEnabled)mediaTint="#454545"
  readonly property bool indexedLyrics:!!sessionData.lyricCues
  readonly property bool compactLyrics:boundedArtwork||indexedLyrics
  readonly property bool deferCatalogLyrics:compactLyrics&&(!visible||page!=="lyrics"||analysisOpen)
@@ -1624,7 +1630,7 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
-  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.playerBoundedArt;property string sampled:"";property int retries:0
+  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.playerBoundedArt&&app.tintEnabled;property string sampled:"";property int retries:0
    Timer {id:tintRetry;interval:300;repeat:false;onTriggered:{artTintSampler.sampled="";artTintSampler.requestPaint();}}
    onVisibleChanged:{if(visible){retries=0;sampled="";if(artTintImage.status===Image.Ready)tintRetry.restart();}}
    onPaint:{
@@ -1643,12 +1649,12 @@ Rectangle {
    Image {id:artTintImage;anchors.fill:parent;source:artTintSampler.visible?app.art(app.song.id):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.Stretch;onStatusChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}onSourceChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}}
   }
   Rectangle {anchors.fill:parent;color:mediaPage?app.playerBase:app.baseInk}
-  Image {id:atmosphere;anchors.fill:parent;source:visible?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
+  Image {id:atmosphere;anchors.fill:parent;source:visible&&app.tintEnabled?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
   Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage?0.72:0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
-  readonly property bool tintReady:artTintSampler.sampled!==""&&artTintSampler.sampled===app.art(song.id)
+  readonly property bool tintReady:!app.tintEnabled||(artTintSampler.sampled!==""&&artTintSampler.sampled===app.art(song.id))
   property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||(albumWashLoader.item!==null&&tintReady)))?1:0
   Behavior on reveal {NumberAnimation {duration:160;easing.type:Easing.OutCubic}}
  // Keep lyric dimming on the artwork and its tint, not on the whole player.
@@ -1737,7 +1743,7 @@ Rectangle {
   onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork))return;
    // Sample only when the album changes, never during a drag or playback tick.
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
-   if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
+   if(app.tintEnabled&&sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
    c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
    c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,240,0,480);fade.addColorStop(0,"white");fade.addColorStop(0.25,"rgba(255,255,255,0.86)");fade.addColorStop(0.55,"rgba(255,255,255,0.48)");fade.addColorStop(0.8,"rgba(255,255,255,0.16)");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
  }
@@ -3062,7 +3068,7 @@ Rectangle {
   Loader {x:382;y:14;width:42;height:44;sourceComponent:glyph;property string symbol:"next";MouseArea {anchors.fill:parent;onClicked:action("next")}}
  }
  Rectangle {id:tabBar;objectName:"CloudTabBar";x:0;y:730;width:480;height:70;color:app.baseInk;visible:!fullscreen;clip:true
-  Image {x:0;y:-tabBar.y;width:tabBar.width;height:tabBar.y+tabBar.height;source:app.visible&&tabBar.visible?app.art(app.backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7}
+  Image {x:0;y:-tabBar.y;width:tabBar.width;height:tabBar.y+tabBar.height;source:app.visible&&tabBar.visible&&app.tintEnabled?app.art(app.backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7}
   Rectangle {anchors.fill:parent;color:"#a015131f"}
   Rectangle {width:480;height:1;color:line}
   Row {anchors.fill:parent;Repeater {model:[{label:"音乐",icon:"music"},{label:"搜索",icon:"search"},{label:"我的",icon:"library"},{label:"设置",icon:"settings"}]
