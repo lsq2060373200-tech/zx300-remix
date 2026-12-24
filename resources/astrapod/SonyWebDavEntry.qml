@@ -11,6 +11,7 @@ Rectangle {
  property int librarySlot:-1
  property bool pageOpen:false
  property bool pending:false
+ property bool statePolling:false
  property bool wifiPending:false
  property bool sharing:false
  property bool wifiUp:false
@@ -80,22 +81,24 @@ Rectangle {
   else if(s.indexOf("http://")===0){entry.stateText="共享已开启";entry.address=s;entry.sharing=true;entry.message="";}
   else{entry.stateText="WebDAV 服务未运行";entry.address="";entry.sharing=false;entry.message=s;}
  }
- function control(op,method){
-  if(!entry.pageOpen||!entry.key||entry.pending)return;
-  entry.pending=true;
+ function control(op,method,busy){
+  if(!entry.pageOpen||!entry.key)return;
+  if(busy){if(entry.pending)return;entry.pending=true;}
+  else{if(entry.pending||entry.statePolling)return;entry.statePolling=true;}
   var xhr=new XMLHttpRequest(),epoch=requestEpoch;
   xhr.onreadystatechange=function(){
    if(xhr.readyState!==4||epoch!==requestEpoch||!entry.pageOpen)return;
-   entry.pending=false;
+   if(busy)entry.pending=false;else entry.statePolling=false;
+   if(!busy&&entry.pending)return;
    if(xhr.status!==200){entry.stateText="WebDAV 服务未运行";entry.address="";entry.sharing=false;entry.message="无法连接到文件共享服务";return;}
    entry.applyState(xhr.responseText);
   };
   xhr.open(method||"POST","http://127.0.0.1:18084"+entry.key+op);xhr.send();
  }
- function refreshState(){control("state","GET");}
+ function refreshState(){control("state","GET",false);}
  function toggle(){
   if(entry.pending||!entry.key||!entry.wifiUp)return;
-  entry.control(entry.sharing?"off":"on","POST");
+  entry.control(entry.sharing?"off":"on","POST",true);
  }
  function wifiOn(){
   if(!entry.pageOpen||!entry.key||entry.wifiPending)return;
@@ -135,7 +138,7 @@ Rectangle {
  }
  function openPage(){
   if(entry.pageOpen||!entry.rootItem)return;
-  entry.pageOpen=true;entry.pending=false;entry.wifiPending=false;
+  entry.pageOpen=true;entry.pending=false;entry.statePolling=false;entry.wifiPending=false;
   entry.sharing=false;entry.wifiUp=false;entry.wifiWanted=false;entry.key="";
   entry.address="";entry.message="";entry.stateText="正在读取 WebDAV 服务…";entry.wifiText="正在读取 WiFi 配置…";entry.requestEpoch++;
   entry.page=pageComponent.createObject(entry.rootItem,{});
@@ -151,7 +154,7 @@ Rectangle {
    }catch(e){}
   }
   entry.wifiWanted=false;entry.wifiUp=false;entry.sharing=false;
-  entry.pageOpen=false;entry.requestEpoch++;entry.pending=false;entry.wifiPending=false;
+  entry.pageOpen=false;entry.requestEpoch++;entry.pending=false;entry.statePolling=false;entry.wifiPending=false;
   if(entry.page){entry.page.destroy();entry.page=null;}
  }
  function uninstall(){
@@ -163,7 +166,7 @@ Rectangle {
     }catch(e){}
    }
   }
-  entry.pageOpen=false;entry.requestEpoch++;
+  entry.pageOpen=false;entry.requestEpoch++;entry.pending=false;entry.statePolling=false;entry.wifiPending=false;
   if(entry.page){entry.page.destroy();entry.page=null;}
  }
  Component.onDestruction:uninstall()
@@ -177,7 +180,7 @@ Rectangle {
   Rectangle {x:15;y:23;width:34;height:22;radius:3;color:"#cccccc";antialiasing:true}
   Rectangle {x:16;y:26;width:32;height:1;color:"#6c6c6c"}
  }
- Text {x:84;width:Math.max(0,entry.width-96);anchors.verticalCenter:parent.verticalCenter;text:"文件";color:"#eeeeee";font.pixelSize:24;elide:Text.ElideRight}
+ Text {x:84;width:Math.max(0,entry.width-96);anchors.verticalCenter:parent.verticalCenter;text:"文件共享";color:"#eeeeee";font.pixelSize:24;elide:Text.ElideRight}
  MouseArea {id:hit;objectName:"SonyWebDavHit";anchors.fill:parent;enabled:!entry.pageOpen;onClicked:entry.openPage()}
  Component {id:pageComponent
   Rectangle {

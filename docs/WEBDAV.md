@@ -1,6 +1,6 @@
 # 文件 WebDAV
 
-索尼主页第二页下方网格新增“文件”入口。它位于文件夹图标正下方的最后一个空位；打开后是独立的文件共享页，默认关闭，开启后以 WebDAV 共享 `/contents`。
+索尼主页第二页下方网格新增“文件共享”入口。它位于文件夹图标正下方的最后一个空位；打开后是独立的文件共享页，默认关闭，开启后以 WebDAV 共享 `/contents`。
 
 ## 入口与界面
 
@@ -74,7 +74,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
 3. 将 `tools/zx300_sony_cloud_entry.sh` 安装为 `/system/vendor/rockbox-zx300/sony-cloud-entry.sh`（755）。
 4. 用 `python tools/build_sony_cloud_script.py --no-wili --output ...` 重新生成 QML 并安装为 `/system/vendor/rockbox-zx300/sony-cloud-body.js`（644）。
 5. 重新注入 QML 或重启，确认 `zxdav` 进程已启动且 `/tmp/zx-dav2/log` 出现 `DAV2_LOCAL_READY`，`/tmp/zx-dav2-wifi.pid` 存在。
-6. 桌面进入 Sony 主页第二页；确认“文件”位于文件夹下方。打开后页面会自动连接已保存 WiFi，WiFi 状态变为已连接后开启共享；用另一台同网段设备连接页面显示的地址并选择访客/匿名访问。整个过程中网易云会话和界面不会打开。
+6. 桌面进入 Sony 主页第二页；确认“文件共享”位于文件夹下方。打开后页面会自动连接已保存 WiFi，WiFi 状态变为已连接后开启共享；用另一台同网段设备连接页面显示的地址并选择访客/匿名访问。整个过程中网易云会话和界面不会打开。
 7. 用完按“返回”；共享和专用 WiFi 会关闭，返回 Sony 主页。
 
 ## 验证范围
