@@ -42,9 +42,6 @@ Rectangle {
  property string pageTitle: "网易云音乐"
  property int navEpoch: 0
  property string pageLoadKind: ""
- property string pageLoadPage: ""
- property string pageLoadListing: ""
- property int pageLoadEpoch: 0
  property bool pageLoadAbandoned: false
  
  property int tab: 0
@@ -919,10 +916,9 @@ Rectangle {
   if(k==="daily")return page==="list"&&listing==="daily";
   return k===listing&&(page==="list"||page==="search");
  }
- function clearPageLoad(){pageLoadKind="";pageLoadPage="";pageLoadListing="";pageLoadEpoch=0;}
+ function clearPageLoad(){pageLoadKind="";}
  function beginPageLoad(item){
-  pageLoadKind=item.cmd;pageLoadPage=page;pageLoadListing=listing;
-  pageLoadEpoch=item.epoch===undefined?navEpoch:item.epoch;
+  pageLoadKind=item.cmd;
   pageLoadAbandoned=false;
  }
  function retirePageLoadForNavigation(){

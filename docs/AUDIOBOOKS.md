@@ -105,11 +105,11 @@ QML 在注入后读取：
 构建和安装 QML：
 
 ```sh
-python tools/build_sony_cloud_script.py --output <out>/sony-cloud-body.js
+python tools/build_sony_cloud_script.py --no-wili --output <out>/sony-cloud-body.js
 # 安装到 /system/vendor/rockbox-zx300/sony-cloud-body.js，644 root:0
 ```
 
-当前参考 QML 仍含旧 wiliwili 入口代码，但当前配置没有 wiliwili 运行时；不需要时可加 `--no-wili` 重建去掉。
+当前参考 QML/launcher 已按 no-wili 构建，不包含 wiliwili 入口；仓库仍保留可选 wiliwili 源码。
 
 ## 3. 逐曲续播
 
@@ -164,4 +164,4 @@ python tools/build_sony_cloud_script.py --output <out>/sony-cloud-body.js
 - 本页和当前实现只在参考机 Walkman One/3.02 上验证；不保证原厂 2.02、其他机型、其他 Walkman One 版本或缺少匹配 Sony 库的设备。
 - 当前功能未打包进 core；`HgrmMediaPlayerApp` 三处副本、qms 和 resume 库均需按本页单独备份和安装。
 - 上游 resume 模块为 GPL-3.0；若二次分发其二进制或源码，请保留上游许可证和来源说明。
-- 当前 QML bundle 仍含旧 wiliwili 入口代码（`--no-wili` 构建可去除）；当前配置没有 wiliwili 运行时，它不是当前可用功能。
+- 当前参考 QML bundle 已按 `--no-wili` 构建，不含 wiliwili 入口；wiliwili 源码仍保留，但不是当前可用功能。

@@ -8,12 +8,12 @@
 | 层次 | 当前配置 |
 | --- | --- |
 | 启动 | `/init.rc` import `init.remix.rc`，由 `remix-boot.sh` 启动 Remix；最终系统不运行 Wampy。 |
-| 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `77f124c5...`）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
-| 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService。 |
+| 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `77f124c5...`，含网易云播放/暂停状态补报）+ no-wili C-only launcher（SHA-256 `f60114c3...`）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
+| 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；播放时 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep。 |
 | 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。旧 R25.7 本地 DSEE/PCM 回退不在当前参考配置中。 |
 | 状态栏电量 | 保留原版电池图，在左侧用纯白文字显示 `NN%`；通过库存 `HgrmMediaPlayerApp` 的补丁安装，见 [库存状态栏电量补丁](STOCK_BATTERY.md)。 |
-| 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）及蓝牙 PAN 代码；当前参考机使用 WiFi。 |
-| AstraPod / wiliwili | 均不在当前参考配置中；仅保留上游源码、补丁和旧构建资料。 |
+| 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）及蓝牙 PAN 代码；当前参考机使用 WiFi；休眠后网关检查失败会自动复位 `/dev/wmtWifi` 并重连已保存网络。 |
+| AstraPod / wiliwili | 均不在当前参考配置中；当前参考 QML/launcher 按 no-wili 构建，仅保留上游源码、补丁和旧构建资料。 |
 
 关键不变量：
 
@@ -39,8 +39,8 @@
 
 | 目标路径 | 来源 / 构建 |
 | --- | --- |
-| `/system/vendor/rockbox-zx300/launcher` | `tools/build_native_cloud.sh` |
-| `/system/vendor/rockbox-zx300/sony-cloud-body.js` | `tools/build_native_cloud.sh` 生成 |
+| `/system/vendor/rockbox-zx300/launcher` | `tools/build_native_cloud.sh`（当前参考 `ZX300_NO_WILIWILI=1`，no-wili） |
+| `/system/vendor/rockbox-zx300/sony-cloud-body.js` | `tools/build_native_cloud.sh` 生成（当前参考 `ZX300_NO_WILIWILI=1`，no-wili） |
 | `/system/vendor/rockbox-zx300/network/cloud-music` | `tools/build_cloud_music.sh` |
 | `/system/vendor/rockbox-zx300/network/sony-db-scan` | `tools/build_native_cloud.sh` |
 | `/system/vendor/rockbox-zx300/network/cloud-player` | `tools/player-bridge/bridge_player.cpp`，bridge 协议 helper |
@@ -54,9 +54,11 @@
 | `/data/wifi-zx300/start-wifi.sh` | `tools/pan/start-wifi.sh` |
 | `/system/vendor/sony/bin/HgrmMediaPlayerApp` 及 `_vendor`、`.mod/_n` 副本 | [库存状态栏电量补丁](STOCK_BATTERY.md)；用目标设备的库存 app 生成，不随 core 分发 |
 
+当前参考 overlay 使用 `ZX300_NO_WILIWILI=1`（no-wili）构建 launcher 与 QML，不包含 wiliwili 入口；仓库仍保留 wiliwili 上游源码、补丁和旧构建资料。
+
 桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
 
-近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面主色与封面/背景同步）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面主色过渡、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，进入自动连接、退出与息屏空闲自动断网逻辑在 `launcher` 和 `wifictl.sh` 中，按同一次构建成组更新。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
+近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面主色与封面/背景同步）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面主色过渡、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，进入自动连接、退出与息屏空闲自动断网逻辑在 `launcher` 和 `wifictl.sh` 中，按同一次构建成组更新。离开列表页会取消或丢弃未完成的列表加载；休眠后 WiFi 数据路径异常会自动复位 `/dev/wmtWifi` 并重连；播放时 probe 向 Sony 补报 cloud 状态并禁用 AutoSleep。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
 
 可选的有声读物功能（隐藏 Language Study、顶部图标排序、有声读物页内分类图标的 `COL` 配色、逐曲续播）见 [有声读物与逐曲续播](AUDIOBOOKS.md)。它同样不在 core/overlay 表内，当前只在参考机验证；普通音乐不参与逐曲续播。
 
@@ -77,7 +79,7 @@ start-wifi.sh
 ## 验收
 
 1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
-2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `f60114c3...`；`sony-cloud-body.js` 为 468,376 字节、SHA-256 `de137b69...`（C-only、no-wili 构建）。
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。

@@ -43,7 +43,7 @@ wiliwili 在建立 sysroot 后使用 tools/wiliwili-zx300/configure.sh，再 `cm
 
 ## 默认启用 Rust-Lite
 
-`tools/build_native_cloud.sh` 和 `scripts/build_first_install_native.sh` 默认启用 [Rust 内存压力检测、缓存调度和 BPM 计算](../tools/native-cloud/rust-lite/README.md)。设置 `ZX300_RUST_LITE=0` 可显式构建 C 对照版。两套配置请分别使用空输出目录。启用时需要 Rust 的 `armv7-unknown-linux-gnueabihf` 目标及 GNU readelf。任一检查失败都要停止构建。
+`tools/build_native_cloud.sh` 和 `scripts/build_first_install_native.sh` 默认启用 [Rust 内存压力检测、缓存调度和 BPM 计算](../tools/native-cloud/rust-lite/README.md)。设置 `ZX300_RUST_LITE=0` 可显式构建 C 对照版。两套配置请分别使用空输出目录。启用时需要 Rust 的 `armv7-unknown-linux-gnueabihf` 目标及 GNU readelf。任一检查失败都要停止构建。当前参考机 launcher 使用 C 对照版（`ZX300_RUST_LITE=0`）和 no-wili（`ZX300_NO_WILIWILI=1`）；QML 参考构建同样使用 `--no-wili`。
 
 Rust 策略在内存紧张时暂停后台复制，优先保留当前播放。所有音质在当前歌曲完成校验后即可预取下一首，临近结尾且缓冲充足时也可提前启动。根据可用内存和写回压力调节，详见[音质与预取规则](cloud-source-quality.md)。
 
