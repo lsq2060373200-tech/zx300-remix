@@ -851,8 +851,20 @@ Rectangle {
   for(var i=0;composing&&i<48;i++){if(candidates.length){candidatePage=0;commit(0);}else{editor.insert(editor.cursorPosition,composing);composing="";}}
  }
  function keyboardBackspace(){if(composing)composing=composing.slice(0,-1);else if(editor.selectionStart!==editor.selectionEnd)editor.remove(editor.selectionStart,editor.selectionEnd);else editor.remove(Math.max(0,editor.cursorPosition-1),editor.cursorPosition);}
- function submitSearch(){finishComposition();keyboard=false;if(wifiConnecting&&!networkConnected){showToast("正在连接 WiFi，请稍候…");return;}activeSearchQuery=String(searchText.text||"");listing=searchAlbum?"album-search":"search";rows=[];total=0;offset=0;action(listing,"0\t"+activeSearchQuery);}
- function toggleSearchMode(){finishComposition();searchAlbum=!searchAlbum;if(searchText.text)submitSearch();else{rows=[];total=0;offset=0;listing="";}}
+ function resetSearch(){
+  finishComposition();keyboard=false;
+  activeSearchQuery="";listing="";rows=[];total=0;offset=0;notice="";
+  if(searchText.text)searchText.text="";
+  page="search";pageTitle="搜索";
+ }
+ function submitSearch(){
+  finishComposition();keyboard=false;
+  var q=String(searchText.text||"");
+  if(!q.replace(/\s+/g,"")){resetSearch();return;}
+  if(wifiConnecting&&!networkConnected){showToast("正在连接 WiFi，请稍候…");return;}
+  activeSearchQuery=q;listing=searchAlbum?"album-search":"search";rows=[];total=0;offset=0;action(listing,"0\t"+activeSearchQuery);
+ }
+ function toggleSearchMode(){finishComposition();searchAlbum=!searchAlbum;if(String(searchText.text||"").replace(/\s+/g,""))submitSearch();else resetSearch();}
  function createRequest(){return new XMLHttpRequest();}
  function request(method,route,body,callback) {
   var r=createRequest(),done=false,entry={until:Date.now()+(route.indexOf("analysis")===0?850:(route==="status"||route.indexOf("status/")===0||route.indexOf("pulse/")===0)?3000:(route==="local-tracks"?180000:(route==="local-folders"||route==="download-folders"?60000:12000)))};
@@ -1268,7 +1280,7 @@ Rectangle {
  function chooseFolder(f){if(folderTarget==="local")action("local-folder",String(f||"."));else action("download-folder",String(f||"."));back();}
  function cacheSize(n){return (n/1048576).toFixed(1)+" MB";}
  function clearPlaybackCache(){clearCacheConfirm=false;action("clear-cache","",{confirm:true});}
- function parseRows(text){var a=[],lines=text.split("\n");total=0;for(var i=0;i<lines.length;i++){var s=lines[i].split("\t");if(s[0]==="page"){offset=Number(s[1]);total=Number(s[2]);}else if(s.length>=4 && /^\d+$/.test(s[0]))a.push({id:s[0],duration:Number(s[1]),name:s[2],artist:s[3]});}rows=a;}
+ function parseRows(text){var a=[],lines=text.split("\n");total=0;for(var i=0;i<lines.length;i++){var s=lines[i].split("\t");if(s[0]==="page"){offset=Number(s[1]);total=Number(s[2]);}else if(s.length>=4 && /^\d+$/.test(s[0]))a.push({id:s[0],duration:Number(s[1]),name:s[2],artist:s[3],artLocal:false});}rows=a;}
  // The current status already owns the raw LRC. Don't keep a second JS
  // object graph for a hidden lyrics page while the catalog or player is up.
  function syncLyrics(){
