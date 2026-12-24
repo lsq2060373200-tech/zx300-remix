@@ -751,15 +751,9 @@ Rectangle {
  }
  readonly property bool boundedArtwork:catalogMedia||streamingFlac
  readonly property bool localMedia:!!(player.song&&player.song.localPath)
- readonly property bool streamingMedia:!!(player.song&&!player.offline&&!localMedia&&!player.catalog)
  readonly property bool playerBoundedArt:boundedArtwork||localMedia
- // Local files and live streams must not decode the cover again just to sample
- // a dominant color; their backgrounds stay neutral and the cover itself is
- // the only bounded artwork decode.
- readonly property bool tintEnabled:!localMedia&&!streamingMedia
  readonly property int localListPixels:96
  readonly property int localAlbumPixels:64
- onTintEnabledChanged:if(!tintEnabled)mediaTint="#454545"
  readonly property bool indexedLyrics:!!sessionData.lyricCues
  readonly property bool compactLyrics:boundedArtwork||indexedLyrics
  readonly property bool deferCatalogLyrics:compactLyrics&&(!visible||page!=="lyrics"||analysisOpen)
@@ -1630,32 +1624,13 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
-  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.playerBoundedArt&&app.tintEnabled;property string sampled:"";property int retries:0
-   Timer {id:tintRetry;interval:300;repeat:false;onTriggered:{artTintSampler.sampled="";artTintSampler.requestPaint();}}
-   onVisibleChanged:{if(visible){retries=0;sampled="";if(artTintImage.status===Image.Ready)tintRetry.restart();}}
-   onPaint:{
-    if(!visible||artTintImage.status!==Image.Ready)return;
-    var key=String(artTintImage.source);if(!key||sampled===key)return;
-    var c=app.paintContext(artTintSampler);if(!c)return;
-    c.reset();c.clearRect(0,0,16,16);c.drawImage(artTintImage,0,0,16,16);
-    var pixels=c.getImageData(0,0,16,16).data;
-    var any=false;for(var i=3;i<pixels.length;i+=4){if(pixels[i]){any=true;break;}}
-    if(!any){if(retries<10){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
-    var tint=app.chromaticTint(pixels);
-    if(!tint){if(retries<8){retries++;tintRetry.restart();return;}app.mediaTint="#454545";sampled=key;retries=0;return;}
-    app.mediaTint=tint;
-    sampled=key;retries=0;
-   }
-   Image {id:artTintImage;anchors.fill:parent;source:artTintSampler.visible?app.art(app.song.id):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.Stretch;onStatusChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}onSourceChanged:if(status===Image.Ready){artTintSampler.retries=0;artTintSampler.sampled="";tintRetry.restart();}}
-  }
   Rectangle {anchors.fill:parent;color:mediaPage?app.playerBase:app.baseInk}
-  Image {id:atmosphere;anchors.fill:parent;source:visible&&app.tintEnabled?art(backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
+  Image {id:atmosphere;anchors.fill:parent;source:visible&&!app.playerBoundedArt?art(backgroundId):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
-  Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage?0.72:0}
+  Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage&&!app.playerBoundedArt?0.72:0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
-  readonly property bool tintReady:!app.tintEnabled||(artTintSampler.sampled!==""&&artTintSampler.sampled===app.art(song.id))
-  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||(albumWashLoader.item!==null&&tintReady)))?1:0
+  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||albumWashLoader.item!==null))?1:0
   Behavior on reveal {NumberAnimation {duration:160;easing.type:Easing.OutCubic}}
  // Keep lyric dimming on the artwork and its tint, not on the whole player.
  readonly property real jacketOpacity:app.page==="lyrics"?1-0.12*app.lyricReveal:1
@@ -1705,24 +1680,57 @@ Rectangle {
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
- // Keep the same y=300..480 crossfade as the local-player Canvas. The lower
- // area fades the jacket into the sampled dominant color, then stays a pure tint.
- Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible
-  opacity:coverPosition.reveal
+ // The pressure-checked cover is the only decoded image. Its 16x16 GPU
+ // texture feeds both the bottom fade and the chromatic backdrop, without a
+ // second JPEG, a full-size Canvas, or a CPU pixel readback.
+ Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible&&catalogCover.status===Image.Ready
+  opacity:coverPosition.reveal*coverPosition.jacketOpacity
   x:catalogCover.x;y:catalogCover.y+240*catalogCover.scale
-  width:480;height:560;scale:catalogCover.scale;transformOrigin:Item.TopLeft
+  // Extend 40px past the screen so the lyrics page's -24px cover shift
+  // cannot expose the base background at the bottom.
+  width:480;height:600;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
-   Item {
-    Rectangle {objectName:"CloudAlbumTintFade";y:0;width:480;height:240;opacity:coverPosition.jacketOpacity
-     gradient:Gradient {
-      GradientStop {position:0.0;color:"transparent"}
-      GradientStop {position:0.25;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.12)}
-      GradientStop {position:0.55;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.45)}
-      GradientStop {position:0.80;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.78)}
-      GradientStop {position:1.0;color:app.mediaTint}
+   Item {id:albumWash
+    property bool useShader:Qt.platform.os==="linux"
+    ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
+     opacity:albumWash.useShader?1:coverPosition.jacketOpacity
+     y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
+     sourceRect:albumWash.useShader?Qt.rect(0,0,480,480):Qt.rect(0,479,480,1)
+    }
+    Loader {anchors.fill:parent;active:albumWash.useShader
+     sourceComponent:Component {
+      ShaderEffect {id:albumShader;objectName:"CloudAlbumShader"
+       property variant albumTex:albumTexture
+       onStatusChanged:if(status===ShaderEffect.Error)shaderFallback.restart()
+       Timer {id:shaderFallback;interval:1;onTriggered:albumWash.useShader=false}
+       Timer {running:true;interval:1000;onTriggered:if(albumShader.status!==ShaderEffect.Compiled)albumWash.useShader=false}
+       fragmentShader:
+        "varying highp vec2 qt_TexCoord0; uniform lowp float qt_Opacity; uniform sampler2D albumTex;"+
+        "mediump vec4 sampleTint(mediump vec2 p){"+
+        " mediump vec3 c=texture2D(albumTex,p).rgb;"+
+        " mediump float hi=max(max(c.r,c.g),c.b), lo=min(min(c.r,c.g),c.b);"+
+        " return vec4(c,1.0)*step(0.137,hi-lo)*step(0.216,hi);"+
+        "}"+
+        "void main(){"+
+        " mediump vec2 p=qt_TexCoord0;"+
+        " mediump vec4 s=sampleTint(vec2(.25,.25))+sampleTint(vec2(.75,.25))"+
+        "  +sampleTint(vec2(.50,.50))+sampleTint(vec2(.25,.75))+sampleTint(vec2(.75,.75));"+
+        " mediump vec3 tint=s.a>0.0?s.rgb*(.8/s.a):vec3(.2706);"+
+        " mediump vec3 bg=texture2D(albumTex,vec2(.2+.6*p.x,.375+.675*p.y)).rgb;"+
+        " bg=mix(mix(vec3(.1255),bg,.7),vec3(.098),.188);"+
+        " lowp float a=min(1.0,(p.y*600.0)/240.0)*qt_Opacity;"+
+        " gl_FragColor=vec4(mix(bg,tint,.72)*a,a);"+
+        "}"
+      }
      }
     }
-    Rectangle {objectName:"CloudAlbumTint";y:240;width:480;height:320;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
+    Rectangle {objectName:"CloudAlbumShade";anchors.fill:parent;visible:!albumWash.useShader
+     gradient:Gradient {
+      GradientStop {position:0;color:"transparent"}
+      GradientStop {position:1/3;color:"#a0000000"}
+      GradientStop {position:1;color:"#a0000000"}
+     }
+    }
    }
   }
  }
@@ -1743,7 +1751,7 @@ Rectangle {
   onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork))return;
    // Sample only when the album changes, never during a drag or playback tick.
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
-   if(app.tintEnabled&&sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
+   if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
    c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
    c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,240,0,480);fade.addColorStop(0,"white");fade.addColorStop(0.25,"rgba(255,255,255,0.86)");fade.addColorStop(0.55,"rgba(255,255,255,0.48)");fade.addColorStop(0.8,"rgba(255,255,255,0.16)");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
  }
@@ -3068,7 +3076,6 @@ Rectangle {
   Loader {x:382;y:14;width:42;height:44;sourceComponent:glyph;property string symbol:"next";MouseArea {anchors.fill:parent;onClicked:action("next")}}
  }
  Rectangle {id:tabBar;objectName:"CloudTabBar";x:0;y:730;width:480;height:70;color:app.baseInk;visible:!fullscreen;clip:true
-  Image {x:0;y:-tabBar.y;width:tabBar.width;height:tabBar.y+tabBar.height;source:app.visible&&tabBar.visible&&app.tintEnabled?app.art(app.backgroundId):"";sourceSize.width:4;sourceSize.height:4;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7}
   Rectangle {anchors.fill:parent;color:"#a015131f"}
   Rectangle {width:480;height:1;color:line}
   Row {anchors.fill:parent;Repeater {model:[{label:"音乐",icon:"music"},{label:"搜索",icon:"search"},{label:"我的",icon:"library"},{label:"设置",icon:"settings"}]
