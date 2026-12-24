@@ -1625,7 +1625,7 @@ Rectangle {
 
  Item {anchors.fill:parent;clip:true
   Rectangle {anchors.fill:parent;color:mediaPage?app.playerBase:app.baseInk}
-  Image {id:atmosphere;anchors.fill:parent;source:visible&&!app.playerBoundedArt?art(backgroundId):"";sourceSize.width:16;sourceSize.height:16;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
+  Image {id:atmosphere;objectName:"CloudAtmosphere";anchors.fill:parent;source:visible&&(!app.mediaPage||!app.playerBoundedArt)?art(backgroundId):"";sourceSize.width:8;sourceSize.height:8;fillMode:Image.PreserveAspectCrop;smooth:true;asynchronous:true;opacity:0.7;onStatusChanged:if(status===Image.Error&&backgroundId===song.id)artDecodeError()}
   Rectangle {anchors.fill:parent;color:mediaPage?"#30191919":"#a015131f"}
   Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage&&!app.playerBoundedArt?0.72:0}
  }
@@ -1676,15 +1676,15 @@ Rectangle {
   onTargetArtChanged:{generation++;checking=false;pressure=2;decodePixels=0;if(targetArt)coverDelay.restart();else coverDelay.stop();}
   Timer {id:coverDelay;interval:120;onTriggered:catalogCover.checkHealth()}
   Timer {interval:1400;running:!!catalogCover.targetArt;repeat:true;onTriggered:catalogCover.checkHealth()}
-  sourceSize:Qt.size(decodePixels||(app.localMedia?720:160),decodePixels||(app.localMedia?720:160))
+  sourceSize:Qt.size(decodePixels||(app.localMedia?720:360),decodePixels||(app.localMedia?720:360))
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
- // The pressure-checked cover is the only decoded image. Its 16x16 GPU
+ // The pressure-checked cover is the only decoded image. Its 8x8 GPU
  // texture feeds both the bottom fade and the chromatic backdrop, without a
  // second JPEG, a full-size Canvas, or a CPU pixel readback.
  Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible&&catalogCover.status===Image.Ready
-  opacity:coverPosition.reveal*coverPosition.jacketOpacity
+  opacity:coverPosition.reveal
   x:catalogCover.x;y:catalogCover.y+240*catalogCover.scale
   // Extend 40px past the screen so the lyrics page's -24px cover shift
   // cannot expose the base background at the bottom.
@@ -1694,7 +1694,7 @@ Rectangle {
     property bool useShader:Qt.platform.os==="linux"
     ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
      opacity:albumWash.useShader?1:coverPosition.jacketOpacity
-     y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(16,16);smooth:true;live:true
+     y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(8,8);smooth:true;live:true
      sourceRect:albumWash.useShader?Qt.rect(0,0,480,480):Qt.rect(0,479,480,1)
     }
     Loader {anchors.fill:parent;active:albumWash.useShader
@@ -1718,7 +1718,8 @@ Rectangle {
         " mediump vec3 tint=s.a>0.0?s.rgb*(.8/s.a):vec3(.2706);"+
         " mediump vec3 bg=texture2D(albumTex,vec2(.2+.6*p.x,.375+.675*p.y)).rgb;"+
         " bg=mix(mix(vec3(.1255),bg,.7),vec3(.098),.188);"+
-        " lowp float a=min(1.0,(p.y*600.0)/240.0)*qt_Opacity;"+
+        " lowp float t=clamp((p.y*600.0)/240.0,0.0,1.0);"+
+        " lowp float a=(t*t*(3.0-2.0*t))*qt_Opacity;"+
         " gl_FragColor=vec4(mix(bg,tint,.72)*a,a);"+
         "}"
       }
@@ -1763,7 +1764,7 @@ Rectangle {
     var state=JSON.parse(text);
     if(!state||state.dark)return null;
     if(state.artPressure===undefined){
-     if(state.pressure===0)return {level:0,playerPixels:app.localMedia?720:240,rowPixels:96,spacingMs:68};
+     if(state.pressure===0)return {level:0,playerPixels:app.localMedia?720:360,rowPixels:96,spacingMs:68};
      if(state.pressure===1)return {level:1,playerPixels:app.localMedia?720:240,rowPixels:80,spacingMs:120};
     }else if((state.artPressure===0||state.artPressure===1)&&
              (state.playerPixels===160||state.playerPixels===240||state.playerPixels===480)&&
@@ -1772,7 +1773,7 @@ Rectangle {
      // Keep the online player at the established 240px budget, but let local
      // files use a 720px ceiling so their player artwork is not reduced to a
      // browsing-sized thumbnail. Never decode beyond 720px here.
-     state.playerPixels=app.localMedia?720:240;
+     state.playerPixels=app.localMedia?720:(state.artPressure===0?360:240);
      state.rowPixels=state.artPressure===0?96:80;
      state.level=state.artPressure;state.modern=true;return state;
     }
@@ -3075,8 +3076,8 @@ Rectangle {
   Loader {x:328;y:14;width:44;height:44;sourceComponent:glyph;property string symbol:(player.running||player.waiting)&&!player.paused?"pause":"play";MouseArea {anchors.fill:parent;onClicked:action("toggle")}}
   Loader {x:382;y:14;width:42;height:44;sourceComponent:glyph;property string symbol:"next";MouseArea {anchors.fill:parent;onClicked:action("next")}}
  }
- Rectangle {id:tabBar;objectName:"CloudTabBar";x:0;y:730;width:480;height:70;color:app.baseInk;visible:!fullscreen;clip:true
-  Rectangle {anchors.fill:parent;color:"#a015131f"}
+ Rectangle {id:tabBar;objectName:"CloudTabBar";x:0;y:730;width:480;height:70;color:"transparent";visible:!fullscreen;clip:true
+  Rectangle {anchors.fill:parent;color:"#2615131f"}
   Rectangle {width:480;height:1;color:line}
   Row {anchors.fill:parent;Repeater {model:[{label:"音乐",icon:"music"},{label:"搜索",icon:"search"},{label:"我的",icon:"library"},{label:"设置",icon:"settings"}]
    Item {width:120;height:70;Rectangle {x:31;y:4;width:58;height:36;radius:18;color:"#189ce5d3";visible:tab===index}Loader {x:45;y:7;width:30;height:30;sourceComponent:glyph;property string symbol:modelData.icon;property color ink:tab===index?accent:muted}
@@ -3228,7 +3229,7 @@ Rectangle {
   opacity:coverMode?1:0
   Behavior on opacity {NumberAnimation {duration:160}}
   Item {id:fullJacketSlot;width:480;height:480;anchors.centerIn:parent}
-  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.playerBoundedArt?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:240;opacity:status===Image.Ready?1:0}
+  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.playerBoundedArt?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:360;sourceSize.height:360;opacity:status===Image.Ready?1:0}
   readonly property int jacketStatus:app.playerBoundedArt?catalogCover.status:fullArt.status
   Text {font.family:app.uiFont;anchors.centerIn:parent;visible:coverView.jacketStatus!==Image.Ready;text:sessionData.artState==="failed"?"封面暂不可用":app.playerBoundedArt&&catalogCover.pressure===2&&!catalogCover.checking?"等待封面加载条件":"正在加载封面";color:secondary;font.pixelSize:24}
   MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}
