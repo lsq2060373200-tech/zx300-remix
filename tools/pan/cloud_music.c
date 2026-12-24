@@ -329,15 +329,26 @@ static int song_rows_from(cJSON *songs,int offset) {
     }return 1;
 }
 static int song_rows(cJSON *songs) { return song_rows_from(songs,0); }
-static int search_rows(cJSON *j) {
-    return song_rows(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"result"),"songs"));
+static int search_rows(cJSON *j,int offset) {
+    cJSON *result=cJSON_GetObjectItemCaseSensitive(j,"result");
+    cJSON *songs=cJSON_GetObjectItemCaseSensitive(result,"songs");
+    if(!cJSON_IsArray(songs))return 0;
+    int n=cJSON_GetArraySize(songs);
+    cJSON *count=cJSON_GetObjectItemCaseSensitive(result,"songCount");
+    int total=cJSON_IsNumber(count)?count->valueint:offset+n;
+    if(total<offset+n)total=offset+n;
+    printf("page\t%d\t%d\n",offset,total);
+    return song_rows_from(songs,0);
 }
-static int search_album_rows(cJSON *j) {
+static int search_album_rows(cJSON *j,int offset) {
     cJSON *result=cJSON_GetObjectItemCaseSensitive(j,"result");
     cJSON *albums=cJSON_GetObjectItemCaseSensitive(result,"albums");
     if(!cJSON_IsArray(albums))return 0;
     int n=cJSON_GetArraySize(albums);if(n>20)n=20;
-    printf("page\t0\t%d\n",n);
+    cJSON *count=cJSON_GetObjectItemCaseSensitive(result,"albumCount");
+    int total=cJSON_IsNumber(count)?count->valueint:offset+n;
+    if(total<offset+n)total=offset+n;
+    printf("page\t%d\t%d\n",offset,total);
     for(int i=0;i<n;i++) {
         cJSON *a=cJSON_GetArrayItem(albums,i),*id=cJSON_GetObjectItemCaseSensitive(a,"id");
         if(!cJSON_IsNumber(id)||id->valuedouble<=0||id->valuedouble>999999999999999.0)continue;
@@ -933,6 +944,16 @@ static int local_lyric_lookup(const char *arg){
     for(int i=0;i<count;i++)if(local_lyric_print(best[i].id))return 1;
     err="no_lyrics";return 0;
 }
+static int search_arg(const char *arg,int *offset,const char **query) {
+    const char *tab=strchr(arg,'\t');long n=0;
+    if(tab){
+        char *end;n=strtol(arg,&end,10);
+        if(end!=tab||n<0||n>100000||n%20)return 0;
+        *query=tab+1;
+    }else *query=arg;
+    *offset=(int)n;
+    return **query&&strlen(*query)<=256;
+}
 int main(int argc,char **argv) {
     if(argc==3&&!strncmp(argv[1],"ui-",3)){ui_mode=1;argv[1]+=3;}
     stream_mode=argc==3&&!strcmp(argv[1],"stream");
@@ -965,21 +986,23 @@ int main(int argc,char **argv) {
         if(ok)printf("{\"ok\":true,\"bytes\":%zu}\n",s.size);
         free(s.data);
     }else if(!strcmp(argv[1],"search")) {
-        if(strlen(argv[2])>256||!*argv[2]) { err="invalid_query"; goto done; }
+        int offset=0;const char *query=NULL;
+        if(!search_arg(argv[2],&offset,&query)) { err="invalid_query"; goto done; }
         CURL *c=curl_easy_init();
-        char *q=c?curl_easy_escape(c,argv[2],0):NULL;
+        char *q=c?curl_easy_escape(c,query,0):NULL;
         if(q) {
-            char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=1&limit=20&offset=0",q);
-            cJSON *j=json_get(url);if(j){ok=ui_mode?search_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
+            char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=1&limit=20&offset=%d",q,offset);
+            cJSON *j=json_get(url);if(j){ok=ui_mode?search_rows(j,offset):emit(j);cJSON_Delete(j);}curl_free(q);
         }
         curl_easy_cleanup(c);
     }else if(!strcmp(argv[1],"search-albums")) {
-        if(strlen(argv[2])>256||!*argv[2]) { err="invalid_query"; goto done; }
+        int offset=0;const char *query=NULL;
+        if(!search_arg(argv[2],&offset,&query)) { err="invalid_query"; goto done; }
         CURL *c=curl_easy_init();
-        char *q=c?curl_easy_escape(c,argv[2],0):NULL;
+        char *q=c?curl_easy_escape(c,query,0):NULL;
         if(q) {
-            char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=10&limit=20&offset=0",q);
-            cJSON *j=json_get(url);if(j){ok=ui_mode?search_album_rows(j):emit(j);cJSON_Delete(j);}curl_free(q);
+            char url[1200];snprintf(url,sizeof(url),"https://music.163.com/api/search/get/web?s=%s&type=10&limit=20&offset=%d",q,offset);
+            cJSON *j=json_get(url);if(j){ok=ui_mode?search_album_rows(j,offset):emit(j);cJSON_Delete(j);}curl_free(q);
         }
         curl_easy_cleanup(c);
     }else if(!strcmp(argv[1],"local-lyrics")) {
