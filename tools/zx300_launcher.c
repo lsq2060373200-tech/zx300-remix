@@ -163,6 +163,45 @@ static bool net_wifi_ipv4(void){
     if(up){const struct sockaddr_in *a=(const struct sockaddr_in *)&ifr.ifr_addr;up=a->sin_addr.s_addr!=0;}
     close(s);return up;
 }
+static bool net_wifi_gateway(unsigned int *gw_out){
+    FILE *f=fopen("/proc/net/route","r");if(!f)return false;
+    char line[512],iface[IFNAMSIZ],dest[32],gwhex[32];bool found=false;
+    if(fgets(line,sizeof line,f)){
+        while(fgets(line,sizeof line,f)){
+            if(sscanf(line,"%15s %31s %31s",iface,dest,gwhex)!=3)continue;
+            if(strcmp(iface,"wlan0")||strcmp(dest,"00000000"))continue;
+            unsigned int gw=(unsigned int)strtoul(gwhex,NULL,16);
+            if(!gw)continue;
+            *gw_out=gw;found=true;break;
+        }
+    }
+    fclose(f);return found;
+}
+/* 1 reachable, 0 unreachable, -1 no wlan0 default route. A TCP SYN tests a
+ * real round trip here: the RST from a closed gateway port still proves the
+ * data path is alive, unlike a cached ARP entry or blocked ICMP echo. */
+static int net_wifi_health(void){
+    unsigned int gw=0;if(!net_wifi_gateway(&gw))return -1;
+    struct sockaddr_in sa;memset(&sa,0,sizeof sa);sa.sin_family=AF_INET;sa.sin_addr.s_addr=gw;
+    const int ports[]={53,80,443};
+    for(size_t i=0;i<sizeof ports/sizeof ports[0];i++){
+        int s=socket(AF_INET,SOCK_STREAM,0);if(s<0)continue;
+        int flags=fcntl(s,F_GETFL,0);if(flags<0){close(s);continue;}
+        fcntl(s,F_SETFL,flags|O_NONBLOCK);
+        sa.sin_port=htons((unsigned short)ports[i]);
+        int rc=connect(s,(struct sockaddr*)&sa,sizeof sa);bool ok=false;
+        if(rc==0)ok=true;
+        else if(errno==EINPROGRESS){
+            struct pollfd p={s,POLLOUT,0};
+            if(poll(&p,1,300)>0){
+                int err=0;socklen_t len=sizeof err;
+                if(getsockopt(s,SOL_SOCKET,SO_ERROR,&err,&len)==0&&(err==0||err==ECONNREFUSED))ok=true;
+            }
+        }else if(errno==ECONNREFUSED)ok=true;
+        close(s);if(ok)return 1;
+    }
+    return 0;
+}
 static bool net_wifi_connected(void){return net_wifi_status("connected")&&net_wifi_ipv4();}
 static bool net_wifi_saved(void){
     FILE *f=fopen(WIFI_CONF,"r");if(!f)return false;
@@ -219,9 +258,14 @@ static void net_wifi_policy_tick(void){
         net_idle_since=0;net_idle_done=false;net_screen_next=0;
         net_auto_disconnect=false;net_connect_retry_at=0;net_connect_attempts=0;
         if(net_wifi_connected()){
-            net_connect_desire=false;
+            if(net_wifi_health()!=0){
+                net_connect_desire=false;
+            }else{
+                net_connect_desire=true;net_connect_attempts=1;net_connect_retry_at=0;
+                puts("wifi: entry repair");
+            }
         }else{
-            net_connect_desire=true;
+            net_connect_desire=true;net_connect_attempts=0;net_connect_retry_at=0;
             puts("wifi: entry connect");
         }
     }
@@ -232,9 +276,14 @@ static void net_wifi_policy_tick(void){
     if(native.active){
         bool was_dark=net_screen_dark;
         if(t>=net_screen_next){net_screen_next=t+500;net_screen_dark=net_screen_is_off();}
-        if(was_dark&&!net_screen_dark&&net_auto_disconnect){
-            net_auto_disconnect=false;net_connect_desire=true;net_connect_attempts=0;net_connect_retry_at=0;
-            puts("wifi: wake reconnect");
+        if(was_dark&&!net_screen_dark){
+            if(net_auto_disconnect){
+                net_auto_disconnect=false;net_connect_desire=true;net_connect_attempts=1;net_connect_retry_at=0;
+                puts("wifi: wake reconnect");
+            }else if(net_wifi_connected()&&net_wifi_health()==0){
+                net_connect_desire=true;net_connect_attempts=1;net_connect_retry_at=0;
+                puts("wifi: wake repair");
+            }
         }
         playing=native_playback_pending()&&!native.paused;
         if(playing&&net_auto_disconnect){

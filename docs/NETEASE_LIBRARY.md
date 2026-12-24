@@ -51,17 +51,18 @@
 
 ## 自动连接 WiFi、退出与空闲断开
 
-- 进入网易云界面（会话打开）且当前没有 IPv4 时，launcher 自动使用已保存的网络恢复 WiFi；先走 `wifictl.sh wifi-resume`（复用现有 wpa_supplicant，重新启用 network 0，不用整轮重启），失败后再用完整的 `wifi-connect` 重试；包括首次尝试在内总共最多三次。没有 `network=` 配置时不会强行连接。
+- 进入网易云界面（会话打开）时，launcher 先检查已保存的网络和当前连接：没有 IPv4 就自动连接；已有 IPv4 且状态为 `connected` 时，用 TCP SYN 到默认网关（53/80/443，收到 RST 也算通路正常）验证真实数据路径。健康连接不重连；出现“有 IP、`wpa_state=COMPLETED` 但网关不通”的旧状态时记录 `wifi: entry repair`，直接走完整 `wifi-connect`。首次连接仍先用 `wifictl.sh wifi-resume`（复用现有 wpa_supplicant，重新启用 network 0），失败后再用完整的 `wifi-connect` 重试；包括首次尝试在内总共最多三次。没有 `network=` 配置时不会强行连接。
 - 退出网易云界面（会话关闭）后，launcher 自动执行 `wifi-disconnect`，断开当前 WiFi 并停止 DHCP，保留已保存的网络配置；如果自动连接脚本还在运行会先取消它。
-- 网易云界面保持打开、屏幕关闭且没有播放音频满 60 秒时，同样自动断开 WiFi；播放恢复或亮屏会清空计时。息屏断开后，亮屏恢复会话或继续播放会触发一次自动重连。等待期间会短暂持有 `zx300_wifi_idle` wake lock，确保计时和断开脚本不被系统休眠推迟，断开开始或取消后立即释放。
+- 网易云界面保持打开、屏幕关闭且没有播放音频满 60 秒时，同样自动断开 WiFi；播放恢复或亮屏会清空计时。息屏断开后，亮屏恢复会话或继续播放会触发一次自动重连，日志为 `wifi: wake reconnect` / `wifi: auto connect started (wifi-connect)`。等待期间会短暂持有 `zx300_wifi_idle` wake lock，确保计时和断开脚本不被系统休眠推迟，断开开始或取消后立即释放。
+- 自动休眠后曾确认一种设备侧故障：已有 IPv4 和 `wpa_state=COMPLETED`，但网关 ARP 不完整、网关和外网不通；重启 wpa_supplicant、`ifconfig down/up`、关闭 power_save、平台驱动 unbind/bind 均不能恢复，只有给 `/dev/wmtWifi` 写 0 再写 1（或重启）能恢复。现在 `wifi-connect` 在 DHCP 后检查网关 ARP；若数据路径不通，不写 `connected`，而是复位 `/dev/wmtWifi` 后重新连接一次。`wifi-reset` 可手动强制执行，`wifi-health` 只做检查。脚本输出（launcher 自动连接见 `/tmp/zx300-native-cloud/wifi-auto.out`，界面操作见 job 输出）关键字为 `no_gateway`、`reset after gateway failure`、`connected`。
 - 手动在界面里断开 WiFi 后不会被立刻重连；退出后重新进入，或重新连接后再次经历息屏断网/亮屏恢复时，会自动连接。自动连接期间可以照常浏览网格；依赖网络的搜索、加载和在线播放会提示“正在连接 WiFi，请稍候…”而不会把请求失败显示成“请求未完成，请检查网络后重试”。
-- 该功能只断开 WiFi，不删除已保存网络。日志关键字见 `/data/rockbox-zx300/launcher.log` 的 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready`、`wifi: wake reconnect`、`wifi: playback reconnect`、`wifi: screen off idle disconnect`、`wifi: exit disconnect`。
+- 该功能只断开 WiFi，不删除已保存网络。日志关键字见 `/data/rockbox-zx300/launcher.log` 的 `wifi: entry connect`、`wifi: entry repair`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect started (wifi-connect)`、`wifi: auto connect ready`、`wifi: wake reconnect`、`wifi: playback reconnect`、`wifi: screen off idle disconnect`、`wifi: exit disconnect`。
 
 ## 离开列表页时取消未完成的加载
 
 - 进入每日推荐、搜索、喜欢、歌单或专辑列表后，如果在请求完成前返回、切换标签、进入播放页或关闭会话，QML 会把当前页面请求标记为过期，并丢弃随后到达的结果与错误；尚未派发的同页列表请求也会从等待队列中移除。
 - 后端作业已经开始时，离开页面会发送 `cancel` 取消该页面的独立 worker。加载提示随页面退出隐藏；列表结果只在当前页面与列表类型仍匹配时更新，旧页面的“请求未完成”不会在另一个页面重新出现。
-- 账号刷新、WiFi 连接和在线播放等跨页面后台任务仍按自身状态处理，不属于列表加载。该机制只处理退出页面导致的过期结果，不会掩盖设备到网关的真实网络不可达；如果设备已经取得 IPv4 但网关/外网本身不通，在线请求仍会真实失败，需要先检查 WiFi。
+- 账号刷新、WiFi 连接和在线播放等跨页面后台任务仍按自身状态处理，不属于列表加载。该机制只处理退出页面导致的过期结果，不会掩盖设备到网关的真实网络不可达；如果设备已经取得 IPv4 但网关/外网本身不通，`wifi-connect` 会先自愈复位 WiFi 数据路径，复位后仍失败才按真实网络错误显示。
 
 ## 真机验收
 
@@ -72,6 +73,7 @@
 5. 在本地音乐里播放一首没有同名 `.lrc` 的曲目，确认先出现“正在在线获取歌词…”，随后显示同步歌词且音频旁生成同名 `.lrc`；已有 `.lrc` 的曲目播放时不应被改写。
 6. 确认顶部悬浮栏收起时半透明且接近背景；点击后展开灰色磨砂音量面板，输出、WiFi、缓存环（百分比居中）、电池百分比四项横排；播放页的下一首右侧按钮能在顺序/循环/随机间切换图标，底部有四个居中的工具按钮，从左到右为歌词、封面浏览、音效、播放队列（原中间音量按钮不再存在）；在随机和循环模式下各执行一次“下一首”。
 7. 播放实时 FLAC，确认播放页封面下方按钮区按封面主色做纯色过渡，回主页后背景与底部导航（音乐、搜索、我的、设置）一起随封面变色；切换到本地曲目和在线 MP3 再确认底栏颜色跟随，且本地播放的封面主色过渡没有回退。
-8. 退出网易云界面，确认 `wlan0` 失去 IPv4、`/tmp/zx300-pan-r22/status` 为 `disconnected`；重新打开网易云，不手动操作 WiFi，确认 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready` 依次出现且 `wlan0` 恢复 IPv4。
-9. 保持网易云界面打开且不播放，息屏约 60 秒确认断网；亮屏后确认 `wifi: wake reconnect`、`wifi: auto connect started (wifi-resume)` 与 `wifi: auto connect ready` 出现且 WiFi 恢复。播放本地歌曲并息屏 60 秒确认 WiFi 保持连接；在界面里手动断开 WiFi 后确认不会立即重连。
+8. 退出网易云界面，确认 `wlan0` 失去 IPv4、`/tmp/zx300-pan-r22/status` 为 `disconnected`；重新打开网易云，不手动操作 WiFi，确认 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready` 依次出现且 `wlan0` 恢复 IPv4。如果第一次 `wifi-resume` 的网关检查失败，再出现一次 `wifi: auto connect started (wifi-connect)`，最终仍应为 `ready` 且网关可达。
+9. 保持网易云界面打开且不播放，息屏约 60 秒确认断网；亮屏后确认 `wifi: wake reconnect`、`wifi: auto connect started (wifi-connect)` 与 `wifi: auto connect ready` 出现且 WiFi 恢复；若修复了数据路径，`wifi-auto.out` 应出现 `no_gateway`、`reset after gateway failure`、`connected`。播放在线歌曲并息屏 60 秒确认 WiFi 保持连接且音乐不暂停；在界面里手动断开 WiFi 后确认不会立即重连。
 10. 打开每日推荐或搜索，在加载中转回或切换标签；确认加载提示消失，随后旧页面请求即使失败也不会在当前页面弹出“请求未完成”。如果仍有新的同类提示，先确认设备能访问网关和外网。
+11. 设备已有 IPv4、`wpa_state=COMPLETED` 但网关/外网不通时，从界面重新连接 WiFi，确认 `wifi-auto.out`/job 输出出现 `no_gateway`、`reset after gateway failure`、`connected`，随后网关和外网恢复；若进入网易云时发现此状态，launcher 日志应出现 `wifi: entry repair` 并自动执行同一路径。健康连接不应出现 `wifi: entry repair`。

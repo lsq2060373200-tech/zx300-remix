@@ -32,16 +32,36 @@ ensure_wpa() {
         sleep 1
     fi
 }
-
-case "${1:-}" in
-wifi-scan)
-    ensure_wpa || exit 1
-    "$T/wpa_cli" -p "$R/ctrl" -i wlan0 scan >/dev/null 2>&1
+gateway() {
+    $B route -n 2>/dev/null | $B awk '$1=="0.0.0.0" && $8=="wlan0" {print $2; exit}'
+}
+wifi_online() {
+    gw=$(gateway)
+    [ -n "$gw" ] || return 1
+    # Trigger an ARP lookup, then require a resolved gateway entry. A blocked
+    # ICMP echo still passes if the ARP table holds the gateway MAC.
+    $B ping -c 1 -W 1 "$gw" >/dev/null 2>&1
+    $B awk -v ip="$gw" 'NR>1 && $1==ip && $3=="0x2" && $4!="00:00:00:00:00:00" {ok=1} END{exit !ok}' /proc/net/arp
+}
+wifi_power_cycle() {
+    [ -e /dev/wmtWifi ] || return 1
+    stop_dhcp
+    $B killall wpa_supplicant >/dev/null 2>&1
+    [ -e /sys/class/net/wlan0 ] && $B ifconfig wlan0 down >/dev/null 2>&1
+    $B echo 0 > /dev/wmtWifi 2>/dev/null
     sleep 2
-    "$T/wpa_cli" -p "$R/ctrl" -i wlan0 scan_results
-    ;;
-wifi-connect)
-    if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; exit 1; fi
+    $B echo 1 > /dev/wmtWifi 2>/dev/null
+    i=0
+    while [ ! -e /sys/class/net/wlan0 ] && [ $i -lt 20 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    [ -e /sys/class/net/wlan0 ] || return 1
+    $B ifconfig wlan0 up >/dev/null 2>&1
+    return 0
+}
+wifi_connect_once() {
+    if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; return 1; fi
     status connecting
     stop_dhcp
     $B killall wpa_supplicant >/dev/null 2>&1
@@ -61,8 +81,9 @@ wifi-connect)
     if [ $ok -ne 1 ]; then
         echo "association_failed"
         status failed
-        exit 1
+        return 1
     fi
+    $B ifconfig wlan0 0.0.0.0 >/dev/null 2>&1
     status dhcp
     WIFI_RUN="$R" "$B" udhcpc -i wlan0 -b -p "$R/udhcpc.pid" -t 8 -s "$T/dhcp.sh" >/dev/null 2>&1
     ok=0
@@ -78,7 +99,7 @@ wifi-connect)
     if [ $ok -ne 1 ]; then
         echo "dhcp_failed"
         status failed
-        exit 1
+        return 1
     fi
     dns=$($B cat "$R/dns" 2>/dev/null)
     set -- $dns
@@ -86,8 +107,51 @@ wifi-connect)
         /system/bin/setprop net.dns1 "$1"
     fi
     "$T/iw" dev wlan0 set power_save on >/dev/null 2>&1
+    if ! wifi_online; then
+        echo "no_gateway"
+        status failed
+        return 3
+    fi
     status connected
     echo "connected"
+    return 0
+}
+
+case "${1:-}" in
+wifi-scan)
+    ensure_wpa || exit 1
+    "$T/wpa_cli" -p "$R/ctrl" -i wlan0 scan >/dev/null 2>&1
+    sleep 2
+    "$T/wpa_cli" -p "$R/ctrl" -i wlan0 scan_results
+    ;;
+wifi-connect)
+    wifi_connect_once
+    rc=$?
+    if [ $rc -eq 3 ]; then
+        echo "reset after gateway failure"
+        status connecting
+        if wifi_power_cycle; then
+            wifi_connect_once
+            exit $?
+        fi
+        status failed
+        exit $rc
+    fi
+    exit $rc
+    ;;
+wifi-reset)
+    status connecting
+    if wifi_power_cycle; then
+        wifi_connect_once
+        exit $?
+    fi
+    echo "reset_unavailable"
+    status failed
+    exit 1
+    ;;
+wifi-health)
+    if wifi_online; then echo "online"; exit 0; fi
+    echo "offline"; exit 1
     ;;
 wifi-resume)
     if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; exit 1; fi
@@ -140,6 +204,11 @@ wifi-resume)
         /system/bin/setprop net.dns1 "$1"
     fi
     "$T/iw" dev wlan0 set power_save on >/dev/null 2>&1
+    if ! wifi_online; then
+        echo "no_gateway"
+        status failed
+        exit 3
+    fi
     status connected
     echo "connected"
     ;;
