@@ -28,7 +28,7 @@
 
 ## 当前配置的主要功能
 
-- 网易云音乐：直接源（Source Direct）、歌曲/专辑搜索、DSD 扫描与本地 DSD 标签；专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部四个按钮（歌词、封面浏览、音效、播放队列）居中排列；播放模式（顺序/循环/随机）在下一首右侧切换；主页与底部导航随当前封面取色，实时流媒体播放页底部按封面主色做纯色过渡；顶栏半透明磨砂悬浮栏显示输出、WiFi、缓存和电池，点击展开灰色磨砂音量面板；退出网易云自动断开 WiFi，息屏且未播放一分钟后断开 WiFi；进入网易云或息屏断开后亮屏恢复时自动连接已保存 WiFi；离开列表页会取消未完成加载；休眠后网关不通会自动复位 WiFi 芯片并重连；播放期间 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep；本地下载与播放队列显示封面（内存紧张时以 64px 受限加载）；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页；搜索列表封面使用 56px 缩略图；在线列表封面等待缩略图版本确认后再显示，避免先显示再重刷；搜索词为空时点击搜索会复位到未搜索状态；电池百分比每 10 秒读取电池 sysfs，并在界面重新显示时立即刷新。
+- 网易云音乐：直接源（Source Direct）、歌曲/专辑搜索、DSD 扫描与本地 DSD 标签；专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部四个按钮（歌词、封面浏览、音效、播放队列）居中排列；播放模式（顺序/循环/随机）在下一首右侧切换；主页与底部导航随当前封面取色，实时流媒体播放页底部按封面主色做纯色过渡；顶栏半透明磨砂悬浮栏显示输出、WiFi、缓存和电池，点击展开灰色磨砂音量面板；退出网易云自动断开 WiFi，息屏且未播放一分钟后断开 WiFi；进入网易云或息屏断开后亮屏恢复时自动连接已保存 WiFi；离开列表页会取消未完成加载；休眠后网关不通会自动复位 WiFi 芯片并重连；播放期间 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep；本地下载与播放队列显示封面（内存紧张时以 64px 受限加载）；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页；搜索列表封面使用 56px 缩略图；每日推荐、我的歌单、收藏专辑每页 10 条，其余列表仍为 20 条；歌单封面使用独立封面缓存键；列表分页键上移到播放栏上方；翻页后列表回到顶部；在线列表封面等待缩略图版本确认后再显示，且不会被媒体缩略图任务长期阻塞；正在播放页封面解码提升到 360px；搜索词为空时点击搜索会复位到未搜索状态；电池百分比每 10 秒读取电池 sysfs，并在界面重新显示时立即刷新。
 - 文件 WebDAV：索尼主页第二页下方“文件共享”入口（文件夹图标正下方最后格）；默认关闭，页面控制共享 `/contents`；页面内 WiFi 选择器可扫描附近网络并输入密码连接，不打开网易云；默认关闭共享，关闭页面会停止共享并断开 WiFi。设备备份、固件、CFW 等目录不显示。源码与部署见 [文件 WebDAV](docs/WEBDAV.md)。
 - 播放/音效：`HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` 接管库存 PlayerService，网易云音频由 Sony 引擎/音效链处理；音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 编辑库存 `EffectCtrlDmp`；当前参考配置为 VPT-free；旧 R25.7 本地 DSEE/PCM helper 不在当前参考配置中。
 - 网络：QML 支持 WiFi 扫描、连接、忘记网络；Bluetooth PAN 代码仍在源码中。WiFi 需要单独的 Cinder NW-A50 模块/用户态部署。
@@ -116,7 +116,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `77f124...`），不要现场加载旧未 strip 构建。
-- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `f60114c3...`，2,043,540 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（502,718 字节，SHA-256 `f4120612...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`。
+- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `a1b4f6d2...`，2,042,680 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（502,930 字节，SHA-256 `f879a1e2...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,564 字节、SHA-256 `fa5f3d26...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`。
 - 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay

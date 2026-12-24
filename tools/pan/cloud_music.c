@@ -371,7 +371,7 @@ static const char *cover_url(cJSON *song) {
 }
 static int artwork(const char *id) {
     if(!artwork_key_valid(id))return 0;
-    int album=id[0]=='a',songthumb=id[0]=='s',thumb=album||songthumb;
+    int album=id[0]=='a',songthumb=id[0]=='s',playlist=id[0]=='p',thumb=album||songthumb||playlist;
     const char *songid=thumb?id+1:id;
     char path[256],buf[16384],cover[2048]={0};
     snprintf(path,sizeof(path),CACHE "/%s.jpg",id);
@@ -391,6 +391,10 @@ static int artwork(const char *id) {
             detail=json_get_timeout(api,10);
             src=str(cJSON_GetObjectItemCaseSensitive(detail,"album"),"picUrl");
         }
+    }else if(playlist){
+        char api[256];snprintf(api,sizeof(api),"https://music.163.com/api/v6/playlist/detail?id=%s&n=0&s=0",songid);
+        detail=json_get_timeout(api,10);
+        if(detail)src=str(cJSON_GetObjectItemCaseSensitive(detail,"playlist"),"coverImgUrl");
     }else{
         snprintf(path,sizeof(path),CACHE "/%s.json",songid);
         fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);

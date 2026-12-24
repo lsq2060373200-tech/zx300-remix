@@ -40,7 +40,7 @@ static inline int artwork_open(const char *path,size_t *bytes,const char **mime)
 static inline bool artwork_key_valid(const char *id){
     if(!id||!*id)return false;
     const char *p=id;
-    if(*p=='a'||*p=='s')p++;
+    if(*p=='a'||*p=='s'||*p=='p')p++;
     size_t n=strlen(p);
     if(!n||n>18)return false;
     return strspn(p,"0123456789")==n;

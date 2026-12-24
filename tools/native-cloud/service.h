@@ -479,7 +479,7 @@ static bool native_action(cJSON*j){
   size_t n=strlen(arg);
   if(!n||n>6||strspn(arg,"0123456789")!=n)return false;
   unsigned long offset=strtoul(arg,NULL,10);
-  if(offset>100000||offset%20)return false;
+  if(offset>100000||offset%10)return false;
   return native_job_start(0,cmd,"ui-daily",arg,false);
  }
  struct {const char*cmd,*verb;bool network;} verbs[]={

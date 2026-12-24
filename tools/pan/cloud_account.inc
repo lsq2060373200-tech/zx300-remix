@@ -102,7 +102,7 @@ static int daily_rows(cJSON *songs,int offset) {
         if(!cJSON_IsNumber(id)||id->valuedouble<1||id->valuedouble>9007199254740991.0||
            (double)(unsigned long long)id->valuedouble!=id->valuedouble||!name||!*name)continue;
         int index=total++;
-        if(index<offset||index>=offset+20)continue;
+        if(index<offset||index>=offset+10)continue;
         cJSON *row=cJSON_CreateObject();
         if(!cJSON_AddItemToArray(page,row)){cJSON_Delete(row);goto done;}
         for(size_t k=0;k<sizeof(fields)/sizeof(fields[0]);k++) {
@@ -119,7 +119,7 @@ done:
 static int account_command(const char *command,const char *arg) {
     int offset=0;
     if(!strcmp(command,"daily")&&(strlen(arg)>6||strspn(arg,"0123456789")!=strlen(arg)||
-       !offset_arg(arg,&offset)||offset%20))return 0;
+       !offset_arg(arg,&offset)||offset%10))return 0;
     if(!account_ready()){err="account_storage_failed";return 0;}
     if(!strcmp(command,"login"))return qr_login();
     if(!strcmp(command,"verify"))return start_verification();
@@ -172,12 +172,12 @@ static int account_command(const char *command,const char *arg) {
         if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(j,"ids"),offset);
     } else if(!strcmp(command,"playlists")) {
         if(!offset_arg(arg,&offset))return 0;
-        snprintf(path,sizeof(path),"/api/user/playlist?uid=%s&limit=20&offset=%d",uid,offset);j=account_get(path);
+        snprintf(path,sizeof(path),"/api/user/playlist?uid=%s&limit=10&offset=%d",uid,offset);j=account_get(path);
         if(response_code(j)==200) {
             cJSON *list=cJSON_GetObjectItemCaseSensitive(j,"playlist");int total=cJSON_GetArraySize(list);
             int more=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"more"));
             printf("page\t%d\t%d\n",offset,offset+total+(more?1:0));
-            for(int i=0;i<total&&i<20;i++) {
+            for(int i=0;i<total&&i<10;i++) {
                 cJSON *p=cJSON_GetArrayItem(list,i),*id=cJSON_GetObjectItemCaseSensitive(p,"id"),*n=cJSON_GetObjectItemCaseSensitive(p,"trackCount");
                 if(!cJSON_IsNumber(id)||id->valuedouble<=0)continue;
                 printf("%.0f\t%d\t",id->valuedouble,cJSON_IsNumber(n)?n->valueint:0);field(str(p,"name"));
@@ -186,7 +186,7 @@ static int account_command(const char *command,const char *arg) {
         }
     } else if(!strcmp(command,"albums")) {
         if(!offset_arg(arg,&offset))return 0;
-        snprintf(path,sizeof(path),"/api/album/sublist?limit=20&offset=%d",offset);j=account_get(path);
+        snprintf(path,sizeof(path),"/api/album/sublist?limit=10&offset=%d",offset);j=account_get(path);
         if(response_code(j)==200) {
             cJSON *list=cJSON_GetObjectItemCaseSensitive(j,"data");
             if(!cJSON_IsArray(list))list=cJSON_GetObjectItemCaseSensitive(j,"albums");
@@ -196,7 +196,7 @@ static int account_command(const char *command,const char *arg) {
             int total=cJSON_IsNumber(cnt)?cnt->valueint:offset+n+(more?1:0);
             if(total<offset+n)total=offset+n;
             printf("page\t%d\t%d\n",offset,total);
-            for(int i=0;i<n&&i<20;i++) {
+            for(int i=0;i<n&&i<10;i++) {
                 cJSON *a=cJSON_GetArrayItem(list,i),*id=cJSON_GetObjectItemCaseSensitive(a,"id"),*size=cJSON_GetObjectItemCaseSensitive(a,"size");
                 if(!cJSON_IsNumber(id)||id->valuedouble<=0)continue;
                 char album_id[24];snprintf(album_id,sizeof(album_id),"%.0f",id->valuedouble);

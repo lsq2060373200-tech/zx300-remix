@@ -415,7 +415,7 @@ static bool native_adopt_stream(const char *id,const char *quality,char *out,siz
  * song's art job, metadata result, lyric revision or playback queue. */
 static bool native_thumbnail(const char*id){
  if(!artwork_key_valid(id)||native.jobs[4].pid||native.waiting||native.clearing)return false;
- bool thumb=id[0]=='a'||id[0]=='s';
+ bool thumb=id[0]=='a'||id[0]=='s'||id[0]=='p';
 #ifdef NETEASE_KEEP_SONGS
  if(thumb){
   char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
@@ -677,7 +677,7 @@ static void native_tick(void){
   bool ok=p>0&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
   if(i==4){
 #ifdef NETEASE_KEEP_SONGS
-   if(ok&&(j->arg[0]=='a'||j->arg[0]=='s')&&artwork_key_valid(j->arg)){
+   if(ok&&(j->arg[0]=='a'||j->arg[0]=='s'||j->arg[0]=='p')&&artwork_key_valid(j->arg)){
     char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",j->arg);
     int art=artwork_open(file,NULL,NULL);
     if(art>=0){close(art);media_notify(j->arg,MEDIA_ART);}
