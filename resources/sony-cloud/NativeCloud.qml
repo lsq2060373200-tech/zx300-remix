@@ -120,7 +120,7 @@ Rectangle {
  property int offset: 0
  property int total: 0
  property string listing: ""
- readonly property int listPageSize:page==="list"&&(listing==="daily"||listing==="playlists"||listing==="albums")?10:20
+ readonly property int listPageSize:page==="list"&&(listing==="daily"||listing==="playlists"||listing==="albums"||listing==="playlist")?10:20
  property string playlistId: ""
  property string account: ""
  property bool accountSaved:sessionData.savedAccount===true&&!sessionData.accountExpired&&loginState!==8821
@@ -1691,7 +1691,7 @@ Rectangle {
   onTargetArtChanged:{generation++;checking=false;pressure=2;decodePixels=0;if(targetArt)coverDelay.restart();else coverDelay.stop();}
   Timer {id:coverDelay;interval:120;onTriggered:catalogCover.checkHealth()}
   Timer {interval:1400;running:!!catalogCover.targetArt;repeat:true;onTriggered:catalogCover.checkHealth()}
-  sourceSize:Qt.size(decodePixels||360,decodePixels||360)
+  sourceSize:Qt.size(decodePixels||160,decodePixels||160)
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
@@ -1699,17 +1699,20 @@ Rectangle {
  // area fades the jacket into the sampled dominant color, then stays a pure tint.
  Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible
   opacity:coverPosition.reveal
-  x:catalogCover.x;y:catalogCover.y+300*catalogCover.scale
-  width:480;height:540;scale:catalogCover.scale;transformOrigin:Item.TopLeft
+  x:catalogCover.x;y:catalogCover.y+240*catalogCover.scale
+  width:480;height:560;scale:catalogCover.scale;transformOrigin:Item.TopLeft
   sourceComponent:Component {
    Item {
-    Rectangle {objectName:"CloudAlbumTintFade";y:0;width:480;height:180;opacity:coverPosition.jacketOpacity
+    Rectangle {objectName:"CloudAlbumTintFade";y:0;width:480;height:240;opacity:coverPosition.jacketOpacity
      gradient:Gradient {
-      GradientStop {position:0;color:"transparent"}
-      GradientStop {position:1;color:app.mediaTint}
+      GradientStop {position:0.0;color:"transparent"}
+      GradientStop {position:0.25;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.12)}
+      GradientStop {position:0.55;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.45)}
+      GradientStop {position:0.80;color:Qt.rgba(app.mediaTint.r,app.mediaTint.g,app.mediaTint.b,0.78)}
+      GradientStop {position:1.0;color:app.mediaTint}
      }
     }
-    Rectangle {objectName:"CloudAlbumTint";y:180;width:480;height:360;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
+    Rectangle {objectName:"CloudAlbumTint";y:240;width:480;height:320;color:app.mediaTint;opacity:coverPosition.jacketOpacity}
    }
   }
  }
@@ -1732,7 +1735,7 @@ Rectangle {
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
    if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
    c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
-   c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,300,0,480);fade.addColorStop(0,"white");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
+   c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,240,0,480);fade.addColorStop(0,"white");fade.addColorStop(0.25,"rgba(255,255,255,0.86)");fade.addColorStop(0.55,"rgba(255,255,255,0.48)");fade.addColorStop(0.8,"rgba(255,255,255,0.16)");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
  }
  }}
  }
@@ -1742,15 +1745,16 @@ Rectangle {
     var state=JSON.parse(text);
     if(!state||state.dark)return null;
     if(state.artPressure===undefined){
-     if(state.pressure===0)return {level:0,playerPixels:360,rowPixels:96,spacingMs:68};
-     if(state.pressure===1)return {level:1,playerPixels:360,rowPixels:80,spacingMs:120};
+     if(state.pressure===0)return {level:0,playerPixels:240,rowPixels:96,spacingMs:68};
+     if(state.pressure===1)return {level:1,playerPixels:240,rowPixels:80,spacingMs:120};
     }else if((state.artPressure===0||state.artPressure===1)&&
              (state.playerPixels===160||state.playerPixels===240||state.playerPixels===480)&&
              (state.rowPixels===64||state.rowPixels===80||state.rowPixels===96||state.rowPixels===128)&&
              (state.spacingMs===68||state.spacingMs===120)){
-     // Keep the player jacket sharper while browsing thumbnails retain their
-     // established row budget.
-     state.playerPixels=360;
+     // Keep compatibility with older launchers but never decode the full-size
+     // 480px player jacket or 128px browsing thumbnails. The cache files stay
+     // unchanged for full-screen exports and local-media covers.
+     state.playerPixels=240;
      state.rowPixels=state.artPressure===0?96:80;
      state.level=state.artPressure;state.modern=true;return state;
     }
@@ -1886,7 +1890,9 @@ Rectangle {
    // received a healthy reading; a delayed reply must not revive old rows.
    // Keep retiring delegates on the lightweight path. Switching back to
    // regular loaders/image caching during teardown creates transient copies.
-   readonly property bool budgetQueue:page==="queue"&&app.boundedArtwork
+   // The native queue is bounded, and queue rows must keep the normal cover
+   // path so their artwork is fetched like any other online song list.
+   readonly property bool budgetQueue:false
    readonly property bool indexed:!!app.rows.catalog||budgetQueue
    readonly property var emptyRow:({name:"",artist:""})
    // The transport queue is an ordinary array, even for catalog playback.
@@ -3205,7 +3211,7 @@ Rectangle {
   opacity:coverMode?1:0
   Behavior on opacity {NumberAnimation {duration:160}}
   Item {id:fullJacketSlot;width:480;height:480;anchors.centerIn:parent}
-  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.boundedArtwork?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:360;sourceSize.height:360;opacity:status===Image.Ready?1:0}
+  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.boundedArtwork?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:240;opacity:status===Image.Ready?1:0}
   readonly property int jacketStatus:app.boundedArtwork?catalogCover.status:fullArt.status
   Text {font.family:app.uiFont;anchors.centerIn:parent;visible:coverView.jacketStatus!==Image.Ready;text:sessionData.artState==="failed"?"封面暂不可用":app.boundedArtwork&&catalogCover.pressure===2&&!catalogCover.checking?"等待封面加载条件":"正在加载封面";color:secondary;font.pixelSize:24}
   MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}

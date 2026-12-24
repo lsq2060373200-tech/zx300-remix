@@ -66,9 +66,9 @@ static int qr_poll(void) {
 static int offset_arg(const char *arg,int *offset) {
     char *end;long n=strtol(arg,&end,10);if(!*arg||*end||n<0||n>100000)return 0;*offset=n;return 1;
 }
-static int detail_rows(cJSON *ids,int offset) {
+static int detail_rows(cJSON *ids,int offset,int limit) {
     int total=cJSON_GetArraySize(ids);char spec[1536]="[";size_t used=1;
-    for(int i=offset;i<total&&i<offset+20;i++) {
+    for(int i=offset;i<total&&i<offset+limit;i++) {
         cJSON *id=cJSON_GetArrayItem(ids,i);
         if(cJSON_IsObject(id))id=cJSON_GetObjectItemCaseSensitive(id,"id");
         if(!cJSON_IsNumber(id)||id->valuedouble<=0)continue;
@@ -169,7 +169,7 @@ static int account_command(const char *command,const char *arg) {
     }else if(!strcmp(command,"favorites")) {
         if(!offset_arg(arg,&offset))return 0;
         snprintf(path,sizeof(path),"/api/song/like/get?uid=%s",uid);j=account_get(path);
-        if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(j,"ids"),offset);
+        if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(j,"ids"),offset,20);
     } else if(!strcmp(command,"playlists")) {
         if(!offset_arg(arg,&offset))return 0;
         snprintf(path,sizeof(path),"/api/user/playlist?uid=%s&limit=10&offset=%d",uid,offset);j=account_get(path);
@@ -210,7 +210,7 @@ static int account_command(const char *command,const char *arg) {
         char id[24];const char *colon=strchr(arg,':');if(!colon||colon-arg>=23)return 0;
         memcpy(id,arg,colon-arg);id[colon-arg]=0;if(!numeric_id(id)||!offset_arg(colon+1,&offset))return 0;
         snprintf(path,sizeof(path),"/api/v6/playlist/detail?id=%s&n=0&s=0",id);j=account_get(path);
-        if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"playlist"),"trackIds"),offset);
+        if(response_code(j)==200)ok=detail_rows(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j,"playlist"),"trackIds"),offset,10);
     } else if(!strcmp(command,"album")) {
         char id[24];const char *colon=strchr(arg,':');if(!colon||colon-arg>=23)return 0;
         memcpy(id,arg,colon-arg);id[colon-arg]=0;if(!numeric_id(id)||!offset_arg(colon+1,&offset))return 0;
