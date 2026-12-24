@@ -47,7 +47,7 @@
 | `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` | `tools/player-bridge/zx300_player_bridge.cpp`，需要目标设备 Sony 库 |
 | `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` | `tools/hgrm_bridge_launch_remix_probe.sh` |
 | `/system/vendor/rockbox-zx300/libremix_qml_probe.so` | `resources/remix-qml-probe/libremix_qml_probe.so` |
-| `/system/vendor/rockbox-zx300/remix-boot.sh` | `tools/remix_boot.sh` |
+| `/system/vendor/rockbox-zx300/remix-boot.sh` | `tools/remix_boot.sh`（含开机清理网易云封面/歌词/数字元数据缓存） |
 | `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` | `tools/zx300_sony_cloud_entry.sh` |
 | `/system/vendor/rockbox-zx300/sony-handoff.sh` | `tools/zx300_sony_handoff.sh` |
 | `/system/vendor/rockbox-zx300/network/wifictl.sh` | `tools/pan/wifictl.sh` |
