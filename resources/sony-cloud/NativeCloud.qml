@@ -458,7 +458,33 @@ Rectangle {
  }
  function closeKeyboard(){
   keyboard=false;
+  if(pageJumpMode)closePageJump();
   if(wifiPasswordMode){wifiPasswordMode=false;wifiTarget="";wifiPasswordText="";phoneTarget="";chinese=true;caps=false;composing="";candidatePage=0;editor.text=searchText.text;}
+ }
+ function closePageJump(){
+  if(!pageJumpMode)return;
+  pageJumpMode=false;pageJumpText="";numbers=false;chinese=true;caps=false;composing="";candidatePage=0;editor.text=searchText.text;
+ }
+ function openPageJump(n){
+  if((page!=="list"&&page!=="search")||total<=20||pending||sessionData.busy||dailyRequest>=0)return;
+  finishComposition();
+  pageJumpText=String(Math.max(1,Math.min(Math.ceil(total/20),Math.round(Number(n)||1))));
+  wifiPasswordMode=false;wifiPasswordText="";wifiTarget="";
+  pageJumpMode=true;chinese=false;caps=false;composing="";candidatePage=0;numbers=true;keyboard=true;editor.text=pageJumpText;editor.cursorPosition=editor.text.length;
+ }
+ function submitPageInput(){
+  var n=parseInt(pageJumpText,10);
+  closePageJump();keyboard=false;
+  if(isFinite(n))jumpToPage(n);
+ }
+ function jumpToPage(n){
+  if((page!=="list"&&page!=="search")||total<=20||pending||sessionData.busy||dailyRequest>=0)return;
+  var pages=Math.max(1,Math.ceil(total/20));
+  n=Math.max(1,Math.min(pages,Math.round(Number(n)||1)));
+  if(n===Math.max(1,Math.floor(offset/20)+1))return;
+  closePageJump();keyboard=false;
+  if(dailyList)openDaily((n-1)*20);
+  else{offset=(n-1)*20;fetchRows();}
  }
  function finishPhoneSelection(s){
   var target=phoneTarget;phoneTarget="";
@@ -488,6 +514,8 @@ Rectangle {
  property string composingLabel: composingParts.length?composingParts.map(function(p){return p.key;}).join(" · "):composing
  onComposingChanged: candidatePage=0
  property bool numbers: false
+ property bool pageJumpMode: false
+ property string pageJumpText: ""
  property bool loginPolling: false
  property bool accountAfterConnect: false
  property bool networkReturnPending: false
@@ -1089,11 +1117,11 @@ Rectangle {
    waveStartIndex=startIndex>=0&&startIndex<items.length?startIndex:0;
    listing=kind;rows=items;
   }
-  page=p;pageTitle=title;keyboard=false;notice="";motion=1;
+  page=p;pageTitle=title;keyboard=false;if(pageJumpMode)closePageJump();notice="";motion=1;
   if(mediaPage)transition.stop();else transition.restart();
  }
- function back(){if(forgetTarget){forgetTarget=null;return;}if(waveWide){waveView.item.wide=false;return;}if(cachePrompt){cachePrompt=null;return;}if(selectingCache){exitCacheSelection();return;}if(analysisOpen){analyzerLoader.item.closeView();return;}if(outputMenu){outputMenu=false;return;}if(playerMenu){playerMenu=false;return;}if(clearCacheConfirm){clearCacheConfirm=false;return;}if(page==="list"&&localAlbumOpen){closeLocalAlbum();return;}if(coverMode){coverMode=false;return;}keyboard=false;wifiPasswordMode=false;wifiPasswordText="";wifiTarget="";editor.text=searchText.text;modal=false;loginPolling=false;if(history.length){var h=history.slice(),last=h.pop();history=h;waveStartIndex=last.waveIndex||0;page=last.page;pageTitle=last.title;rows=last.rows;listing=last.listing;offset=last.offset;total=last.total;playlistId=last.playlistId;if(cachedList&&last.scroll)results.contentY=results.originY+last.scroll;}else{page="home";pageTitle="网易云音乐";}motion=-1;transition.restart();}
- function chooseTab(t){playerMenu=false;clearCacheConfirm=false;coverMode=false;tab=t;history=[];keyboard=false;loginPolling=false;notice="";rows=[];page=["home","search","library","settings"][t];pageTitle=["网易云音乐","搜索","我的音乐","设置"][t];motion=1;transition.restart();if(t===2&&networkConnected&&!clockNeedsSync&&!pending&&!sessionData.busy&&sessionData.savedAccount!==false&&!sessionData.accountExpired){wantAccount();restoreSession(sessionData,false);}}
+ function back(){if(forgetTarget){forgetTarget=null;return;}if(waveWide){waveView.item.wide=false;return;}if(cachePrompt){cachePrompt=null;return;}if(selectingCache){exitCacheSelection();return;}if(analysisOpen){analyzerLoader.item.closeView();return;}if(outputMenu){outputMenu=false;return;}if(playerMenu){playerMenu=false;return;}if(clearCacheConfirm){clearCacheConfirm=false;return;}if(page==="list"&&localAlbumOpen){closeLocalAlbum();return;}if(coverMode){coverMode=false;return;}keyboard=false;if(pageJumpMode)closePageJump();wifiPasswordMode=false;wifiPasswordText="";wifiTarget="";editor.text=searchText.text;modal=false;loginPolling=false;if(history.length){var h=history.slice(),last=h.pop();history=h;waveStartIndex=last.waveIndex||0;page=last.page;pageTitle=last.title;rows=last.rows;listing=last.listing;offset=last.offset;total=last.total;playlistId=last.playlistId;if(cachedList&&last.scroll)results.contentY=results.originY+last.scroll;}else{page="home";pageTitle="网易云音乐";}motion=-1;transition.restart();}
+ function chooseTab(t){playerMenu=false;clearCacheConfirm=false;coverMode=false;tab=t;history=[];keyboard=false;if(pageJumpMode)closePageJump();loginPolling=false;notice="";rows=[];page=["home","search","library","settings"][t];pageTitle=["网易云音乐","搜索","我的音乐","设置"][t];motion=1;transition.restart();if(t===2&&networkConnected&&!clockNeedsSync&&!pending&&!sessionData.busy&&sessionData.savedAccount!==false&&!sessionData.accountExpired){wantAccount();restoreSession(sessionData,false);}}
  function time(ms){var s=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(s/60)+":"+(s%60<10?"0":"")+(s%60);}
  function artVersion(id){return String(id)===String(song.id)?sessionData.artRevision||0:thumbnailVersion(id);}
  function art(id){return id && api ? api+"art/"+id+"?v="+artVersion(id)+"r"+(imageRetries[id]||0) : "";}
@@ -1854,7 +1882,8 @@ Rectangle {
    property bool healthStalled:false
    property int nextPixels:96
    property int nextDelay:68
-   readonly property bool coversAllowed:artPressure<2
+   readonly property bool localCovers:app.cachedList||page==="queue"
+   readonly property bool coversAllowed:artPressure<2||localCovers
    onListBankChanged:{
     trimRetired.stop();trimPending=false;
     if(listBank)catalogScroll.restart();else coverStep.stop();
@@ -1867,7 +1896,7 @@ Rectangle {
     trimPending=false;
    }
    property bool trimPending:false
-   onHealthBankChanged:{healthStalled=false;artPressure=2;checkCoverHealth();}
+   onHealthBankChanged:{healthStalled=false;artPressure=2;if(localCovers){nextPixels=64;nextDelay=140;}checkCoverHealth();}
    function checkCoverHealth(){
     var bank=healthBank;
     if(!bank||bank.checking||bank.failed)return;
@@ -1878,7 +1907,7 @@ Rectangle {
      // A local image transfer can outlast the 850 ms health deadline.
      // Pause admissions on the first timeout without cycling live textures.
      // A second timeout, darkness or explicit high pressure unloads them.
-     if(code===0&&!results.healthStalled&&results.coversAllowed){
+     if(code===0&&!results.healthStalled&&results.coversAllowed&&!results.localCovers){
       results.healthStalled=true;coverStep.stop();return;
      }
      var stalled=results.healthStalled;
@@ -2079,10 +2108,28 @@ Rectangle {
     }
    }
    }
-   footer:Item {width:results.width;visible:height>0;height:app.coverList?150:(page==="network"||page==="headphones"||paged)?80:0
+   footer:Item {id:resultsFooter;width:results.width;visible:height>0;height:app.coverList?150:(page==="network"||page==="headphones"||paged)?80:0
     property bool paged:(page==="search"||page==="list")&&!app.cachedList&&!app.localList&&total>20
-    Text {opacity:scanAgainHit.enabled?1:0.4;font.family:app.uiFont;visible:parent.paged||page==="network"||page==="headphones";anchors.horizontalCenter:parent.horizontalCenter;y:18;text:(page==="network"||page==="headphones")?(page==="headphones"?"重新扫描附近耳机":"重新扫描附近 WiFi"):(offset+rows.length<total?"加载下一页":"返回第一页");color:accent;font.pixelSize:23}
-    MouseArea {id:scanAgainHit;objectName:"CloudScanAgain";anchors.fill:parent;enabled:page==="network"?!app.phoneControlsBusy:page==="headphones"?(!pending&&!sessionData.busy&&!scanBusy):(!sessionData.busy&&!scanBusy&&dailyRequest<0&&parent.paged);onClicked:{if(page==="headphones")scanHeadphones();else if(page==="network")app.networkAction("scan");else if(app.dailyList)app.openDaily(offset+rows.length<total?offset+20:0);else{offset=offset+rows.length<total?offset+20:0;fetchRows();}}}
+    property int pageCount:Math.max(1,Math.ceil(total/20))
+    property int pageNo:Math.min(pageCount,Math.max(1,Math.floor(offset/20)+1))
+    property bool pageBusy:pending||sessionData.busy||scanBusy||dailyRequest>=0
+    Text {opacity:scanAgainHit.enabled?1:0.4;font.family:app.uiFont;visible:page==="network"||page==="headphones";anchors.horizontalCenter:parent.horizontalCenter;y:18;text:page==="headphones"?"重新扫描附近耳机":"重新扫描附近 WiFi";color:accent;font.pixelSize:23}
+    Row {visible:resultsFooter.paged;anchors.horizontalCenter:parent.horizontalCenter;anchors.verticalCenter:parent.verticalCenter;spacing:8
+     Rectangle {objectName:"CloudPrevPage";width:98;height:44;radius:22;color:prevHit.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge;opacity:resultsFooter.pageNo>1&&!resultsFooter.pageBusy?1:0.35
+      Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:19;color:primary;text:"上一页"}
+      MouseArea {id:prevHit;objectName:"CloudPrevPageHit";anchors.fill:parent;enabled:resultsFooter.pageNo>1&&!resultsFooter.pageBusy;onClicked:app.jumpToPage(resultsFooter.pageNo-1)}
+     }
+     Rectangle {objectName:"CloudPageNumber";width:200;height:44;radius:22;color:pageHit.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge;opacity:resultsFooter.pageBusy?0.45:1
+      Text {x:0;y:4;width:parent.width;horizontalAlignment:Text.AlignHCenter;font.family:app.uiFont;font.pixelSize:18;color:primary;text:"第 "+resultsFooter.pageNo+" / "+resultsFooter.pageCount+" 页"}
+      Text {x:0;y:25;width:parent.width;horizontalAlignment:Text.AlignHCenter;font.family:app.uiFont;font.pixelSize:11;color:secondary;text:"点击修改"}
+      MouseArea {id:pageHit;objectName:"CloudPageJump";anchors.fill:parent;enabled:!resultsFooter.pageBusy;onClicked:app.openPageJump(resultsFooter.pageNo)}
+     }
+     Rectangle {objectName:"CloudNextPage";width:98;height:44;radius:22;color:nextHit.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge;opacity:resultsFooter.pageNo<resultsFooter.pageCount&&!resultsFooter.pageBusy?1:0.35
+      Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:19;color:primary;text:"下一页"}
+      MouseArea {id:nextHit;objectName:"CloudNextPageHit";anchors.fill:parent;enabled:resultsFooter.pageNo<resultsFooter.pageCount&&!resultsFooter.pageBusy;onClicked:app.jumpToPage(resultsFooter.pageNo+1)}
+     }
+    }
+    MouseArea {id:scanAgainHit;objectName:"CloudScanAgain";anchors.fill:parent;enabled:page==="network"?!app.phoneControlsBusy:page==="headphones"?(!pending&&!sessionData.busy&&!scanBusy):false;onClicked:{if(page==="headphones")scanHeadphones();else if(page==="network")app.networkAction("scan");}}
    }
   }
   Column {visible:page==="library";width:432;spacing:16
@@ -3082,12 +3129,21 @@ Rectangle {
   MouseArea {anchors.fill:parent;onWheel:wheel.accepted=true}
   Rectangle {width:parent.width;height:1;color:menuEdge}
   Rectangle {x:12;y:12;width:392;height:48;radius:8;color:menuSurface
-   TextInput {font.family:app.uiFont;id:editor;objectName:"CloudKeyboardEditor";x:12;y:7;width:368;height:34;color:primary;selectionColor:"#39796f";font.pixelSize:25;text:app.wifiPasswordMode?app.wifiPasswordText:searchText.text;echoMode:app.wifiPasswordMode?TextInput.Password:TextInput.Normal;maximumLength:app.wifiPasswordMode?63:120;clip:true;selectByMouse:true;onTextChanged:if(app.wifiPasswordMode)app.wifiPasswordText=text;else searchText.text=text;onAccepted:if(app.wifiPasswordMode)app.submitWifiPassword();else submitSearch()
+   TextInput {font.family:app.uiFont;id:editor;objectName:"CloudKeyboardEditor";x:12;y:7;width:368;height:34;color:primary;selectionColor:"#39796f";font.pixelSize:25;text:app.wifiPasswordMode?app.wifiPasswordText:(app.pageJumpMode?app.pageJumpText:searchText.text);echoMode:app.wifiPasswordMode?TextInput.Password:TextInput.Normal;maximumLength:app.wifiPasswordMode?63:(app.pageJumpMode?4:120);clip:true;selectByMouse:true
+    onTextChanged:{
+     if(app.wifiPasswordMode)app.wifiPasswordText=text;
+     else if(app.pageJumpMode)app.pageJumpText=text;
+     else searchText.text=text;
+    }
+    onAccepted:if(app.wifiPasswordMode)app.submitWifiPassword();else if(app.pageJumpMode)app.submitPageInput();else submitSearch()
     Keys.onPressed:{
      if(event.key===Qt.Key_Backspace){keyboardBackspace();event.accepted=true;}
      else if(event.key===Qt.Key_Space&&composing){if(candidates.length)commit(0);else finishComposition();event.accepted=true;}
      else if(event.key===Qt.Key_Escape){app.closeKeyboard();event.accepted=true;}
-     else if(event.text&&!(event.modifiers&(Qt.ControlModifier|Qt.MetaModifier|Qt.AltModifier))&&event.key!==Qt.Key_Return&&event.key!==Qt.Key_Enter){typeKey(event.text);event.accepted=true;}
+     else if(event.text&&!(event.modifiers&(Qt.ControlModifier|Qt.MetaModifier|Qt.AltModifier))&&event.key!==Qt.Key_Return&&event.key!==Qt.Key_Enter){
+      if(app.pageJumpMode){if(/^[0-9]$/.test(event.text))editor.insert(editor.cursorPosition,event.text);event.accepted=true;}
+      else{typeKey(event.text);event.accepted=true;}
+     }
     }
    }
   }
@@ -3095,8 +3151,8 @@ Rectangle {
    Loader {anchors.centerIn:parent;width:26;height:26;sourceComponent:glyph;property string symbol:"down"}
    MouseArea {id:hideKey;objectName:"CloudKeyboardHide";anchors.fill:parent;onClicked:app.closeKeyboard()}
   }
-  Text {objectName:"CloudComposition";x:16;y:69;width:448;height:29;text:app.wifiPasswordMode?("WiFi 密码 · "+(app.wifiTarget||"")):(composing?composingLabel:(chinese?"输入连续拼音，轻点候选词":"英文输入"));color:composing?"#ffffff":secondary;font.family:app.uiFont;font.pixelSize:22;elide:Text.ElideLeft}
-  Row {objectName:"CloudCandidates";x:12;y:104;spacing:4;visible:!app.wifiPasswordMode
+  Text {objectName:"CloudComposition";x:16;y:69;width:448;height:29;text:app.pageJumpMode?("输入 1–"+Math.max(1,Math.ceil(total/20))+" 的页码"):(app.wifiPasswordMode?("WiFi 密码 · "+(app.wifiTarget||"")):(composing?composingLabel:(chinese?"输入连续拼音，轻点候选词":"英文输入")));color:composing?"#ffffff":secondary;font.family:app.uiFont;font.pixelSize:22;elide:Text.ElideLeft}
+  Row {objectName:"CloudCandidates";x:12;y:104;spacing:4;visible:!app.wifiPasswordMode&&!app.pageJumpMode
    Repeater {model:6
     Rectangle {width:index===0||index===5?40:89;height:60;radius:7;color:candidateHit.pressed?menuPressed:menuSurface
      property int candidateIndex:candidatePage*4+index-1
@@ -3118,14 +3174,14 @@ Rectangle {
      }
     }
    }
-   Row {height:58;spacing:5;Repeater {model:["123","语言","空格","退格","搜索"]
-    Rectangle {width:index===2?130:80;height:58;radius:8;color:controlHit.pressed?menuPressed:index===4?accent:panelInk
-     Text {font.family:app.uiFont;anchors.centerIn:parent;text:index===1?(app.wifiPasswordMode?(caps?"小写":"大写"):(chinese?"中 / 英":"英 / 中")):index===4&&app.wifiPasswordMode?"连接":modelData;color:index===4?baseInk:primary;font.pixelSize:index===1?18:22}
-     MouseArea {id:controlHit;objectName:"CloudKeyboardControl"+index;anchors.fill:parent;onClicked:{if(index===0)numbers=!numbers;else if(index===1){if(app.wifiPasswordMode)caps=!caps;else{finishComposition();chinese=!chinese;}}else if(index===2){if(composing){if(candidates.length)commit(0);else finishComposition();}else editor.insert(editor.cursorPosition," ");}else if(index===3)keyboardBackspace();else if(app.wifiPasswordMode)app.submitWifiPassword();else submitSearch();}}
+   Row {height:58;spacing:5;Repeater {model:app.pageJumpMode?["退格","跳转"]:["123","语言","空格","退格","搜索"]
+    Rectangle {width:app.pageJumpMode?(index===1?200:120):(index===2?130:80);height:58;radius:8;color:controlHit.pressed?menuPressed:(app.pageJumpMode?index===1:index===4)?accent:panelInk
+     Text {font.family:app.uiFont;anchors.centerIn:parent;text:app.pageJumpMode?modelData:(index===1?(app.wifiPasswordMode?(caps?"小写":"大写"):(chinese?"中 / 英":"英 / 中")):index===4&&app.wifiPasswordMode?"连接":modelData);color:(app.pageJumpMode?index===1:index===4)?baseInk:primary;font.pixelSize:index===1?18:22}
+     MouseArea {id:controlHit;objectName:"CloudKeyboardControl"+index;anchors.fill:parent;onClicked:{if(app.pageJumpMode){if(index===0)keyboardBackspace();else app.submitPageInput();}else if(index===0)numbers=!numbers;else if(index===1){if(app.wifiPasswordMode)caps=!caps;else{finishComposition();chinese=!chinese;}}else if(index===2){if(composing){if(candidates.length)commit(0);else finishComposition();}else editor.insert(editor.cursorPosition," ");}else if(index===3)keyboardBackspace();else if(app.wifiPasswordMode)app.submitWifiPassword();else submitSearch();}}
     }
    }}
   }
-  Text {x:16;y:442;text:composing?(candidatePage+1)+" / "+Math.max(1,Math.ceil(candidates.length/4))+" 页":(chinese?"中文 · 连续拼音":"English");font.family:app.uiFont;font.pixelSize:17;color:secondary}
+  Text {x:16;y:442;text:app.pageJumpMode?("输入 1–"+Math.max(1,Math.ceil(total/20))+" 的页码"):(composing?(candidatePage+1)+" / "+Math.max(1,Math.ceil(candidates.length/4))+" 页":(chinese?"中文 · 连续拼音":"English"));font.family:app.uiFont;font.pixelSize:17;color:secondary}
  }
  Rectangle {id:coverView;objectName:"ZX300FullCover";anchors.fill:parent;z:35;color:"#000000";visible:coverMode
   opacity:coverMode?1:0
