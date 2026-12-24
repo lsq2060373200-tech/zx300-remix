@@ -17,6 +17,10 @@ if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/zxdav && test 
       $B setsid "$t/zxdav" < /data/zx-dav2/key > "$t/log" 2>&1 &
     ) >/dev/null 2>&1 || true
 fi
+# Dedicated WebDAV WiFi watcher (connects only while the file page requests it).
+if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/wifi-watch.sh; then
+    $B setsid $B sh /data/zx-dav2/wifi-watch.sh >/tmp/zx-dav2-wifi-boot.log 2>&1 &
+fi
 # Private endpoint supplied by the launcher; never accept arbitrary JavaScript.
 read port token < /tmp/zx300-cloud-endpoint
 case "$port" in ''|*[!0-9]*) exit 2;; esac

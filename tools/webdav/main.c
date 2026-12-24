@@ -263,6 +263,17 @@ static int control(Conn *c){
  if(deny(c,p)){pthread_mutex_unlock(&lock);return reply(c,423);}
  int result=unlink(p+1);pthread_mutex_unlock(&lock);return reply(c,result?409:204);
  }
+ if(EQ(m,"POST")&&EQ(u,"wifi/on")){
+  int fd=open("/.ZX300_DAV_WIFI",O_WRONLY|O_CREAT|O_TRUNC,0666);
+  if(fd<0)return reply(c,500);
+  close(fd);return reply(c,200);
+ }
+ if(EQ(m,"POST")&&EQ(u,"wifi/off")){unlink("/.ZX300_DAV_WIFI");return reply(c,200);}
+ if(EQ(m,"GET")&&EQ(u,"wifi")){
+  const char *s=net(dev,SIOCGIFADDR)?"CONNECTED":"NO_WIFI";
+  mg_printf(c,"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n%s",strlen(s),s);
+  return 200;
+ }
  char out[128];pthread_mutex_lock(&state);
  if(EQ(m,"POST")&&(EQ(u,"on")||EQ(u,"off")))setshare(EQ(u,"on"));
  else if(!EQ(u,"state")||!EQ(m,"GET")){pthread_mutex_unlock(&state);return reply(c,403);}
