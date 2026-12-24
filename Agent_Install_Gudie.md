@@ -29,6 +29,7 @@
 ## 当前配置的主要功能
 
 - 网易云音乐：直接源（Source Direct）、歌曲/专辑搜索、DSD 扫描与本地 DSD 标签；专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部四个按钮（歌词、封面浏览、音效、播放队列）居中排列；播放模式（顺序/循环/随机）在下一首右侧切换；主页与底部导航随当前封面取色，实时流媒体播放页底部按封面主色做纯色过渡；顶栏半透明磨砂悬浮栏显示输出、WiFi、缓存和电池，点击展开灰色磨砂音量面板；退出网易云自动断开 WiFi，息屏且未播放一分钟后断开 WiFi；进入网易云或息屏断开后亮屏恢复时自动连接已保存 WiFi；离开列表页会取消未完成加载；休眠后网关不通会自动复位 WiFi 芯片并重连；播放期间 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep；本地下载与播放队列显示封面（内存紧张时以 64px 受限加载）；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页。
+- 文件 WebDAV：索尼主页第二页下方“文件”入口（文件夹图标正下方最后格）；默认关闭，页面控制共享 `/contents`；打开页面借用原生网易云会话连接 WiFi，关闭页面会停止共享并关闭会话。设备备份、固件、CFW 等目录不显示。源码与部署见 [文件 WebDAV](docs/WEBDAV.md)。
 - 播放/音效：`HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` 接管库存 PlayerService，网易云音频由 Sony 引擎/音效链处理；音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 编辑库存 `EffectCtrlDmp`；当前参考配置为 VPT-free；旧 R25.7 本地 DSEE/PCM helper 不在当前参考配置中。
 - 网络：QML 支持 WiFi 扫描、连接、忘记网络；Bluetooth PAN 代码仍在源码中。WiFi 需要单独的 Cinder NW-A50 模块/用户态部署。
 - 在线曲库刷新：`sony-db-scan` 在不重启 Sony 服务框架的情况下触发 MediaStoreService 扫描。
@@ -106,6 +107,8 @@ export SONY_LIBS=/path/to/device-sony-libs
 ZX300_NO_WILIWILI=1 ZX300_RUST_LITE=0 NATIVE_CLOUD_OUT="$OUT" sh tools/build_native_cloud.sh
 sh tools/build_cloud_music.sh
 cp build/pan-r22/cloud-music "$OUT/cloud-music"
+sh tools/webdav/build.sh
+cp tools/webdav/zxdav "$OUT/zxdav"
 ```
 
 bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++ 工具链；构建命令及依赖见 [NetEase → Walkman PlayerService 集成说明](tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。关键产物是：
@@ -113,7 +116,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `77f124...`），不要现场加载旧未 strip 构建。
-- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `f60114c3...`，2,043,540 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（473,009 字节，SHA-256 `2894c757...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。
+- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `f60114c3...`，2,043,540 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（484,438 字节，SHA-256 `2eee285f...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。WebDAV `zxdav` 为 133,016 字节、SHA-256 `80a9160db...`；`sony-cloud-entry.sh` 为 2,275 字节、SHA-256 `0bd293f560...`。
 - 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay
@@ -134,13 +137,15 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 | `tools/zx300_sony_cloud_entry.sh` | `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` |
 | `tools/zx300_sony_handoff.sh` | `/system/vendor/rockbox-zx300/sony-handoff.sh` |
 | `tools/pan/wifictl.sh` | `/system/vendor/rockbox-zx300/network/wifictl.sh` |
+| `$OUT/zxdav` | `/data/zx-dav2/zxdav`（0700） |
+| 目标机生成的 34 字节 key | `/data/zx-dav2/key`（0644，不提交） |
 
-- 可执行文件使用 `0755`，共享库/JS/配置使用 `0644`；属主按原文件。
+- 可执行文件使用 `0755`，共享库/JS/配置使用 `0644`；属主按原文件。WebDAV 的 `/data/zx-dav2` 目录用 `0755`，`zxdav` 用 `0700`，key 用 `0644`（QML 以 uid 100 读取）；`/data` 为 noexec，启动脚本会复制到 `/tmp/zx-dav2` 运行。key 格式为 `/`+32 位小写十六进制+`/`。
 - 最后将 `/system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg` 的 `command` 行从当前值改为
   `command: /system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`；保留 `name`、`type`、`hidden` 等字段，并保留备份。
 - 不替换 `/system/vendor/sony/plugins/platforms/libqeglfs.so`、`/init.rc` 或 boot 镜像。缺少 Wampy-free init/stock qeglfs/probe 基线时，本表格不适用；先走 [源码首装](docs/FIRST_INSTALL.md)。
 - 若设备还没有 bridge 所需的 Sony 私有库或设备库不匹配，停止并报告；不要从其他设备借用。
-- 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词）由同一次构建的 `sony-cloud-body.js`、`cloud-music`、`launcher` 和 bridge/配套代码提供；按本节成组覆盖即可，没有单独的安装器。本地歌词依赖同一批 QML、launcher 和 `cloud-music`，只替换其中一件时会缺少 `lyricPending` 状态或本地歌词任务。播放模式切换（顺序/循环/随机）同样要求同一次构建的 `sony-cloud-body.js` 与 `launcher` 配套安装；顶栏半透明磨砂悬浮栏与音量面板、底部四图标布局、实时流媒体封面主色及封面/背景同步在 QML 中，进入自动连接、退出与息屏空闲自动断网、休眠后 WiFi 数据路径自愈逻辑在 `launcher` 和 `wifictl.sh` 中，页面加载取消在 QML 中，播放时 probe 补报状态，需要分别使用同一次构建的文件。
+- 近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词）由同一次构建的 `sony-cloud-body.js`、`cloud-music`、`launcher` 和 bridge/配套代码提供；按本节成组覆盖即可，没有单独的安装器。本地歌词依赖同一批 QML、launcher 和 `cloud-music`，只替换其中一件时会缺少 `lyricPending` 状态或本地歌词任务。播放模式切换（顺序/循环/随机）同样要求同一次构建的 `sony-cloud-body.js` 与 `launcher` 配套安装；顶栏半透明磨砂悬浮栏与音量面板、底部四图标布局、实时流媒体封面主色及封面/背景同步在 QML 中，进入自动连接、退出与息屏空闲自动断网、休眠后 WiFi 数据路径自愈逻辑在 `launcher` 和 `wifictl.sh` 中，页面加载取消在 QML 中，播放时 probe 补报状态，需要分别使用同一次构建的文件。文件 WebDAV 还依赖 `sony-cloud-entry.sh` 中的启动块与 `/data/zx-dav2`。
 
 ### 可选：主界面电量百分比
 

@@ -9,6 +9,7 @@ p=argparse.ArgumentParser();p.add_argument('--output',type=Path);p.add_argument(
 a=p.parse_args();out=a.output or r/'build/sony-cloud-r31/sony-cloud-body.js';out.parent.mkdir(exist_ok=True)
 wili='' if a.no_wili else (a.wili_entry or r/'resources/astrapod/SonyWiliEntry.qml').read_text(encoding='utf-8')
 entry=(r/'resources/astrapod/SonyCloudEntry.qml').read_text(encoding='utf-8')
+webdav=(r/'resources/astrapod/SonyWebDavEntry.qml').read_text(encoding='utf-8')
 app=(r/'resources/sony-cloud/NativeCloud.qml').read_text(encoding='utf-8')
 # Use typed Qt item references: a deleted helper must invalidate the shell.
 # Both library entries can be reparented under a Sony page after startup.
@@ -18,6 +19,7 @@ fields="""
  property Item shellGuard:null
  property Item shellAnalyzer:null
  property Item shellEntry:null
+ property Item shellWebDav:null
  property Item shellWili:null
  property Item shellMotion:null"""
 if a.no_wili:
@@ -67,10 +69,11 @@ function mounted(item,name){
 function complete(a){
  if(!a||a.objectName!=="ZX300NativeCloud"||a.parent!==root||
     a.shellFingerprint!==fingerprint||a.api!==launchUrl.slice(0,-4)||a.shellWithWili!==withWili)return false;
- var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,w=a.shellWili,m=a.shellMotion;
+ var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,d=a.shellWebDav,w=a.shellWili,m=a.shellMotion;
  return mounted(g,"ZX300SonyBluetoothGuard")&&g.nativeApp===a&&
         mounted(b,"ZX300SonyAnalyzerEntry")&&b.nativeApp===a&&b.swipe===swipeItem&&!b.stopped&&
         mounted(e,"ZX300SonyCloudEntry")&&e.nativeApp===a&&e.swipe===swipeItem&&e.launchUrl===launchUrl&&
+        mounted(d,"ZX300SonyWebDavEntry")&&d.nativeApp===a&&d.swipe===swipeItem&&
         mounted(m,"ZX300SonyScrollMotion")&&m.swipe===swipeItem&&m.style===viewstyle&&m.preserveNativePageMotion===true&&
         (withWili?mounted(w,"ZX300SonyWiliEntry")&&w.nativeApp===a&&w.swipe===swipeItem&&
                    w.api===wiliUrl&&e.externalApp===w:!w&&!e.externalApp);
@@ -82,7 +85,7 @@ for(var n=0;n<root.children.length;n++){
  if(current&&current.objectName==="ZX300NativeCloud"&&current.shellReady===true&&complete(current))
     return "ZX300_CLOUD_"+"READY_"+tag;
 }
-function collect(p,d,a){if(!p||d>12)return;if(p.objectName==="ZX300SonyAnalyzerEntry"||p.objectName==="ZX300SonyBluetoothGuard"||p.objectName==="ZX300SonyWiliEntry"||p.objectName==="ZX300SonyCloudEntry"||p.objectName==="ZX300NativeCloud"||p.objectName==="ZX300SonyScrollMotion"||p.objectName==="ZX300SonyPageMotion"||p.objectName==="ZX300SonyTrackRows"){a.push(p);return;}var c=p.children||[];for(var i=0;i<c.length;i++)collect(c[i],d+1,a);}
+function collect(p,d,a){if(!p||d>12)return;if(p.objectName==="ZX300SonyAnalyzerEntry"||p.objectName==="ZX300SonyBluetoothGuard"||p.objectName==="ZX300SonyWiliEntry"||p.objectName==="ZX300SonyWebDavEntry"||p.objectName==="ZX300SonyCloudEntry"||p.objectName==="ZX300NativeCloud"||p.objectName==="ZX300SonyScrollMotion"||p.objectName==="ZX300SonyPageMotion"||p.objectName==="ZX300SonyTrackRows"){a.push(p);return;}var c=p.children||[];for(var i=0;i<c.length;i++)collect(c[i],d+1,a);}
 var old=[];collect(root,0,old);
 // The library may reparent our entries below the legacy tree scan's limit.
 // Follow only the registered shell's own links, without scanning deeper.
@@ -94,6 +97,7 @@ for(var i=0,count=old.length;i<count;i++){
  var owner=old[i];
  if(owner.objectName!=="ZX300NativeCloud"||owner.parent!==root||!owner.shellFingerprint)continue;
  reclaim(owner,owner.shellEntry,"ZX300SonyCloudEntry");
+ reclaim(owner,owner.shellWebDav,"ZX300SonyWebDavEntry");
  reclaim(owner,owner.shellWili,"ZX300SonyWiliEntry");
  reclaim(owner,owner.shellAnalyzer,"ZX300SonyAnalyzerEntry");
  reclaim(owner,owner.shellGuard,"ZX300SonyBluetoothGuard");
@@ -114,6 +118,8 @@ var analyzer=Qt.createQmlObject('''+qml_json(sony_analyzer)+''',root,"ZX300SonyA
 analyzer.rootItem=root;analyzer.swipe=swipeItem;analyzer.nativeApp=app;app.shellAnalyzer=analyzer;analyzer.refresh();
 var o=Qt.createQmlObject('''+qml_json(entry)+''',root,"ZX300SonyCloudEntry.qml");
 o.rootItem=root;o.swipe=swipeItem;o.nativeApp=app;o.launchUrl=launchUrl;app.shellEntry=o;o.refresh();
+var d=Qt.createQmlObject('''+qml_json(webdav)+''',root,"ZX300SonyWebDavEntry.qml");
+d.rootItem=root;d.swipe=swipeItem;d.nativeApp=app;app.shellWebDav=d;d.refresh();
 if(withWili){
 var w=Qt.createQmlObject('''+qml_json(wili)+''',root,"ZX300SonyWiliEntry.qml");
 w.rootItem=root;w.swipe=swipeItem;w.nativeApp=app;w.api=wiliUrl;app.shellWili=w;w.refresh();o.externalApp=w;
@@ -136,7 +142,7 @@ if a.no_wili:
     for old,new in [
         ('var withWili=typeof wiliUrl!=="undefined"&&!!wiliUrl;\n',''),
         ('||a.shellWithWili!==withWili',''),
-        ('var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,w=a.shellWili,m=a.shellMotion;','var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,m=a.shellMotion;'),
+        ('var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,d=a.shellWebDav,w=a.shellWili,m=a.shellMotion;','var g=a.shellGuard,b=a.shellAnalyzer,e=a.shellEntry,d=a.shellWebDav,m=a.shellMotion;'),
         ('||p.objectName==="ZX300SonyWiliEntry"',''),
         (' reclaim(owner,owner.shellWili,"ZX300SonyWiliEntry");\n',''),
         ('app.shellFingerprint=fingerprint;app.shellWithWili=withWili;','app.shellFingerprint=fingerprint;'),

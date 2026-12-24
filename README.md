@@ -2,7 +2,7 @@
 
 这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐和网络连接（WiFi / 蓝牙 PAN）。**本 fork 不是上游官方发行版，也不是一键原厂机首装包。**
 
-> 最近状态（2026-12-24）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。参考机已合入离开列表页取消未完成加载、休眠后 WiFi 数据路径自愈和 probe PowerSave 状态补报，以及本地下载/播放队列封面和列表底部的上一页/可修改页码/下一页分页；歌曲/专辑搜索也支持分页。
+> 最近状态（2026-12-25）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。参考机已合入离开列表页取消未完成加载、休眠后 WiFi 数据路径自愈和 probe PowerSave 状态补报，以及本地下载/播放队列封面和列表底部的上一页/可修改页码/下一页分页；歌曲/专辑搜索也支持分页；索尼主页第二页下方新增“文件”入口，支持 WebDAV 共享。
 
 本仓库地址：`https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne`（旧的 `zx300-remix` 路径会重定向到当前仓库）。
 
@@ -34,6 +34,7 @@
 | 启动与注入 | 参考机使用 Remix 自有 init 启动（最终系统无 Wampy）；qeglfs 为库存库，QML 注入由 Remix probe 完成；bridge + probe 由 `hgrm-bridge-launch.sh` 预载；探针为子进程清除 `LD_PRELOAD`；开机动画由 Sony 应用自然停止 |
 | Sony 原生界面 | 首页构建网易云入口（参考配置无 wiliwili 入口）；可选有声读物另见 [有声读物与逐曲续播](docs/AUDIOBOOKS.md)，其页面内分类图标跟随 Walkman One `COL`；入口只显示图标；播放页底部按钮居中并调整顺序；状态栏保留原版电池图标，在其左侧用纯白文字显示 `NN%` 电量（不使用 Patchman、不替换原版电池图） |
 | 网易云音乐 | 每日推荐、歌曲/专辑搜索、二维码登录与会话保存、收藏、串流播放、离线缓存与清理；专辑艺术家/年份/曲目总数/光盘总数标签、双语 LRC 与实时翻译（下载 LRC 使用 UTF-8 和两位时间戳）；下载音频内嵌封面，不再写独立封面 JPG；专辑元数据缓存、下载进度、本地音乐标签读取，本地音乐浏览器支持 MP3/FLAC/WAV/AIFF/DSF/DFF/M4A/AAC/WMA，读取常见标签/时长并提取内嵌或目录封面；收藏专辑、每日推荐、歌单、搜索等实时列表封面使用 240px 缩略图；本地下载与播放队列也显示封面（内存紧张时以 64px 受限加载）；列表底部的翻页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果也能按页翻看；支持关闭下一首预缓存；暂停播放时冻结当前流并停止自动缓存；批量下载复用已验证的完整流；操作请求串行排队；播放页支持顺序/循环/随机模式（模式键在“下一首”右侧），底部四个按钮居中且最右为播放队列（底部中间音量按钮已移除）；主页与底部导航随当前封面取色，实时流媒体播放页底部按封面主色做纯色过渡；顶栏半透明磨砂悬浮栏显示输出、WiFi、缓存环和电池百分比，点击展开灰色磨砂音量面板；退出网易云界面自动断开 WiFi，息屏且未播放一分钟后也断开 WiFi；进入网易云或息屏断开后亮屏恢复时自动连接已保存 WiFi；进入/亮屏时若已有 IP 但网关不通会自动复位 WiFi 芯片并重连；离开列表页会取消或丢弃未完成的加载和错误；播放期间 probe 向 Sony 补报 cloud 播放/暂停状态，禁用 AutoSleep |
+| 文件 WebDAV | 索尼主页第二页下方新增“文件”图标（文件夹图标正下方最后格）；点击后通过原生会话维持 WiFi，进入独立文件共享页。默认关闭，开启后以 WebDAV 共享 `/contents`；隐藏设备备份、固件、CFW 等系统目录；关闭页面会停止共享并退出会话。详见 [文件 WebDAV](docs/WEBDAV.md) |
 | 播放 / 音效 | `libzx300_player_bridge.so` 在 `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；音效页使用库存 `EffectCtrlDmp` 的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl、直接源（Source Direct）；直接源计入网易云独立音效配置，开启时绕过全部 DSP，其他音效开关会关闭直接源；当前为 VPT-free。`network/cloud-player` 是 bridge 协议 helper；旧 `cloud-player.pcm`/`r20-worker` 回退不在当前参考配置中，源码仍保留可选实现 |
 | 曲库刷新 | `sony-db-scan` 在线刷新 Sony MediaStore 曲库，不重启服务框架 |
 | 网络 | WiFi 管理（Cinder NW-A50 模块与 `/data/wifi-zx300`，QML 可扫描/连接/忘记网络）以及蓝牙 PAN；Cinder 模块不随本仓库分发；休眠后网关检查失败会自动复位芯片并重连已保存网络 |
@@ -49,7 +50,7 @@
 
 当前源码在网易云「设置 → 关于作者」提供项目地址与第三方项目二维码。在线播放和预加载完成并校验通过后，歌曲保存到内置存储的 `MUSIC/NetEase/`。在 Sony 端更新音乐库后，可按文件夹查看。「设置 → 下载与缓存」可单独关闭“预缓存下一首”，避免预取下一首和手动下载/批量缓存争抢带宽；收藏专辑、每日推荐、歌单、搜索等实时列表的封面改用 240px 缩略图。批量缓存/缓存当前歌曲会复用已经完成并通过校验的当前流、预取流或缓存目录中的完整流（要求音质一致时），不会从 0 重新下载；界面操作会串行排队，前一步未完成时后续操作不再直接丢失。清理临时缓存会停止播放并保留完整歌曲。详见[保存规则与验证方法](docs/NETEASE_LIBRARY.md)。
 
-更多功能见 [Sony 蓝牙耳机输出与锁屏播放](docs/BLUETOOTH_AUDIO.md)、[热点＋蓝牙耳机同时串流](docs/PAN_A2DP_EXPERIMENT.md)、[下载重试与进度恢复](docs/DOWNLOAD_RECOVERY.md)、[封面缓存](docs/COVER_ART_CACHE.md)和[连拼输入与歌词动画](docs/CHINESE_INPUT_AND_LYRICS.md)。热点＋耳机共存仍是实验功能。
+更多功能见 [Sony 蓝牙耳机输出与锁屏播放](docs/BLUETOOTH_AUDIO.md)、[热点＋蓝牙耳机同时串流](docs/PAN_A2DP_EXPERIMENT.md)、[下载重试与进度恢复](docs/DOWNLOAD_RECOVERY.md)、[封面缓存](docs/COVER_ART_CACHE.md)和[连拼输入与歌词动画](docs/CHINESE_INPUT_AND_LYRICS.md)。热点＋耳机共存仍是实验功能。文件共享见 [文件 WebDAV](docs/WEBDAV.md)。
 
 60 FPS 是优化目标，并非全界面保证。蓝牙吞吐、视频软解码和图片加载仍会影响帧时间。PCM 所有收发组合、不同耳机/蓝牙设备以及长时间待机并未全部验证。手机扫描可能发现不了当前不可发现的设备；已保存设备可直接重连。
 

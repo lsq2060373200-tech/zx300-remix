@@ -3,6 +3,20 @@
 set -eu
 B=/system/xbin/busybox
 BASE=/system/vendor/rockbox-zx300
+# Keep the WebDAV local control port available while LAN sharing stays OFF.
+if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/zxdav && test -s /data/zx-dav2/key && ! $B pidof zxdav >/dev/null 2>&1; then
+    ( set -e
+      t=/tmp/zx-dav2
+      test ! -L "$t"
+      umask 077
+      $B mkdir -p "$t"
+      $B chmod 700 "$t"
+      $B cp /data/zx-dav2/zxdav "$t/zxdav.new"
+      $B chmod 700 "$t/zxdav.new"
+      $B mv -f "$t/zxdav.new" "$t/zxdav"
+      $B setsid "$t/zxdav" < /data/zx-dav2/key > "$t/log" 2>&1 &
+    ) >/dev/null 2>&1 || true
+fi
 # Private endpoint supplied by the launcher; never accept arbitrary JavaScript.
 read port token < /tmp/zx300-cloud-endpoint
 case "$port" in ''|*[!0-9]*) exit 2;; esac

@@ -13,3 +13,5 @@ core
 .env
 *.tlv
 *.log
+/tools/webdav/ui.h
+/tools/webdav/zxdav

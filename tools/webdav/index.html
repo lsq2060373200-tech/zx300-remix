@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZX300 · 文件管理</title>
+<style>
+*{box-sizing:border-box}body{max-width:900px;margin:auto;padding:5vh 4vw;color:#eaeef3;background:#101418;font:15px system-ui}header,nav,section,article{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;color:#83dfc6;letter-spacing:2px;font:600 13px monospace}h1{font-size:28px;margin:25px 0 14px}button,input,a{font:inherit;color:inherit;background:#222b34;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;text-decoration:none}button:hover,a:hover{background:#34424f}button:disabled{opacity:.38;cursor:default}input{min-width:100px;flex:1;width:100%}nav{margin-bottom:20px}nav button{color:#87dfc7;background:none;padding:4px}#up{background:#8ce5cc;color:#10251d;font-weight:600}article{padding:13px 0;border-bottom:1px solid #293139}article button,article a{font-size:13px;padding:9px}article .name{background:none;flex:1;text-align:left;font-size:16px;padding-left:0;min-width:115px;overflow-wrap:anywhere}small,p,footer{color:#a3acb8;font-size:13px}small{display:block;margin-top:5px}#hint{color:#87dfc7;overflow-wrap:anywhere}footer{margin-top:32px;line-height:1.8}progress{width:100%;accent-color:#80e2c8}
+</style>
+<header>WALKMAN · ZX300 <button id="reload">刷新</button></header>
+<h1>文件管理</h1><nav></nav>
+<section><button id="up">上传文件</button><button id="mk">新建文件夹</button><input id="search" placeholder="搜索当前目录"></section>
+<input id="pick" hidden type="file" multiple><p id="hint" role="status"></p><progress hidden></progress><main></main>
+<footer>在电脑或手机的 WebDAV 客户端中使用同一地址，选择匿名访问。<br>共享根目录对应 /contents。系统组件不显示，文件夹清空后可删除。<br>同一网段可免密读写。传完请在播放器上关闭共享。</footer>
+<script>
+const $=s=>document.querySelector(s),hint=$('#hint'),bar=$('progress'),pick=$('#pick'),main=$('main'),search=$('#search');
+let path='/',items=[],busy=false,seq=0;
+function el(tag,label,fn){let e=document.createElement(tag);e.textContent=label;if(fn)e.onclick=fn;return e}
+const enc=s=>s.split('/').map(encodeURIComponent).join('/'),size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const msg=n=>({401:'登录失败',403:'此路径受保护或文件名不支持',404:'文件不存在',409:'请检查目标目录是否存在，删除目录前请先清空',412:'同名文件已存在',423:'另一项写入正在进行',507:'空间不足或写入中断'}[n]||'请求失败 '+n);
+async function req(url,method,headers={}){let r=await fetch(enc(url),{method,headers,cache:'no-store'});if(!r.ok)throw Error(msg(r.status));return r}
+async function load(p=path,note=''){
+ if(busy)return;let k=++seq;
+ try{let xml=new DOMParser().parseFromString(await (await req(p,'PROPFIND',{Depth:'1'})).text(),'application/xml');
+ if(k!==seq)return;
+ let all=[...xml.getElementsByTagNameNS('DAV:','response')];if(!all.length)throw Error('目录读取失败');
+ items=all.slice(1).map(e=>{let g=n=>e.getElementsByTagNameNS('DAV:',n)[0],u=decodeURIComponent(g('href').textContent);return {u,editable:e.getElementsByTagNameNS('urn:zx-dav','editable')[0].textContent==='1',name:u.replace(/\/$/,'').split('/').pop(),dir:!!g('collection'),n:+g('getcontentlength').textContent,date:new Date(g('getlastmodified').textContent).toLocaleDateString()}}).sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name,'zh'));
+ path=p;search.value='';let nav=$('nav');nav.replaceChildren(el('button','/contents',()=>load('/')));let v='/';
+ for(let d of p.split('/').filter(Boolean)){v+=d+'/';let to=v;nav.append(' / ',el('button',d,()=>load(to)))}
+ hint.textContent=note||(p=='/'?'访客可读写，传完请在播放器关闭共享。':items.length+' 项');draw()
+ }catch(e){hint.textContent=e.message}
+}
+async function act(fn){if(busy)return;busy=true;seq++;try{await fn();hint.textContent='已完成'}catch(e){hint.textContent=e.message}finally{busy=false;bar.hidden=true;load(path,hint.textContent)}}
+function draw(){main.replaceChildren();for(let f of items){
+ if(!f.name.toLowerCase().includes(search.value.toLowerCase()))continue;
+ let a=el('article',''),b=el(f.dir?'button':'a',(f.dir?'▸  ':'')+f.name,f.dir?()=>load(f.u):null);b.className='name';if(!f.dir){b.href=enc(f.u);b.download=f.name}
+ b.append(el('small',(f.dir?'文件夹':size(f.n))+' · '+f.date));a.append(b);
+ if(f.editable)a.append(el('button','移动 / 改名',()=>{let t=prompt('输入新名称或完整路径，如 /Transfer/文件名',f.name);if(t&&t!=f.name)act(()=>req(f.u,'MOVE',{Destination:location.origin+enc(t.startsWith('/')?t:path+t),Overwrite:'F'}))}),el('button','删除',()=>{if(confirm('永久删除 '+f.name+'？'))act(()=>req(f.u,'DELETE'))}));
+ main.append(a)
+}}
+$('#reload').onclick=()=>load();search.oninput=draw;$('#mk').onclick=()=>{let n=prompt('新文件夹名称');if(n)act(()=>req(path+n,'MKCOL'))};
+function upload(files){if(!files.length)return;act(async()=>{for(let f of files)await new Promise((ok,no)=>{let x=new XMLHttpRequest();x.open('PUT',enc(path+f.name));if(items.some(i=>i.name===f.name)){if(!confirm('覆盖 '+f.name+'？')){ok();return}}else x.setRequestHeader('If-None-Match','*');bar.hidden=false;bar.value=0;hint.textContent='正在上传 '+f.name;x.upload.onprogress=e=>bar.value=e.loaded/(f.size||1);x.onload=()=>(x.status==201||x.status==204)?ok():no(Error(f.name+' · '+msg(x.status)));x.onerror=()=>no(Error('传输中断，请检查 Wi-Fi'));x.send(f)})})}
+$('#up').onclick=()=>pick.click();pick.onchange=()=>{upload([...pick.files]);pick.value=''};window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();upload([...e.dataTransfer.files])};load()
+</script></html>
