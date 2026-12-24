@@ -750,6 +750,10 @@ Rectangle {
   return ["lossless","hires","jyeffect","sky","jymaster","vivid"].indexOf(sessionData.quality)>=0;
  }
  readonly property bool boundedArtwork:catalogMedia||streamingFlac
+ readonly property bool localMedia:!!(player.song&&player.song.localPath)
+ readonly property bool playerBoundedArt:boundedArtwork||localMedia
+ readonly property int localListPixels:96
+ readonly property int localAlbumPixels:64
  readonly property bool indexedLyrics:!!sessionData.lyricCues
  readonly property bool compactLyrics:boundedArtwork||indexedLyrics
  readonly property bool deferCatalogLyrics:compactLyrics&&(!visible||page!=="lyrics"||analysisOpen)
@@ -1620,7 +1624,7 @@ Rectangle {
  }
 
  Item {anchors.fill:parent;clip:true
-  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.boundedArtwork;property string sampled:"";property int retries:0
+  Canvas {id:artTintSampler;width:16;height:16;visible:app.visible&&app.playerBoundedArt;property string sampled:"";property int retries:0
    Timer {id:tintRetry;interval:300;repeat:false;onTriggered:{artTintSampler.sampled="";artTintSampler.requestPaint();}}
    onVisibleChanged:{if(visible){retries=0;sampled="";if(artTintImage.status===Image.Ready)tintRetry.restart();}}
    onPaint:{
@@ -1662,12 +1666,12 @@ Rectangle {
   opacity:app.coverMode?(status===Image.Ready?1:0):coverPosition.reveal*coverPosition.jacketOpacity
   x:app.coverMode?0:34*(1-playerReveal);y:app.coverMode?0:capsuleOriginY*(1-playerReveal)
   transformOrigin:Item.TopLeft;scale:app.coverMode?1:52/480+(1-52/480)*playerReveal
-  visible:app.boundedArtwork&&!app.analysisOpen
+  visible:app.playerBoundedArt&&!app.analysisOpen
   asynchronous:true;cache:false;fillMode:Image.PreserveAspectCrop
   // A temporary visibility edge during reparenting must not reload the file.
   // A catalog list can make boundedArtwork true while a network song is
   // playing; the active song must still show its own cover in that state.
-  readonly property string targetArt:app.visible&&app.mediaPage&&app.boundedArtwork&&!app.analysisOpen&&
+  readonly property string targetArt:app.visible&&app.mediaPage&&app.playerBoundedArt&&!app.analysisOpen&&
        app.song.id?app.art(app.song.id):""
   property int pressure:2
   property int decodePixels:0
@@ -1691,7 +1695,7 @@ Rectangle {
   onTargetArtChanged:{generation++;checking=false;pressure=2;decodePixels=0;if(targetArt)coverDelay.restart();else coverDelay.stop();}
   Timer {id:coverDelay;interval:120;onTriggered:catalogCover.checkHealth()}
   Timer {interval:1400;running:!!catalogCover.targetArt;repeat:true;onTriggered:catalogCover.checkHealth()}
-  sourceSize:Qt.size(decodePixels||160,decodePixels||160)
+  sourceSize:Qt.size(decodePixels||(app.localMedia?720:160),decodePixels||(app.localMedia?720:160))
   source:targetArt
   onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
  }
@@ -1716,7 +1720,7 @@ Rectangle {
    }
   }
  }
- Loader {active:app.visible&&!app.boundedArtwork;sourceComponent:Component {
+ Loader {active:app.visible&&!app.playerBoundedArt;sourceComponent:Component {
  Canvas {id:coverFade;objectName:"CloudCoverFade";x:34*(1-playerReveal);y:capsuleOriginY*(1-playerReveal);width:480;height:480;visible:mediaPage
   opacity:coverPosition.jacketOpacity
   transformOrigin:Item.TopLeft;scale:52/480+(1-52/480)*playerReveal
@@ -1745,16 +1749,16 @@ Rectangle {
     var state=JSON.parse(text);
     if(!state||state.dark)return null;
     if(state.artPressure===undefined){
-     if(state.pressure===0)return {level:0,playerPixels:240,rowPixels:96,spacingMs:68};
-     if(state.pressure===1)return {level:1,playerPixels:240,rowPixels:80,spacingMs:120};
+     if(state.pressure===0)return {level:0,playerPixels:app.localMedia?720:240,rowPixels:96,spacingMs:68};
+     if(state.pressure===1)return {level:1,playerPixels:app.localMedia?720:240,rowPixels:80,spacingMs:120};
     }else if((state.artPressure===0||state.artPressure===1)&&
              (state.playerPixels===160||state.playerPixels===240||state.playerPixels===480)&&
              (state.rowPixels===64||state.rowPixels===80||state.rowPixels===96||state.rowPixels===128)&&
              (state.spacingMs===68||state.spacingMs===120)){
-     // Keep compatibility with older launchers but never decode the full-size
-     // 480px player jacket or 128px browsing thumbnails. The cache files stay
-     // unchanged for full-screen exports and local-media covers.
-     state.playerPixels=240;
+     // Keep the online player at the established 240px budget, but let local
+     // files use a 720px ceiling so their player artwork is not reduced to a
+     // browsing-sized thumbnail. Never decode beyond 720px here.
+     state.playerPixels=app.localMedia?720:240;
      state.rowPixels=state.artPressure===0?96:80;
      state.level=state.artPressure;state.modern=true;return state;
     }
@@ -2055,7 +2059,7 @@ Rectangle {
      Item {x:18;y:32;width:68;height:68;rotation:-5
       Rectangle {anchors.fill:parent;radius:5;color:menuSurface}
       Loader {anchors.centerIn:parent;width:28;height:28;sourceComponent:glyph;property string symbol:"music";property color ink:secondary}
-      Image {anchors.fill:parent;visible:!!rowData.coverId;source:visible?art(rowData.coverId):"";fillMode:Image.PreserveAspectCrop;asynchronous:true;sourceSize:Qt.size(96,96);cache:false;onStatusChanged:if(status===Image.Error)visible=false}
+      Image {anchors.fill:parent;visible:!!rowData.coverId;source:visible?art(rowData.coverId):"";fillMode:Image.PreserveAspectCrop;asynchronous:true;sourceSize:Qt.size(app.localAlbumPixels,app.localAlbumPixels);cache:false;onStatusChanged:if(status===Image.Error)visible=false}
      }
      Text {font.family:app.uiFont;x:102;y:36;width:300;text:rowData.name||"未命名专辑";textFormat:Text.PlainText;color:primary;font.pixelSize:23;font.bold:true;elide:Text.ElideRight}
      Text {font.family:app.uiFont;x:102;y:72;width:300;text:(rowData.artist||"")+(rowData.songCount?" · "+rowData.songCount+" 首":"")+" · "+String(rowData.source||"");color:secondary;font.pixelSize:app.detailType;textFormat:Text.PlainText;elide:Text.ElideRight}
@@ -2088,7 +2092,7 @@ Rectangle {
         (results.indexed?admittedCover:app.cachedArt(rowData)):""
       fillMode:Image.PreserveAspectCrop;asynchronous:true
       cache:!results.indexed&&(!app.cachedList||app.rows.length<=20)
-      sourceSize:Qt.size(coverPixels,coverPixels)
+      sourceSize:Qt.size(app.localList?Math.min(coverPixels,app.localListPixels):coverPixels,app.localList?Math.min(coverPixels,app.localListPixels):coverPixels)
       onStatusChanged:if(status===Image.Error)queueArtRetry(app.coverKey(rowData))
      }
     }
@@ -3211,9 +3215,9 @@ Rectangle {
   opacity:coverMode?1:0
   Behavior on opacity {NumberAnimation {duration:160}}
   Item {id:fullJacketSlot;width:480;height:480;anchors.centerIn:parent}
-  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.boundedArtwork?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:240;opacity:status===Image.Ready?1:0}
-  readonly property int jacketStatus:app.boundedArtwork?catalogCover.status:fullArt.status
-  Text {font.family:app.uiFont;anchors.centerIn:parent;visible:coverView.jacketStatus!==Image.Ready;text:sessionData.artState==="failed"?"封面暂不可用":app.boundedArtwork&&catalogCover.pressure===2&&!catalogCover.checking?"等待封面加载条件":"正在加载封面";color:secondary;font.pixelSize:24}
+  Image {id:fullArt;objectName:"CloudFullArt";anchors.fill:parent;cache:false;source:visible&&!app.playerBoundedArt?art(song.id):"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:240;opacity:status===Image.Ready?1:0}
+  readonly property int jacketStatus:app.playerBoundedArt?catalogCover.status:fullArt.status
+  Text {font.family:app.uiFont;anchors.centerIn:parent;visible:coverView.jacketStatus!==Image.Ready;text:sessionData.artState==="failed"?"封面暂不可用":app.playerBoundedArt&&catalogCover.pressure===2&&!catalogCover.checking?"等待封面加载条件":"正在加载封面";color:secondary;font.pixelSize:24}
   MouseArea {anchors.fill:parent;onClicked:app.coverMode=false}
   Rectangle {x:140;y:630;width:200;height:56;radius:4;color:"#25272b";visible:coverView.jacketStatus===Image.Error&&sessionData.artState==="failed"
    Text {font.family:app.uiFont;anchors.centerIn:parent;text:"重试封面";color:primary;font.pixelSize:22}
