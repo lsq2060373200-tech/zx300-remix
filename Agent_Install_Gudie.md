@@ -113,7 +113,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `77f124...`），不要现场加载旧未 strip 构建。
-- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `f60114c3...`，2,043,540 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（472,992 字节，SHA-256 `e5f106ef...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。
+- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `f60114c3...`，2,043,540 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（473,009 字节，SHA-256 `2894c757...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。
 - 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay

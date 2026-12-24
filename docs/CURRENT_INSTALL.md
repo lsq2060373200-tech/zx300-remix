@@ -79,7 +79,7 @@ start-wifi.sh
 ## 验收
 
 1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
-2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `f60114c3...`；`sony-cloud-body.js` 为 472,992 字节、SHA-256 `e5f106ef...`（C-only、no-wili 构建）；`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `f60114c3...`；`sony-cloud-body.js` 为 473,009 字节、SHA-256 `2894c757...`（C-only、no-wili 构建）；`cloud-music`（Rust-lite）为 1,204,388 字节、SHA-256 `3c65e832...`。
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
