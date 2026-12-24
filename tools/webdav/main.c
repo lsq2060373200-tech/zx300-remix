@@ -239,6 +239,29 @@ static void setshare(int on){
  __atomic_store_n(&enabled,1,__ATOMIC_RELEASE);
  snprintf(status,sizeof(status),"%s/",origin);
 }
+static int text_file(Conn *c,const char *path,const char *fallback){
+ unsigned char buf[16384];FILE *f=fopen(path,"rb");int n=-1;size_t len=0;const char *s=fallback;
+ if(f){n=(int)fread(buf,1,sizeof(buf),f);fclose(f);}
+ if(n>=0){s=(const char*)buf;len=(size_t)n;}else len=strlen(s);
+ mg_printf(c,"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",len);
+ if(len)mg_write(c,s,len);
+ return 200;
+}
+static int request_body(Conn *c,const char *path){
+ const struct mg_request_info *r=mg_get_request_info(c);
+ long long len=r->content_length;
+ if(len<=0||len>900)return 400;
+ char body[901];long long got=0;
+ while(got<len){int n=mg_read(c,body+got,(size_t)(len-got));if(n<=0)break;got+=n;}
+ if(got!=len)return 400;
+ char tmp[160];if(snprintf(tmp,sizeof(tmp),"%s.new",path)>=(int)sizeof(tmp))return 400;
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0600);
+ if(fd<0)return 500;
+ int ok=1;long long off=0;
+ while(off<len){int n=write(fd,body+off,(size_t)(len-off));if(n<=0){ok=0;break;}off+=n;}
+ if(close(fd)||!ok||rename(tmp,path)){unlink(tmp);return 500;}
+ return 202;
+}
 static int control(Conn *c){
  const struct mg_request_info *r=mg_get_request_info(c);
  const char *u=r->local_uri_raw,*m=r->request_method;
@@ -274,6 +297,19 @@ static int control(Conn *c){
   mg_printf(c,"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n%s",strlen(s),s);
   return 200;
  }
+ if(EQ(m,"POST")&&EQ(u,"wifi/scan")){
+  unlink("/.ZX300_DAV_WIFI_SCAN_OUT");
+  int fd=open("/.ZX300_DAV_WIFI_SCAN_REQ",O_WRONLY|O_CREAT|O_TRUNC,0666);
+  if(fd<0)return reply(c,500);
+  close(fd);return reply(c,202);
+ }
+ if(EQ(m,"GET")&&EQ(u,"wifi/scan"))return text_file(c,"/.ZX300_DAV_WIFI_SCAN_OUT","PENDING");
+ if(EQ(m,"POST")&&EQ(u,"wifi/connect")){
+  unlink("/.ZX300_DAV_WIFI_CONNECT_OUT");
+  int rc=request_body(c,"/.ZX300_DAV_WIFI_CONNECT_REQ");
+  return rc==202?reply(c,202):reply(c,rc);
+ }
+ if(EQ(m,"GET")&&EQ(u,"wifi/connect"))return text_file(c,"/.ZX300_DAV_WIFI_CONNECT_OUT","PENDING");
  char out[128];pthread_mutex_lock(&state);
  if(EQ(m,"POST")&&(EQ(u,"on")||EQ(u,"off")))setshare(EQ(u,"on"));
  else if(!EQ(u,"state")||!EQ(m,"GET")){pthread_mutex_unlock(&state);return reply(c,403);}

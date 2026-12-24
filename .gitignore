@@ -15,3 +15,4 @@ core
 *.log
 /tools/webdav/ui.h
 /tools/webdav/zxdav
+/tools/webdav/zxwifi-save

@@ -18,6 +18,10 @@ if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/zxdav && test 
     ) >/dev/null 2>&1 || true
 fi
 # Dedicated WebDAV WiFi watcher (connects only while the file page requests it).
+# Replace any instance left by an earlier injection so the latest script is used.
+w=$($B ps 2>/dev/null | $B grep 'sh /data/zx-dav2/wifi-watch.sh' | $B grep -v grep | $B awk '{print $1}')
+for p in $w; do $B kill "$p" 2>/dev/null || true; done
+$B rm -f /tmp/zx-dav2-wifi.pid
 if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/wifi-watch.sh; then
     $B setsid $B sh /data/zx-dav2/wifi-watch.sh >/tmp/zx-dav2-wifi-boot.log 2>&1 &
 fi
