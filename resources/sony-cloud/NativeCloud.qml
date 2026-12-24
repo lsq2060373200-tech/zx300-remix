@@ -553,7 +553,7 @@ Rectangle {
   };
   try{x.open("GET","file:///sys/class/power_supply/battery/capacity");x.send();}catch(e){}
  }
- Timer {interval:60000;running:true;triggeredOnStart:true;onTriggered:readBattery()}
+ Timer {interval:10000;running:true;triggeredOnStart:true;onTriggered:readBattery()}
  function playModeSymbol(){
   var m=String(app.sessionData.playMode||"sequence");
   return m==="shuffle"?"shuffle":m==="loop"?"repeat":"sequence";
@@ -760,6 +760,7 @@ Rectangle {
  // ambient art behind it instead of loading another size of the first jacket.
  property string backgroundId:page==="flow"&&!waveActive?flowSong.id:song.id
  property int artThumbnailSize:96
+ property int searchThumbnailSize:56
  readonly property color playerBase:"#202020"
  property color mediaTint:"#454545"
  property int waveStartIndex:0
@@ -2053,7 +2054,9 @@ Rectangle {
     readonly property bool inViewport:visible&&parent&&parent.y+height>results.contentY&&parent.y<results.contentY+results.height
     readonly property string wantedCover:!!results.listBank&&results.coversAllowed&&inViewport?app.cachedArt(rowData):""
     property string admittedCover:""
-    property int coverPixels:app.artThumbnailSize
+    // Search rows show 56px covers; matching the decoded thumbnail avoids
+    // decoding the larger list/queue artwork for every search row.
+    property int coverPixels:page==="search"?app.searchThumbnailSize:app.artThumbnailSize
     onWantedCoverChanged:{admittedCover="";if(wantedCover)coverStep.start();}
     onArtLoadingChanged:if(results.listBank&&!artLoading)coverStep.start()
     Item {x:app.coverList?-10:8;y:app.coverList?(index===0?8:-18):17;width:app.coverList?170:56;height:width;rotation:app.coverList?(index%2?-7:5):0
@@ -2996,7 +2999,7 @@ Rectangle {
    }
   });
  }
- onVisibleChanged:{if(analysisOpen&&visible===!!analysisSony)closeAnalyzer();if(!visible){
+ onVisibleChanged:{if(visible)readBattery();if(analysisOpen&&visible===!!analysisSony)closeAnalyzer();if(!visible){
   actionQueue=[];cancelCatalog();cacheFetchPending=false;cachePrompt=null;exitCacheSelection();
   history=[];if(rows.catalog)rows=[];
  }}
