@@ -2,7 +2,7 @@
 
 这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐和网络连接（WiFi / 蓝牙 PAN）。**本 fork 不是上游官方发行版，也不是一键原厂机首装包。**
 
-> 最近状态（2026-12-25）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。参考机已合入离开列表页取消未完成加载、休眠后 WiFi 数据路径自愈和 probe PowerSave 状态补报，以及本地下载/播放队列封面和列表底部的上一页/可修改页码/下一页分页；歌曲/专辑搜索也支持分页；索尼主页第二页下方新增“文件共享”入口，支持 WebDAV 共享，入口内可扫描附近 WiFi 并输入密码连接。
+> 最近状态（2026-12-25）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。参考机已合入离开列表页取消未完成加载、休眠后 WiFi 数据路径自愈和 probe PowerSave 状态补报，以及本地下载/播放队列封面和列表底部的上一页/可修改页码/下一页分页；歌曲/专辑搜索也支持分页；索尼主页第二页下方新增“文件共享”入口，支持 WebDAV 共享，入口内可扫描附近 WiFi 并输入密码连接。当前参考机还合入 8×8 GPU 封面纹理、在线播放封面 240–360px、本地播放 720px、主界面底栏随封面联动、歌词页无接缝和内存优化；每次开机自动清理网易云封面、歌词和数字歌曲元数据缓存。
 
 ## 近期更新（2026-12-25）
 
