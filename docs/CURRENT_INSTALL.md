@@ -56,7 +56,7 @@
 
 桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
 
-近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面主色与封面/背景同步）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面主色过渡、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，退出/息屏空闲自动断网逻辑在 `launcher` 中，按同一次构建成组更新。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
+近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面主色与封面/背景同步）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面主色过渡、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，进入自动连接、退出与息屏空闲自动断网逻辑在 `launcher` 和 `wifictl.sh` 中，按同一次构建成组更新。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
 
 可选的有声读物功能（隐藏 Language Study、顶部图标排序、有声读物页内分类图标的 `COL` 配色、逐曲续播）见 [有声读物与逐曲续播](AUDIOBOOKS.md)。它同样不在 core/overlay 表内，当前只在参考机验证；普通音乐不参与逐曲续播。
 

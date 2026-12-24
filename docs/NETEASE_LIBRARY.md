@@ -49,11 +49,13 @@
 - 封面与主色背景同步：实时受控封面等待封面与主色都就绪后一起淡入；切歌时封面、底部渐变和主色背景同步淡出/淡入，避免封面单独突然闪一下。本地封面 Canvas 在新封面加载完成前保留上一帧，加载完成后在同一帧重绘封面和主色。
 - 实时和本地共用同一个主色聚类函数；播放页移除了无法在设备上编译的 GPU 混合分支，只保留纯色渐变这一条已验证路径，减少 QML 体积和首帧等待。
 
-## 退出与空闲自动断开 WiFi
+## 自动连接 WiFi、退出与空闲断开
 
-- 退出网易云界面（会话关闭）后，launcher 自动执行 `wifi-disconnect`，断开当前 WiFi 并停止 DHCP，保留已保存的网络配置。
-- 网易云界面保持打开、屏幕关闭且没有播放音频满 60 秒时，同样自动断开 WiFi；播放恢复或亮屏会清空计时。等待期间会短暂持有 `zx300_wifi_idle` wake lock，确保计时和断开脚本不被系统休眠推迟，断开开始或取消后立即释放。
-- 该功能只断开 WiFi，不删除已保存网络；重新进入网易云界面后可在 WiFi 页面或悬浮栏的 WiFi 项重新连接。日志关键字见 `/data/rockbox-zx300/launcher.log` 的 `wifi: exit disconnect`、`wifi: screen off idle disconnect`。
+- 进入网易云界面（会话打开）且当前没有 IPv4 时，launcher 自动使用已保存的网络恢复 WiFi；先走 `wifictl.sh wifi-resume`（复用现有 wpa_supplicant，重新启用 network 0，不用整轮重启），失败后再用完整的 `wifi-connect` 重试；包括首次尝试在内总共最多三次。没有 `network=` 配置时不会强行连接。
+- 退出网易云界面（会话关闭）后，launcher 自动执行 `wifi-disconnect`，断开当前 WiFi 并停止 DHCP，保留已保存的网络配置；如果自动连接脚本还在运行会先取消它。
+- 网易云界面保持打开、屏幕关闭且没有播放音频满 60 秒时，同样自动断开 WiFi；播放恢复或亮屏会清空计时。息屏断开后，亮屏恢复会话或继续播放会触发一次自动重连。等待期间会短暂持有 `zx300_wifi_idle` wake lock，确保计时和断开脚本不被系统休眠推迟，断开开始或取消后立即释放。
+- 手动在界面里断开 WiFi 后不会被立刻重连；退出后重新进入，或重新连接后再次经历息屏断网/亮屏恢复时，会自动连接。自动连接期间可以照常浏览网格；依赖网络的搜索、加载和在线播放会提示“正在连接 WiFi，请稍候…”而不会把请求失败显示成“请求未完成，请检查网络后重试”。
+- 该功能只断开 WiFi，不删除已保存网络。日志关键字见 `/data/rockbox-zx300/launcher.log` 的 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready`、`wifi: wake reconnect`、`wifi: playback reconnect`、`wifi: screen off idle disconnect`、`wifi: exit disconnect`。
 
 ## 真机验收
 
@@ -64,4 +66,5 @@
 5. 在本地音乐里播放一首没有同名 `.lrc` 的曲目，确认先出现“正在在线获取歌词…”，随后显示同步歌词且音频旁生成同名 `.lrc`；已有 `.lrc` 的曲目播放时不应被改写。
 6. 确认顶部悬浮栏收起时半透明且接近背景；点击后展开灰色磨砂音量面板，输出、WiFi、缓存环（百分比居中）、电池百分比四项横排；播放页的下一首右侧按钮能在顺序/循环/随机间切换图标，底部有四个居中的工具按钮，从左到右为歌词、封面浏览、音效、播放队列（原中间音量按钮不再存在）；在随机和循环模式下各执行一次“下一首”。
 7. 播放实时 FLAC，确认播放页封面下方按钮区按封面主色做纯色过渡，回主页后背景与底部导航（音乐、搜索、我的、设置）一起随封面变色；切换到本地曲目和在线 MP3 再确认底栏颜色跟随，且本地播放的封面主色过渡没有回退。
-8. 退出网易云界面，确认 `wlan0` 失去 IPv4、`wifictl.sh status` 为 `disconnected`；重新打开并连接 WiFi 后，息屏且不播放，约 60 秒确认断网；播放本地歌曲并息屏 60 秒确认 WiFi 保持连接。
+8. 退出网易云界面，确认 `wlan0` 失去 IPv4、`/tmp/zx300-pan-r22/status` 为 `disconnected`；重新打开网易云，不手动操作 WiFi，确认 `wifi: entry connect`、`wifi: auto connect started (wifi-resume)`、`wifi: auto connect ready` 依次出现且 `wlan0` 恢复 IPv4。
+9. 保持网易云界面打开且不播放，息屏约 60 秒确认断网；亮屏后确认 `wifi: wake reconnect`、`wifi: auto connect started (wifi-resume)` 与 `wifi: auto connect ready` 出现且 WiFi 恢复。播放本地歌曲并息屏 60 秒确认 WiFi 保持连接；在界面里手动断开 WiFi 后确认不会立即重连。

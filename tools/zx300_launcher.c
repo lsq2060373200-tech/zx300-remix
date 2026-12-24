@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <net/if.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -133,20 +134,69 @@ static pid_t sony_ui_pid;
 #include "native-cloud/wave_stats.h"
 #include "native-cloud/http.h"
 
-/* WiFi is held for the cloud session only. Exiting the UI drops it, and a
- * dark screen with no playback drops it after one minute. While that minute
- * is being counted (or the disconnect script is still running), keep the CPU
+/* WiFi follows the cloud session: entering (or waking the active UI after an
+ * idle disconnect) restores the saved network, while exiting drops it. A dark
+ * screen with no playback drops it after one minute. While that minute is
+ * being counted (or the disconnect script is still running), keep the CPU
  * awake briefly so suspend cannot postpone the timer or the teardown. */
 static bool net_was_active,net_exit_pending,net_idle_pending,net_idle_done;
 static bool net_screen_dark,net_wake_held;
-static uint64_t net_screen_next,net_idle_since;
-static pid_t net_disconnect_pid;
+static bool net_auto_disconnect,net_connect_desire,net_connect_cancelled;
+static int net_connect_attempts;
+static uint64_t net_screen_next,net_idle_since,net_connect_retry_at;
+static pid_t net_disconnect_pid,net_connect_pid;
 
 static bool net_screen_is_off(void){
     FILE *fp=fopen("/sys/class/leds/lcd-backlight/brightness","r");
     if(!fp)return false;
     int level=-1;int n=fscanf(fp,"%d",&level);fclose(fp);
     return n==1&&level==0;
+}
+static bool net_wifi_status(const char *state){
+    char line[64];native_line("/tmp/zx300-pan-r22/status",line,sizeof(line));
+    return !strcmp(line,state);
+}
+static bool net_wifi_ipv4(void){
+    int s=socket(AF_INET,SOCK_DGRAM,0);if(s<0)return false;
+    struct ifreq ifr;memset(&ifr,0,sizeof ifr);strncpy(ifr.ifr_name,"wlan0",IFNAMSIZ-1);
+    bool up=ioctl(s,SIOCGIFADDR,&ifr)==0;
+    if(up){const struct sockaddr_in *a=(const struct sockaddr_in *)&ifr.ifr_addr;up=a->sin_addr.s_addr!=0;}
+    close(s);return up;
+}
+static bool net_wifi_connected(void){return net_wifi_status("connected")&&net_wifi_ipv4();}
+static bool net_wifi_saved(void){
+    FILE *f=fopen(WIFI_CONF,"r");if(!f)return false;
+    char line[256];bool found=false;
+    while(fgets(line,sizeof(line),f))if(strstr(line,"network=")){found=true;break;}
+    fclose(f);return found;
+}
+static void net_connect_cancel(void){
+    net_connect_desire=false;net_auto_disconnect=false;net_connect_attempts=0;
+    if(net_connect_pid&&!net_connect_cancelled){
+        kill(net_connect_pid,SIGTERM);
+        net_connect_cancelled=true;
+        puts("wifi: auto connect cancelled");
+    }
+}
+static void net_connect_reap(void){
+    if(!net_connect_pid)return;
+    int status;pid_t p=waitpid(net_connect_pid,&status,WNOHANG);
+    if(p!=net_connect_pid)return;
+    bool cancelled=net_connect_cancelled;
+    net_connect_pid=0;net_connect_cancelled=false;
+    if(!cancelled&&net_wifi_connected()){
+        net_connect_desire=false;net_connect_attempts=0;net_auto_disconnect=false;
+        puts("wifi: auto connect ready");
+    }else if(!cancelled&&net_connect_desire){
+        net_connect_attempts++;
+        if(net_connect_attempts<3){
+            net_connect_retry_at=now()+(uint64_t)net_connect_attempts*5000;
+            printf("wifi: auto connect retry %d\n",net_connect_attempts);
+        }else{
+            net_connect_desire=false;
+            puts("wifi: auto connect failed");
+        }
+    }
 }
 static void net_wake_set(bool hold){
     if(hold==net_wake_held)return;
@@ -155,31 +205,71 @@ static void net_wake_set(bool hold){
 static void net_wifi_policy_tick(void){
     uint64_t t=now();
     if(net_disconnect_pid&&native.jobs[0].pid!=net_disconnect_pid)net_disconnect_pid=0;
+    net_connect_reap();
     if(!native.active){
         if(net_was_active){
             net_was_active=false;net_exit_pending=true;net_idle_pending=false;
             net_idle_since=0;net_idle_done=false;
+            if(net_connect_desire||net_connect_pid)net_connect_cancel();
+            net_auto_disconnect=false;
             puts("wifi: exit disconnect");
         }
     }else if(!net_was_active){
         net_was_active=true;net_exit_pending=false;net_idle_pending=false;
-        net_idle_since=0;net_idle_done=false;
+        net_idle_since=0;net_idle_done=false;net_screen_next=0;
+        net_auto_disconnect=false;net_connect_retry_at=0;net_connect_attempts=0;
+        if(net_wifi_connected()){
+            net_connect_desire=false;
+        }else{
+            net_connect_desire=true;
+            puts("wifi: entry connect");
+        }
     }
+    if((net_connect_desire||net_connect_pid||net_auto_disconnect)&&
+       native.jobs[0].pid&&native.jobs[0].pid!=net_disconnect_pid&&
+       !strncmp(native.jobs[0].kind,"wifi-",5))net_connect_cancel();
     bool playing=false;
     if(native.active){
+        bool was_dark=net_screen_dark;
         if(t>=net_screen_next){net_screen_next=t+500;net_screen_dark=net_screen_is_off();}
+        if(was_dark&&!net_screen_dark&&net_auto_disconnect){
+            net_auto_disconnect=false;net_connect_desire=true;net_connect_attempts=0;net_connect_retry_at=0;
+            puts("wifi: wake reconnect");
+        }
         playing=native_playback_pending()&&!native.paused;
+        if(playing&&net_auto_disconnect){
+            net_auto_disconnect=false;net_connect_desire=true;net_connect_attempts=0;net_connect_retry_at=0;
+            puts("wifi: playback reconnect");
+        }
         if(!net_screen_dark||playing){
             net_idle_since=0;net_idle_done=false;net_idle_pending=false;
         }else if(!net_idle_done){
             if(!net_idle_since)net_idle_since=t;
             if(t-net_idle_since>=60000){
-                net_idle_pending=true;net_idle_done=true;
-                puts("wifi: screen off idle disconnect");
+                net_idle_done=true;
+                if(net_wifi_status("connected")){
+                    net_idle_pending=true;net_auto_disconnect=true;
+                    puts("wifi: screen off idle disconnect");
+                }
             }
         }
     }
-    if((net_exit_pending||net_idle_pending)&&!net_disconnect_pid){
+    if(native.active&&net_connect_desire&&!net_connect_pid&&!net_connect_cancelled&&
+       !native.jobs[0].pid&&t>=net_connect_retry_at){
+        if(net_wifi_connected()){
+            net_connect_desire=false;net_connect_attempts=0;
+            puts("wifi: auto connect ready");
+        }else if(!net_wifi_saved()){
+            net_connect_desire=false;net_connect_attempts=0;
+            puts("wifi: auto connect skipped (no saved network)");
+        }else{
+            const char *verb=net_connect_attempts?"wifi-connect":"wifi-resume";
+            pid_t p=native_spawn(BASE "/network/wifictl.sh",verb,"",NROOT "/wifi-auto.out",NROOT "/wifi-auto.err");
+            if(p>0){net_connect_pid=p;printf("wifi: auto connect started (%s)\n",verb);}
+            else {net_connect_attempts++;net_connect_retry_at=t+3000;puts("wifi: auto connect spawn failed");}
+        }
+    }
+    if((net_exit_pending||net_idle_pending)&&!net_disconnect_pid&&!net_connect_pid){
         if(native_job_start(0,"wifi-disconnect","wifi-disconnect","",true)){
             net_disconnect_pid=native.jobs[0].pid;
             net_exit_pending=false;net_idle_pending=false;

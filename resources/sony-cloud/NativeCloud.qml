@@ -324,6 +324,7 @@ Rectangle {
  }
  // A saved peer name is not evidence of a live PAN connection.
  property bool networkConnected:sessionData.network==="connected"
+ readonly property bool wifiConnecting:sessionData.network==="preparing"||sessionData.network==="connecting"||sessionData.network==="reconnecting"||sessionData.network==="dhcp"
  property bool clockNeedsSync:sessionData.clockNeedsSync===true
  readonly property string clockHint:"请在 Sony 设置中校准日期和时间，再打开网易云音乐。无需重新连接网络。"
  // POST acceptance precedes the first busy poll. Reserve the phone controls
@@ -753,6 +754,7 @@ Rectangle {
   if(i<0||i>=rows.length||catalogJob)return;
   var fromQueue=page==="queue";
   var offline=fromQueue?!!player.offlineOnly:listing==="cached"||listing==="local";
+  if(!offline&&wifiConnecting){showToast("正在连接 WiFi，请稍候…");return;}
   var ticket=fromQueue?player.catalog:rows.catalog;
   if(offline&&ticket){
    var absolute=fromQueue?player.catalogIndex-player.index+i:i;
@@ -815,7 +817,7 @@ Rectangle {
   for(var i=0;composing&&i<48;i++){if(candidates.length){candidatePage=0;commit(0);}else{editor.insert(editor.cursorPosition,composing);composing="";}}
  }
  function keyboardBackspace(){if(composing)composing=composing.slice(0,-1);else if(editor.selectionStart!==editor.selectionEnd)editor.remove(editor.selectionStart,editor.selectionEnd);else editor.remove(Math.max(0,editor.cursorPosition-1),editor.cursorPosition);}
- function submitSearch(){finishComposition();keyboard=false;listing=searchAlbum?"album-search":"search";rows=[];total=0;offset=0;action(listing,searchText.text);}
+ function submitSearch(){finishComposition();keyboard=false;if(wifiConnecting&&!networkConnected){showToast("正在连接 WiFi，请稍候…");return;}listing=searchAlbum?"album-search":"search";rows=[];total=0;offset=0;action(listing,searchText.text);}
  function toggleSearchMode(){finishComposition();searchAlbum=!searchAlbum;if(searchText.text)submitSearch();else{rows=[];total=0;offset=0;listing="";}}
  function createRequest(){return new XMLHttpRequest();}
  function request(method,route,body,callback) {
@@ -967,6 +969,9 @@ Rectangle {
   });
  }
  function action(cmd,arg,extra){
+  if(wifiConnecting&&!networkConnected&&["search","album-search","daily","account","favorites","playlists","albums","album","playlist","login","login-poll","verify","logout","like","unlike","quality","cache-batch","cache-current"].indexOf(cmd)>=0){
+   showToast("正在连接 WiFi，请稍候…");return;
+  }
   var body=extra||{};body.command=cmd;body.arg=arg||"";
   var item={cmd:cmd,body:body};
   if(pending){
@@ -1016,7 +1021,10 @@ Rectangle {
   });
  }
  function syncSharedNetwork(s){
-  if(s.active&&s.network==="connected"&&sessionData.network!=="connected"&&page!=="login"&&page!=="headphones"&&!audioScanPending)wantAccount();
+  if(s.active&&s.network==="connected"&&sessionData.network!=="connected"){
+   if(notice==="正在连接 WiFi…"||notice==="请在设置中连接 WiFi"||notice==="WiFi 连接失败，请在设置中重试")notice="";
+   if(page!=="login"&&page!=="headphones"&&!audioScanPending)wantAccount();
+  }
   if(s.network==="connected"&&networkReturnPending){networkReturnPending=false;if((page==="network"||page==="headphones"))back();}
  }
  function go(p,title,items,kind,startIndex){
@@ -1047,13 +1055,13 @@ Rectangle {
  }
  function load(kind,title,id){cancelCatalog();catalogRefreshTried=false;go("list",title);listing=kind;playlistId=id||"";rows=[];offset=0;total=0;fetchRows();}
  readonly property bool dailyList:page==="list"&&listing==="daily"
- readonly property string dailyHint:!networkConnected?"连接 WiFi 后查看":clockNeedsSync?"请先校准播放器时间":
+ readonly property string dailyHint:!networkConnected?(wifiConnecting?"正在连接 WiFi…":"连接 WiFi 后查看"):clockNeedsSync?"请先校准播放器时间":
     sessionData.accountExpired?"登录已失效，轻点重新登录":!accountSaved?"登录后查看专属推荐":"按你的听歌喜好每天更新"
  property int dailyRequest:-1
  onDailyListChanged:if(!dailyList)dailyRequest=-1
  function openDaily(start){
   if(dailyRequest>=0||firstStatus||sessionData.busy){showToast("正在加载，请稍候");return;}
-  if(!networkConnected){openSetting("connection");return;}
+  if(!networkConnected){if(wifiConnecting)showToast("正在连接 WiFi，请稍候…");else openSetting("connection");return;}
   if(clockNeedsSync){showToast("请先校准播放器时间");return;}
   if(loginState===8821){go("login","登录网易云");return;}
   if(!accountSaved){login();return;}
@@ -1330,6 +1338,10 @@ Rectangle {
    if(s.audioOutput==="sony-bluetooth")notice="蓝牙耳机由 Sony 管理，可播放本地下载";
    else if(!s.phone)notice="请在设置中连接 WiFi";
   }
+  if(s.active&&!networkConnected){
+   if(wifiConnecting&&(!notice||notice==="请在设置中连接 WiFi"||notice==="WiFi 连接失败，请在设置中重试"))notice="正在连接 WiFi…";
+   else if(s.network==="failed"&&(!notice||notice==="正在连接 WiFi…"))notice="WiFi 连接失败，请在设置中重试";
+  }
   if(requestedQuality&&s.quality===requestedQuality){requestedQuality="";showToast("已保存"+qualityName(s.quality)+" · 下次播放生效");}
   // The last command and error survive repeated status polls and app reopen.
   // Keep discovery failures inline, but allow new playback errors on the same revision.
@@ -1337,6 +1349,7 @@ Rectangle {
   var phoneReceipt=s.kind==="wifi-connect"||s.kind==="wifi-disconnect"||s.kind==="wifi-forget"||s.kind==="select-phone"||s.kind==="connect"||s.kind==="disconnect"||s.kind==="forget-phone"||s.kind==="restore-network";
   if(first||s.revision!==seen)scopedReceipt=(discovery||phoneReceipt)?s.message||"":"";
   var message=s.message&&s.message!=="正在连接音源…"&&s.message!=="正在缓冲"?s.message:"";
+   if(wifiConnecting&&message==="请求未完成，请检查网络后重试")message="正在连接 WiFi…";
   if(message===scopedReceipt&&(discovery||!phonePanel||first||(s.revision===seen&&notice!==scopedReceipt)))message="";
   if(message)notice=message;else if(notice===backendNotice)notice="";backendNotice=message;
   syncLyrics();
@@ -1740,7 +1753,7 @@ Rectangle {
    Column {visible:rows.length===0&&!sessionData.busy;spacing:14;y:150;width:432
     Loader {anchors.horizontalCenter:parent.horizontalCenter;width:46;height:46;sourceComponent:glyph;property string symbol:"search";property color ink:accent}
     Text {font.family:app.uiFont;width:432;horizontalAlignment:Text.AlignHCenter;text:searchText.text?(app.searchAlbum?"没有找到匹配的专辑":"没有找到匹配的歌曲"):(app.searchAlbum?"搜索专辑":"搜索歌曲或歌手");color:primary;font.pixelSize:app.rowType}
-    Text {font.family:app.uiFont;width:432;horizontalAlignment:Text.AlignHCenter;text:app.networkConnected?"轻点上方搜索框输入关键词":"请在设置中连接 WiFi";color:secondary;font.pixelSize:app.detailType}
+    Text {font.family:app.uiFont;width:432;horizontalAlignment:Text.AlignHCenter;text:app.networkConnected?"轻点上方搜索框输入关键词":app.wifiConnecting?"正在连接 WiFi…":"请在设置中连接 WiFi";color:secondary;font.pixelSize:app.detailType}
    }
   }
   Text {font.family:app.uiFont;visible:page==="list"&&!dailyList&&!sessionData.busy&&rows.length===0&&!notice&&!catalogJob;y:150;width:parent.width;horizontalAlignment:Text.AlignHCenter;lineHeight:1.3;text:listing==="cached"?"暂无本地下载的歌曲\n在网易云下载完成后会保留在这里":listing==="local"?"暂无本地音乐\n把 MP3/FLAC/WAV/AIFF/DSF/DFF 等放入文件夹，或点右上角选择文件夹":"这里还没有内容\n可先搜索歌曲，或登录后查看收藏";color:secondary;font.pixelSize:20;wrapMode:Text.Wrap}
@@ -1749,7 +1762,7 @@ Rectangle {
     text:dailyRequest>=0?"正在获取今日推荐…":!app.networkConnected||!app.accountSaved||clockNeedsSync?dailyHint:notice?"暂时无法获取每日推荐":"今天暂无推荐歌曲"}
    Rectangle {width:162;height:52;radius:26;anchors.horizontalCenter:parent.horizontalCenter;visible:dailyRequest<0
     color:dailyRetry.pressed?menuPressed:menuSurface;border.width:1;border.color:menuEdge
-    Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:20;color:accent;text:!app.networkConnected?"连接 WiFi":!app.accountSaved?"登录网易云":"重新获取"}
+    Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:20;color:accent;text:!app.networkConnected?(app.wifiConnecting?"正在连接…":"连接 WiFi"):!app.accountSaved?"登录网易云":"重新获取"}
     MouseArea {id:dailyRetry;objectName:"CloudDailyRetry";anchors.fill:parent;onClicked:app.openDaily(0)}
    }
   }
