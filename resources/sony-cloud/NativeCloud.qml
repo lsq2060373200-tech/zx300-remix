@@ -1630,7 +1630,10 @@ Rectangle {
   Rectangle {anchors.fill:parent;color:mediaTint;opacity:mediaPage&&!app.playerBoundedArt?0.72:0}
  }
  Item {id:coverPosition;objectName:"CloudCoverPosition";width:480;height:800;visible:mediaPage
-  property real reveal:(catalogCover.status===Image.Ready&&(app.coverMode||albumWashLoader.item!==null))?1:0
+  property string heldArt:""
+  readonly property bool heldReady:!!heldArt&&heldCover.status===Image.Ready
+  readonly property bool artReady:app.visible&&(catalogCover.status===Image.Ready||(!app.coverMode&&heldReady))
+  property real reveal:(artReady&&(app.coverMode||albumWashLoader.item!==null))?1:0
   Behavior on reveal {NumberAnimation {duration:160;easing.type:Easing.OutCubic}}
  // Keep lyric dimming on the artwork and its tint, not on the whole player.
  readonly property real jacketOpacity:app.page==="lyrics"?1-0.12*app.lyricReveal:1
@@ -1678,12 +1681,24 @@ Rectangle {
   Timer {interval:1400;running:!!catalogCover.targetArt;repeat:true;onTriggered:catalogCover.checkHealth()}
   sourceSize:Qt.size(decodePixels||(app.localMedia?720:360),decodePixels||(app.localMedia?720:360))
   source:targetArt
-  onStatusChanged:if(status===Image.Error&&targetArt)app.artDecodeError()
+  onStatusChanged:{if(status===Image.Error&&targetArt)app.artDecodeError();if(status===Image.Ready&&source)coverPosition.heldArt=source}
  }
- // The pressure-checked cover is the only decoded image. Its 8x8 GPU
- // texture feeds both the bottom fade and the chromatic backdrop, without a
- // second JPEG, a full-size Canvas, or a CPU pixel readback.
- Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible&&catalogCover.status===Image.Ready
+ // While the next track's cover is downloading, keep the last ready cover
+ // (and its GPU wash) on screen. This is only a small 240/360px fallback.
+ Image {id:heldCover;objectName:"CloudHeldCover";width:480;height:480
+  x:catalogCover.x;y:catalogCover.y;z:-2
+  transformOrigin:Item.TopLeft;scale:catalogCover.scale
+  visible:app.playerBoundedArt&&!app.analysisOpen&&!app.coverMode&&!!coverPosition.heldArt&&catalogCover.status!==Image.Ready
+  opacity:coverPosition.reveal*coverPosition.jacketOpacity
+  cache:false;asynchronous:true;fillMode:Image.PreserveAspectCrop
+  source:coverPosition.heldArt
+  sourceSize.width:app.localMedia?360:240;sourceSize.height:app.localMedia?360:240
+ }
+ // The pressure-checked cover is the live image; a small held copy keeps the
+ // previous cover visible while the next one downloads. Its 8x8 GPU texture
+ // feeds the bottom fade and chromatic backdrop without a full-size Canvas or
+ // CPU pixel readback.
+ Loader {id:albumWashLoader;objectName:"CloudAlbumWash";active:!app.coverMode&&app.mediaPage&&catalogCover.visible&&coverPosition.artReady
   opacity:coverPosition.reveal
   x:catalogCover.x;y:catalogCover.y+240*catalogCover.scale
   // Extend 40px past the screen so the lyrics page's -24px cover shift
@@ -1694,7 +1709,7 @@ Rectangle {
     property bool useShader:Qt.platform.os==="linux"
     ShaderEffectSource {id:albumTexture;objectName:"CloudAlbumPalette";visible:!albumWash.useShader
      opacity:albumWash.useShader?1:coverPosition.jacketOpacity
-     y:180;width:480;height:360;sourceItem:catalogCover;textureSize:Qt.size(8,8);smooth:true;live:true
+     y:180;width:480;height:360;sourceItem:catalogCover.status===Image.Ready?catalogCover:heldCover;textureSize:Qt.size(8,8);smooth:true;live:true
      sourceRect:albumWash.useShader?Qt.rect(0,0,480,480):Qt.rect(0,479,480,1)
     }
     Loader {anchors.fill:parent;active:albumWash.useShader
@@ -1739,21 +1754,20 @@ Rectangle {
  Canvas {id:coverFade;objectName:"CloudCoverFade";x:34*(1-playerReveal);y:capsuleOriginY*(1-playerReveal);width:480;height:480;visible:mediaPage
   opacity:coverPosition.jacketOpacity
   transformOrigin:Item.TopLeft;scale:52/480+(1-52/480)*playerReveal
-  // Retain exactly the current cover while navigating. Clearing its source on
-  // hide races Canvas' asynchronous loader when the mini-player reopens it.
+  // Retain the previous cover until the next Canvas image is loaded.
   property string artwork:art(song.id)
-  property string loadedArtwork:""
+  property string displayedArtwork:""
   property string sampledArtwork:""
-  function refreshCover(){if(!app.canvasAttached(coverFade))return;if(!artwork){requestPaint();return;}if(isImageLoaded(artwork)){requestPaint();return;}if(!isImageLoading(artwork))loadImage(artwork);}
-  onArtworkChanged:{if(available&&loadedArtwork&&loadedArtwork!==artwork)unloadImage(loadedArtwork);loadedArtwork=artwork;refreshCover();}
+  function refreshCover(){if(!app.canvasAttached(coverFade))return;if(!artwork){requestPaint();return;}if(isImageLoaded(artwork)){if(displayedArtwork&&displayedArtwork!==artwork)unloadImage(displayedArtwork);displayedArtwork=artwork;requestPaint();return;}if(!isImageLoading(artwork))loadImage(artwork);}
+  onArtworkChanged:refreshCover()
   onAvailableChanged:if(available)refreshCover()
   onVisibleChanged:if(visible)refreshCover()
-  onImageLoaded:{if(app.canvasAttached(coverFade)){if(artwork&&isImageError(artwork))artDecodeError();requestPaint();}}
-  onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);if(!artwork||!isImageLoaded(artwork))return;
+  onImageLoaded:{if(app.canvasAttached(coverFade)){if(artwork&&isImageLoaded(artwork)){if(displayedArtwork&&displayedArtwork!==artwork)unloadImage(displayedArtwork);displayedArtwork=artwork;}else if(artwork&&isImageError(artwork))artDecodeError();requestPaint();}}
+  onPaint:{var c=app.paintContext(coverFade);if(!c)return;c.reset();c.clearRect(0,0,width,height);var shown=(artwork&&isImageLoaded(artwork))?artwork:displayedArtwork;if(!shown||!isImageLoaded(shown))return;
    // Sample only when the album changes, never during a drag or playback tick.
    // A dominant chromatic cluster avoids turning red portrait covers into grey.
-   if(sampledArtwork!==artwork){c.drawImage(artwork,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=artwork;}
-   c.clearRect(0,0,width,height);c.drawImage(artwork,0,0,480,480);
+   if(sampledArtwork!==shown){c.drawImage(shown,0,0,16,16);app.mediaTint=app.chromaticTint(c.getImageData(0,0,16,16).data)||"#454545";sampledArtwork=shown;}
+   c.clearRect(0,0,width,height);c.drawImage(shown,0,0,480,480);
    c.globalCompositeOperation="destination-in";var fade=c.createLinearGradient(0,240,0,480);fade.addColorStop(0,"white");fade.addColorStop(0.25,"rgba(255,255,255,0.86)");fade.addColorStop(0.55,"rgba(255,255,255,0.48)");fade.addColorStop(0.8,"rgba(255,255,255,0.16)");fade.addColorStop(1,"transparent");c.fillStyle=fade;c.fillRect(0,0,width,height);c.globalCompositeOperation="source-over";}
  }
  }}
