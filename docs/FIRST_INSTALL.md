@@ -1,5 +1,7 @@
 # ZX300 Remix 源码首装
 
+> **从原厂 Sony 2.02 开始？** 先看 [从原厂 2.02 开始安装](INSTALL_FROM_2.02.md)，其中包括原厂 2.02、Wampy、可选 Walkman One 的下载和路线选择。
+>
 > **本 fork 的当前更新流程见 [AI 更新指南](../Agent_Install_Gudie.md)，当前运行时及 bridge/WiFi 的安装资料见 [当前配置安装资料](CURRENT_INSTALL.md)。** 本页保留作源码基础首装参考，不是本 fork 已验证的 overlay 更新路径。参考环境是 NW-ZX300A / Walkman One 01.10（模型 ID `0x21000008`）；原厂机、全新首装、其他固件或状态不明的设备请先停下由人工确认，不要套用本页覆盖现有 Remix 或清空旧事务。
 
 安装入口为本 fork 的 [main](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/tree/main)。它已包含上游 1.3 的改动及本 fork 的当前配置源码。今后的源码也以远程 `main` 为准。请先阅读[AI 调用规则](../AGENTS.md)和[源码核对步骤](../Agent_Install_Gudie.md)，不要下载旧 Remix Release。

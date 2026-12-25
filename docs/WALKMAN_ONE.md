@@ -2,7 +2,7 @@
 
 如需将下面几个安装步骤合并到一次运行，参见 [Windows 统一安装入口（实验版）](ONE_CLICK.md)。它内置 Python/ADB，自动安装配套 Wampy 并初始化 USB ADB；仍需原厂备份，完整刷写链路尚待干净实机验证。已有 Wampy/ADB 的设备可使用 [macOS 图形化安装器](MACOS.md)完成后续安装与回退。
 
-**原厂用户请走[默认安装流程](FIRST_INSTALL.md)，无需安装 Walkman One。** 本页只给已经使用 Walkman One 的用户保留兼容路线：备份 → 匹配的 Wampy v1.14.1 → 开启 ADB 并重启 → Remix。
+**原厂用户请走[默认安装流程](FIRST_INSTALL.md)，无需安装 Walkman One；从原厂 2.02 下载 Wampy、以及可选 Walkman One 的下载和顺序见 [从原厂 2.02 开始安装](INSTALL_FROM_2.02.md)。** 本页只给已经使用 Walkman One 的用户保留兼容路线：备份 → 匹配的 Wampy v1.14.1 → 开启 ADB 并重启 → Remix。
 
 本可选路线使用 Walkman One 作为已有基础固件；当前 Remix 仍依赖 Wampy 的启动文件和特定 Qt 平台插件。因此不能把“已装 Walkman One”当成已满足 root ADB 和启动环境，也不能跳过 Wampy 直接执行写入。
 
