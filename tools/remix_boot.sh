@@ -9,6 +9,19 @@
 if test -x /system/vendor/rockbox-zx300/network/state; then
     /system/vendor/rockbox-zx300/network/state init >/data/rockbox-zx300/state-init.log 2>&1 || true
 fi
+# Expose the SD card through WebDAV's /contents chroot.
+(
+    i=0
+    while test "$i" -lt 90; do
+        if /system/xbin/busybox grep -q ' /contents_ext ' /proc/mounts &&
+           ! /system/xbin/busybox grep -q ' /contents/SDCARD ' /proc/mounts; then
+            /system/xbin/busybox mkdir -p /contents/SDCARD 2>/dev/null &&
+            /system/xbin/busybox mount -o bind /contents_ext /contents/SDCARD 2>/dev/null || true
+        fi
+        /system/xbin/busybox grep -q ' /contents/SDCARD ' /proc/mounts && break
+        i=$((i+1)); /system/xbin/busybox sleep 1
+    done
+) >/data/rockbox-zx300/sd-bind.log 2>&1 &
 if test -f /data/wifi-zx300/start-wifi.sh; then
     # A transient WMT failure must not disable Wi-Fi until a manual marker removal.
     /system/xbin/busybox rm -f /data/wifi-zx300/attempted 2>/dev/null || true

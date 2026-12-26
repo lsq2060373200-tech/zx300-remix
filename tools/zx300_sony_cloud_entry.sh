@@ -3,6 +3,12 @@
 set -eu
 B=/system/xbin/busybox
 BASE=/system/vendor/rockbox-zx300
+# Re-bind a late-inserted SD card into the WebDAV chroot.
+if $B grep -q ' /contents_ext ' /proc/mounts &&
+   ! $B grep -q ' /contents/SDCARD ' /proc/mounts; then
+    $B mkdir -p /contents/SDCARD 2>/dev/null
+    $B mount -o bind /contents_ext /contents/SDCARD >/dev/null 2>&1 || true
+fi
 # Keep the WebDAV local control port available while LAN sharing stays OFF.
 if test ! -e /contents/ZX300_DAV_DISABLE && test -f /data/zx-dav2/zxdav && test -s /data/zx-dav2/key && ! $B pidof zxdav >/dev/null 2>&1; then
     ( set -e

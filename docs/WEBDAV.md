@@ -4,6 +4,7 @@
 
 ## 入口与界面
 
+- WebDAV 根目录的 `SDCARD/` 通过 bind mount 指向 `/contents_ext`，可直接读写 SD 卡；内部 `/contents` 与 SD 卡的同名隐藏规则一致。
 - 入口由 `resources/astrapod/SonyWebDavEntry.qml` 提供，使用 Sony library 覆盖层方式，不改写 Sony 原生图标顺序。默认资料页中文件夹索引为 9，入口占用其下方第 11 格。
 - 这是覆盖层，不是 Sony 原生条目；长按原生图标拖动排序时不会带着它移动。用户重排后如果该格被占用，入口会暂时隐藏，避免覆盖原生图标。
 - 点击入口不会打开网易云，也不打开原生网易云会话；只显示独立文件共享页，并读取本地控制 key。
