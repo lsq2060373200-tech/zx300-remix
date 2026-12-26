@@ -126,7 +126,7 @@ Rectangle {
    }}
   }
  }
- MouseArea {id:hit;x:115;y:0;width:115;height:parent.height;enabled:nativeApp&&!nativeApp.opening&&(!externalApp||!externalApp.busy);onClicked:nativeApp.openApp()}
+ MouseArea {id:hit;x:115;y:0;width:115;height:parent.height;enabled:nativeApp&&!nativeApp.opening;onClicked:nativeApp.openApp()}
  Rectangle {visible:nativeApp&&nativeApp.notice!==""&&!nativeApp.visible;x:-240;y:88;width:460;height:64;color:"#282c33";z:200
   Text {anchors.fill:parent;anchors.margins:10;text:nativeApp?nativeApp.notice:"";wrapMode:Text.Wrap;color:"white";font.pixelSize:20}
   MouseArea {anchors.fill:parent;onClicked:nativeApp.notice=""}

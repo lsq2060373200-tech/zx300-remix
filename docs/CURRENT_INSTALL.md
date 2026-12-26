@@ -85,7 +85,7 @@ start-wifi.sh
 ## 验收
 
 1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
-2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `b628f6e0...`（2,030,392 字节，C-only 构建，含 SD 卡跨文件系统下载发布修复；Sony 蓝牙输出时关闭 WiFi）；`sony-cloud-body.js` 为 498,745 字节、SHA-256 `65e722db...`（C-only 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,526 字节、SHA-256 `02f3a43a...`。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `b628f6e0...`（2,030,392 字节，C-only 构建，含 SD 卡跨文件系统下载发布修复；Sony 蓝牙输出时关闭 WiFi）；`sony-cloud-body.js` 为 498,710 字节、SHA-256 `4a35ef1c...`（C-only 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,526 字节、SHA-256 `02f3a43a...`。
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
