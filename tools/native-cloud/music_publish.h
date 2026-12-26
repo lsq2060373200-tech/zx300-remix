@@ -43,12 +43,61 @@ static bool library_identical(int source,const char *path,unsigned bytes){
     }
     close(fd);return same;
 }
+/* The private cache is on the internal /contents filesystem, while an SD
+ * MUSIC folder is mounted separately at /contents_ext. rename() therefore
+ * returns EXDEV when publishing there. Copy into a hidden temp beside the
+ * destination, then rename it over the reservation made by this writer. */
+static int library_copy_over(const char *part,const char *path){
+    int src=open(part,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(src<0)return -1;
+    struct stat st;
+    if(fstat(src,&st)||!S_ISREG(st.st_mode)){
+        int error=errno?errno:EINVAL;close(src);errno=error;return -1;
+    }
+    const char *slash=strrchr(path,'/');
+    if(!slash||slash==path){close(src);errno=EINVAL;return -1;}
+    char temp[512],buf[65536];
+    int dst=-1;
+    for(unsigned n=0;n<100;n++){
+        int len=snprintf(temp,sizeof(temp),"%.*s/.zx300-remix.%ld.%u.tmp",
+                         (int)(slash-path),path,(long)getpid(),n);
+        if(len<=0||len>=(int)sizeof(temp)){close(src);errno=ENAMETOOLONG;return -1;}
+        dst=open(temp,O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC|O_WRONLY,0600);
+        if(dst>=0)break;
+        if(errno!=EEXIST){int error=errno;close(src);errno=error;return -1;}
+    }
+    if(dst<0){close(src);errno=EEXIST;return -1;}
+    bool ok=true;
+    off_t total=0;
+    while(ok){
+        ssize_t got=read(src,buf,sizeof(buf));
+        if(got<0){if(errno==EINTR)continue;ok=false;break;}
+        if(!got)break;
+        size_t at=0;
+        while(at<(size_t)got){
+            ssize_t written=write(dst,buf+at,(size_t)got-at);
+            if(written<0){if(errno==EINTR)continue;ok=false;break;}
+            if(!written){errno=EIO;ok=false;break;}
+            at+=(size_t)written;
+        }
+        total+=got;
+    }
+    if(ok&&total!=st.st_size){errno=EIO;ok=false;}
+    if(ok&&fsync(dst))ok=false;
+    if(close(dst)&&ok)ok=false;
+    if(ok&&rename(temp,path))ok=false;
+    int error=ok?0:errno;
+    if(!ok)unlink(temp);
+    close(src);
+    if(!ok){errno=error?error:EIO;return -1;}
+    return 0;
+}
 /* Older Walkman kernels and FAT may lack RENAME_NOREPLACE and hard links.
  * Only rename over a fresh reservation made by this writer. */
 static int library_install(const char *part,const char *path){
 #ifdef SYS_renameat2
     if(!syscall(SYS_renameat2,AT_FDCWD,part,AT_FDCWD,path,1))return 0;
-    if(errno!=ENOSYS&&errno!=EINVAL&&errno!=EOPNOTSUPP)return -1;
+    if(errno!=ENOSYS&&errno!=EINVAL&&errno!=EOPNOTSUPP&&errno!=EXDEV)return -1;
 #endif
     int f=open(path,O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC|O_WRONLY,0600);
     if(f<0)return -1;
@@ -59,6 +108,10 @@ static int library_install(const char *part,const char *path){
     if(!own){errno=EIO;return -1;}
     if(!rename(part,path))return 0;
     int error=errno;
+    if(error==EXDEV){
+        if(!library_copy_over(part,path))return 0;
+        error=errno;
+    }
     if(!lstat(path,&after)&&before.st_dev==after.st_dev&&before.st_ino==after.st_ino&&!after.st_size)unlink(path);
     errno=error;return -1;
 }
