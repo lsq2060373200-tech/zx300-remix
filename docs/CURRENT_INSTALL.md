@@ -49,7 +49,7 @@
 | `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` | `tools/player-bridge/zx300_player_bridge.cpp`，需要目标设备 Sony 库 |
 | `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` | `tools/hgrm_bridge_launch_remix_probe.sh` |
 | `/system/vendor/rockbox-zx300/libremix_qml_probe.so` | `resources/remix-qml-probe/libremix_qml_probe.so` |
-| `/system/vendor/rockbox-zx300/remix-boot.sh` | `tools/remix_boot.sh`（含开机清理网易云封面/歌词/数字元数据缓存） |
+| `/system/vendor/rockbox-zx300/remix-boot.sh` | `tools/remix_boot.sh`（含开机清理网易云封面/歌词/数字元数据/孤儿临时图缓存） |
 | `/system/vendor/rockbox-zx300/sony-cloud-entry.sh` | `tools/zx300_sony_cloud_entry.sh` |
 | `/system/vendor/rockbox-zx300/sony-handoff.sh` | `tools/zx300_sony_handoff.sh` |
 | `/system/vendor/rockbox-zx300/network/wifictl.sh` | `tools/pan/wifictl.sh` |
@@ -64,7 +64,7 @@
 
 桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
 
-近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面背景的 8×8 GPU 纹理取样；本地和实时流媒体由同一张封面纹理取色）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面背景过渡（本地和实时流媒体用同一封面纹理的 ShaderEffect 渐变）、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，进入自动连接、退出与息屏空闲自动断网逻辑在 `launcher` 和 `wifictl.sh` 中，按同一次构建成组更新。离开列表页会取消或丢弃未完成的列表加载；休眠后 WiFi 数据路径异常会自动复位 `/dev/wmtWifi` 并重连；播放时 probe 向 Sony 补报 cloud 状态并禁用 AutoSleep。本地下载与播放队列显示封面；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页；搜索列表封面使用 56px 缩略图；每日推荐、我的歌单、收藏专辑及歌单详情每页 10 条，其余列表仍为 20 条；歌单封面使用独立封面缓存键；播放队列显示封面；列表分页键上移到播放栏上方；翻页后列表回到顶部；在线列表封面等待缩略图版本确认后再显示，且不会被媒体缩略图任务长期阻塞；在线播放页封面 240–360px；本地音乐播放封面使用 720px 上限；本地专辑列表与本地歌曲列表封面分别限制在 64px/96px；封面与底部背景的渐变加长并更柔和；搜索词为空时点击搜索会复位到未搜索状态；电池百分比每 10 秒读取电池 sysfs，并在界面重新显示时立即刷新；每次开机清理网易云封面、歌词和数字歌曲元数据缓存（保留收听统计、账号和下载音乐）。索尼主页第二页下方新增“文件共享”WebDAV 入口；页面内可扫描附近 WiFi 并输入密码连接，不打开网易云；默认关闭共享，离开页面会停止共享并断开 WiFi。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
+近期网易云功能（直接源、歌曲/专辑搜索、DSD 扫描、本地 DSD 标签、本地音乐在线歌词、播放页底部四图标布局、实时流媒体封面背景的 8×8 GPU 纹理取样；本地和实时流媒体由同一张封面纹理取色）已经包含在当前 `sony-cloud-body.js`、`cloud-music`、bridge 和配套代码中，随 overlay 更新一起安装；没有单独的安装器。本地音乐在线歌词需要同一次构建的 `sony-cloud-body.js`、`launcher` 和 `cloud-music`；播放模式切换（顺序/循环/随机）需要同一次构建的 `sony-cloud-body.js` 与 `launcher`；底部四图标布局、封面背景过渡（本地和实时流媒体用同一封面纹理的 ShaderEffect 渐变）、顶栏半透明磨砂悬浮栏与音量面板在 QML 中，进入自动连接、退出与息屏空闲自动断网逻辑在 `launcher` 和 `wifictl.sh` 中，按同一次构建成组更新。离开列表页会取消或丢弃未完成的列表加载；休眠后 WiFi 数据路径异常会自动复位 `/dev/wmtWifi` 并重连；播放时 probe 向 Sony 补报 cloud 状态并禁用 AutoSleep。本地下载与播放队列显示封面；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页；搜索列表封面使用 56px 缩略图；每日推荐、我的歌单、收藏专辑及歌单详情每页 10 条，其余列表仍为 20 条；歌单封面使用独立封面缓存键；播放队列显示封面；列表分页键上移到播放栏上方；翻页后列表回到顶部；在线列表封面等待缩略图版本确认后再显示，且不会被媒体缩略图任务长期阻塞；在线播放页封面 240–360px；本地音乐播放封面使用 720px 上限；本地专辑列表与本地歌曲列表封面分别限制在 64px/96px；封面与底部背景的渐变加长并更柔和；搜索词为空时点击搜索会复位到未搜索状态；电池百分比每 10 秒读取电池 sysfs，并在界面重新显示时立即刷新；每次开机清理网易云封面、歌词、数字歌曲元数据和孤儿临时图缓存（保留收听统计、账号和下载音乐）。索尼主页第二页下方新增“文件共享”WebDAV 入口；页面内可扫描附近 WiFi 并输入密码连接，不打开网易云；默认关闭共享，离开页面会停止共享并断开 WiFi。主界面电量百分比是额外的 `HgrmMediaPlayerApp` 补丁，不在 core 或 B 路线 overlay 表内。
 
 可选的有声读物功能（隐藏 Language Study、顶部图标排序、有声读物页内分类图标的 `COL` 配色、逐曲续播）见 [有声读物与逐曲续播](AUDIOBOOKS.md)。文件 WebDAV 的入口位置、源码构建、key/服务安装、WiFi 保持方式与安全限制见 [文件 WebDAV](WEBDAV.md)。它同样不在 core/overlay 表内，当前只在参考机验证；普通音乐不参与逐曲续播。
 
@@ -85,7 +85,7 @@ start-wifi.sh
 ## 验收
 
 1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
-2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `9af8787a...`（2,042,436 字节，C-only、no-wili 构建，含 SD 卡跨文件系统下载发布修复）；`sony-cloud-body.js` 为 505,326 字节、SHA-256 `43a92cdd...`（C-only、no-wili 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 1,983 字节、SHA-256 `a29be4faf...`。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `9af8787a...`（2,042,436 字节，C-only、no-wili 构建，含 SD 卡跨文件系统下载发布修复）；`sony-cloud-body.js` 为 505,326 字节、SHA-256 `43a92cdd...`（C-only、no-wili 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,175 字节、SHA-256 `b79fd89ab...`。
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。

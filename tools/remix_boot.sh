@@ -21,12 +21,15 @@ if test -f /data/rockbox-zx300/enabled && test ! -e /contents/ZX300_REMIX_DISABL
             i=$((i+1))
         done
     fi
-    # Reclaim NetEase cover, lyric and per-track metadata caches on boot.
+    # Reclaim NetEase cover, lyric, per-track metadata and orphan image
+    # temp files on boot.  local_cover_install writes <id>.jpg.tmp.<pid>
+    # before renaming to <id>.jpg; a killed writer leaves the temp behind.
     # Keep wave-listening.json (listening stats) and non-numeric/account JSON.
     # /contents is vfat mounted noatime, so a last-read TTL cannot be tracked
     # without extra writes on every cover access; a boot purge is exact.
     /system/xbin/busybox find /contents/.astrapod-zx300/cloud \
-        -type f \( -name '*.jpg' -o -name '*.lrc' -o -name '[0-9]*.json' \) \
+        -type f \( -name '*.jpg' -o -name '*.lrc' -o -name '[0-9]*.json' \
+        -o -name '*.tmp.*' -o -name '*.tmp' \) \
         -delete 2>/dev/null || true
     /system/vendor/rockbox-zx300/launcher
     if test -f /data/rockbox-zx300/autostart &&
