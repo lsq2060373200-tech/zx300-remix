@@ -1,5 +1,7 @@
 # Drag seeking and progressive disk cache
 
+> **Historical note (2026-12-27):** the C PCM player, `cloud-player.pcm`, minimp3/dr_flac and R25.7 fallback were removed; current playback uses the PlayerService bridge. This page is retained as a design record.
+
 The player previews time while dragging and submits one seek on release. A
 track change or cancelled gesture discards the gesture; seeking preserves pause.
 

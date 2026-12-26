@@ -18,7 +18,6 @@ Installed paths:
 - `/system/vendor/sony/bin/HgrmMediaPlayerApp.appcfg`:
   `command: /system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`
 - `/system/vendor/rockbox-zx300/network/cloud-player` (protocol helper)
-- `/system/vendor/rockbox-zx300/network/cloud-player.pcm` (original fallback)
 - `/data/player-bridge-guard/{enabled,attempted,healthy,launch.log,bridge.log}`
 
 The stock Home continues to run as Home. The bridge is preloaded into it and
@@ -39,8 +38,8 @@ options) are touched.
 
 The external `cloud-player` helper translates the existing NetEase parent
 protocol (`pause/seek/volume/stop/pause-confirm` and JSON progress) to the
-bridge. If the bridge socket is absent it falls back to `cloud-player.pcm`, so
-normal cloud playback is preserved when the bridge is disabled.
+bridge. There is no C PCM fallback; if the bridge socket is unavailable or the
+takeover fails, the helper reports a transport error and exits.
 
 ## Health / rollback
 
@@ -111,9 +110,9 @@ Install destinations for the current overlay:
 - `$OUT/cloud-player` → `/system/vendor/rockbox-zx300/network/cloud-player`
 - `hgrm-bridge-launch.sh` → `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh`
 
-`tools/build_native_cloud.sh` still builds the old C `cloud-player`; install that
-output as `/system/vendor/rockbox-zx300/network/cloud-player.pcm` fallback, not
-as `network/cloud-player`. The bridge helper (above) is the current entry.
+`tools/build_native_cloud.sh` no longer builds a cloud-player. The old C PCM
+player and `network/cloud-player.pcm` fallback have been removed; the bridge
+helper above is the only entry.
 
 Control utility: `zx300_bridge_ctl.c` compiled with `zx300-gcc` to
 `bridge-ctl`; useful for diagnostics only.
@@ -136,9 +135,9 @@ and the stock controller played it (`cur=8000 total=190058`).
 
 ### Stock Walkman sound effects
 
-The cloud effect page no longer talks to the old R25.7 local DSEE worker. The
-in-process bridge now owns an `EffectCtrlDmp` instance and serves the old
-`127.0.0.1:18756` endpoints with stock Walkman state:
+The old R25.7 local DSEE worker was removed. The in-process bridge owns an
+`EffectCtrlDmp` instance and serves the old `127.0.0.1:18756` endpoints with
+stock Walkman state:
 `/r256-status`, `/r256-dsee`, `/r256-direct`, `/r256-fx`, `/r256-type`, `/r256-eq`.
 
 - DSEE HX Custom on/off and modes 0..4 (`标准/女声/男声/打击乐/弦乐`)

@@ -1,24 +1,30 @@
 #!/bin/sh
-# Linux only. Rebuild native programs and retain LGPL relink inputs.
+# Linux only. Rebuild native programs and the bridge protocol helper.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out=${FIRST_NATIVE_OUT:-$root/build/first-install/native}
 deps=${ZX300_DEPS:-/work/build/pan-r22}
 cc=/opt/zx300-toolchain/bin/zx300-gcc
+cxx=/opt/zx300-toolchain/bin/zx300-g++
 alsa=/opt/zx300-toolchain/alsa/usr
-mkdir -p "$out" "$out/relink"
+mkdir -p "$out"
 CFLAGS="-std=c11 -O2 -Wall -Wextra -Wno-misleading-indentation"
 sh "$root/tools/native-cloud/build_launcher.sh" "$cc" "$out" \
     "$deps/cjson-1.7.19" "$root/sources/astrapod/apps-ipod/ui"
-"$cc" $CFLAGS -I"$deps/cjson-1.7.19" -I"$root/sources/astrapod/apps-ipod/ui" -I"$alsa/include" -c "$root/tools/native-cloud/player.c" -o "$out/relink/cloud-player.o"
-"$cc" "$out/relink/cloud-player.o" -L"$alsa/lib" -lasound -ldl -lm -lpthread -lrt -o "$out/cloud-player"
+: "${SONY_SYSROOT:?set SONY_SYSROOT to the target C++ sysroot}"
+: "${SONY_LIBS:?set SONY_LIBS to the target Sony/C++ library directory}"
+"$cxx" -std=c++17 -O2 -I"$root/tools/native-cloud" -I"$root/tools/player-bridge" \
+    -I"$alsa/include" "$root/tools/player-bridge/bridge_player.cpp" \
+    -L"$alsa/lib" -L"$SONY_SYSROOT" -L"$SONY_LIBS" \
+    -lasound -lc++ -lcxxrt -lpthread -ldl \
+    -Wl,-rpath,/system/vendor/sony/lib:/system/lib -o "$out/cloud-player"
+/opt/zx300-toolchain/bin/zx300-strip "$out/cloud-player"
 "$cc" $CFLAGS "$root/tools/zx300_ui_supervisor.c" -lm -lrt -o "$out/supervisor"
 "$cc" $CFLAGS "$root/tools/network_state.c" -o "$out/state"
 "$cc" $CFLAGS -DZX300_DISPLAY_LIBRARY='"/system/vendor/sony/lib/libzx300_display_r7.so"' "$root/tools/zx300_native_ui.c" -o "$out/ZX300NativeUI"
 "$cc" $CFLAGS -fPIC -shared "$root/tools/zx300_native_pacing.c" -ldl -lpthread -o "$out/libzx300_pacing.so"
 "$cc" $CFLAGS -fPIC -shared -DEGL_NO_X11 -I"$out/egl-headers" -I"$root/tools/display/egl-headers" "$root/tools/display/sony-display.c" -ldl -lpthread -o "$out/libzx300_display_r7.so"
-cp "$alsa/lib/libasound.a" "$out/relink/"
-echo 'Native programs and relink objects built.'
+echo 'Native programs and bridge helper built.'
 
 # Validate downloads with the same Rust archive the launcher uses for serving.
 set --

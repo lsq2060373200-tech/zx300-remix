@@ -633,8 +633,8 @@ static const char*native_job_error(const char*kind,const char*err){
  }
  return native_error(err);
 }
-/* The worker may name a FLAC stream .mp3. Use the same signature as
- * player.c so its frame-aware prebuffer is the only startup gate. */
+/* The worker may name a FLAC stream .mp3. Detect the signature so the
+ * frame-aware prebuffer remains the startup gate. */
 static bool native_flac_prefix(const char *path){
     int fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
     if(fd<0)return false;

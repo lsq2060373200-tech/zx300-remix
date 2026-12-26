@@ -22,8 +22,8 @@ PROBE_SHA256 = {
 REQUIRED = {
  '/system/vendor/sony/plugins/platforms/libqeglfs.so': '3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878a08f7',
  BASE + '/libremix_qml_probe.so': '77f124c509bd32927cfec5330eebfaac03357b8b7361a1ce7031bc61d48bd538',
- BASE + '/launcher': 'b628f6e026ac30a134e11700f81fc3a8bcbf7361561b0871754f8608c1bf863b',
- BASE + '/network/cloud-player': '5351de9a903d7f728a8ae0dacd3afa3c2652d23151a9dc9d70883f3121f5366a',
+ BASE + '/launcher': '94735df182feb199d26af3e9a4dbf9ef58cf44e883a070ffff489ad3737aa77e',
+ BASE + '/network/cloud-player': '1845a15d8bc6aa645f03871528e6ad31716397ebdc0d914df2282af4128b5c43',
 }
 B = '/system/xbin/busybox'
 LIMIT = 8 * 1024 * 1024

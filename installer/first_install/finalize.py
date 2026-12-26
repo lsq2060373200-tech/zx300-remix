@@ -23,8 +23,6 @@ from remix import B, require
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1]
 
-# Do not remove /system/vendor/unknown321/dsee-r20/r20-worker: it is the Remix
-# DSEE worker, not part of Wampy.
 FINALIZE_CLEAN_PATHS = [
     "system/vendor/unknown321/bin",
     "system/vendor/unknown321/lib",

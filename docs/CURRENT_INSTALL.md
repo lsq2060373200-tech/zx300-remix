@@ -10,9 +10,9 @@
 | 层次 | 当前配置 |
 | --- | --- |
 | 启动 | `/init.rc` import `init.remix.rc`，由 `remix-boot.sh` 启动 Remix；最终系统不运行 Wampy。Sony 蓝牙输出可与 WiFi 同时运行并在线播放；不再因蓝牙输出强制关闭 WiFi。 |
-| 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `77f124c5...`，含网易云播放/暂停状态补报）+ C-only launcher（SHA-256 `b8fb2c34...`，含 SD 卡跨文件系统下载发布修复；蓝牙+WiFi 共存和在线播放）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
+| 显示 / QML | 库存 `libqeglfs.so`（SHA-256 `3940ef43...`）+ Remix `libremix_qml_probe.so`（SHA-256 `77f124c5...`，含网易云播放/暂停状态补报）+ C-only launcher（SHA-256 `94735df1...`，含 SD 卡跨文件系统下载发布修复；蓝牙+WiFi 共存和在线播放）；`hgrm-bridge-launch.sh` 同时预载 bridge 和 probe。 |
 | 播放 | 网易云的 `network/cloud-player` 是 bridge 协议 helper；`libzx300_player_bridge.so` 在 Sony `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；播放时 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep。 |
-| 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。旧 R25.7 本地 DSEE/PCM 回退不在当前参考配置中。 |
+| 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。旧 C PCM 与 R25.7 本地 DSEE 回退已移除。 |
 | 状态栏电量 | 保留原版电池图，在左侧用纯白文字显示 `NN%`；通过库存 `HgrmMediaPlayerApp` 的补丁安装，见 [库存状态栏电量补丁](STOCK_BATTERY.md)。 |
 | 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）；蓝牙 PAN 已移除；当前参考机使用 WiFi；休眠后网关检查失败会自动复位 `/dev/wmtWifi` 并重连已保存网络。 |
 | AstraPod | AstraPod 不在当前参考配置中。 |
@@ -35,7 +35,7 @@
 2. **Walkman One / Wampy 基础设备**：先按 [源码首装](FIRST_INSTALL.md) 使用 Wampy 开启 root ADB、`first_install`、`verify`、`finalize`，得到 Remix init + 库存 qeglfs + probe 基础层（可使用的 core 包见 [核心包补档](CORE_PACKAGE_0.4.0.md)）；之后按本页和 [AI 更新指南](../Agent_Install_Gudie.md) 安装 bridge、当前脚本和 WiFi 组件。
 3. 其他机型、其他固件、没有匹配基线或存在未完成事务的设备：停止，不要套用本页。
 
-源码首装 + finalize 解决的是启动/probe 基础层；**当前源码核心包尚未自动包含 bridge 协议 helper、bridge 库、`hgrm-bridge-launch.sh`、WiFi 控制/启动脚本和 Cinder WiFi 模块**。当前参考机是分段验证后手动合并的；从原厂一路到 bridge/WiFi 的单事务首装尚未完成真机验收。
+源码首装 + finalize 解决的是启动/probe 基础层；**当前源码核心包已包含无回退的 bridge 协议 helper，但尚未自动包含 bridge 库、`hgrm-bridge-launch.sh`、WiFi 控制/启动脚本和 Cinder WiFi 模块**。当前参考机是分段验证后手动合并的；从原厂一路到 bridge/WiFi 的单事务首装尚未完成真机验收。
 
 ## 安装材料去向
 
@@ -45,7 +45,7 @@
 | `/system/vendor/rockbox-zx300/sony-cloud-body.js` | `tools/build_native_cloud.sh` 生成 |
 | `/system/vendor/rockbox-zx300/network/cloud-music` | `tools/build_cloud_music.sh` |
 | `/system/vendor/rockbox-zx300/network/sony-db-scan` | `tools/build_native_cloud.sh` |
-| `/system/vendor/rockbox-zx300/network/cloud-player` | `tools/player-bridge/bridge_player.cpp`，bridge 协议 helper |
+| `/system/vendor/rockbox-zx300/network/cloud-player` | `tools/player-bridge/bridge_player.cpp`，bridge 协议 helper（477,936 字节，SHA-256 `1845a15d...`，无 C PCM 回退） |
 | `/system/vendor/rockbox-zx300/libzx300_player_bridge.so` | `tools/player-bridge/zx300_player_bridge.cpp`，需要目标设备 Sony 库 |
 | `/system/vendor/rockbox-zx300/hgrm-bridge-launch.sh` | `tools/hgrm_bridge_launch_remix_probe.sh` |
 | `/system/vendor/rockbox-zx300/libremix_qml_probe.so` | `resources/remix-qml-probe/libremix_qml_probe.so` |
@@ -85,11 +85,11 @@ start-wifi.sh
 ## 验收
 
 1. `/init.rc` import `init.remix.rc`；无 `/init.wampy.rc`、无 Wampy/pstserver 进程。
-2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `b8fb2c34...`（2,031,580 字节，C-only 构建，含 SD 卡跨文件系统下载发布修复；蓝牙+WiFi 共存和在线播放）；`sony-cloud-body.js` 为 498,724 字节、SHA-256 `8e9447ac...`（C-only 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 135,768 字节、SHA-256 `70615b70...`；`zxwifi-save` 为 33,896 字节、SHA-256 `27a9c7a57...`；`wifi-watch.sh` 为 4,749 字节、SHA-256 `cb67a66b9...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,588 字节、SHA-256 `da45ca4a...`。
+2. `libqeglfs.so` 为库存 `3940ef43...`；probe 为 `77f124c5...`；launcher 为 `94735df1...`（2,031,188 字节，C-only 构建，含 SD 卡跨文件系统下载发布修复；蓝牙+WiFi 共存和在线播放）；`sony-cloud-body.js` 为 498,589 字节、SHA-256 `4ceb328d...`（C-only 构建）；`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`；`zxdav` 为 135,768 字节、SHA-256 `70615b70...`；`zxwifi-save` 为 33,896 字节、SHA-256 `27a9c7a57...`；`wifi-watch.sh` 为 4,749 字节、SHA-256 `cb67a66b9...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,588 字节、SHA-256 `da45ca4a...`。
 3. `HgrmMediaPlayerApp.appcfg` 的 command 指向 `hgrm-bridge-launch.sh`；应用运行且映射了 bridge/probe。
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
-6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；旧 R25.7 worker/PCM 回退不在当前参考配置中。
+6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；旧 C PCM/R25.7 回退已移除。
 7. WiFi 页面能扫描/连接；没有 WiFi 时保持断网。
 8. 状态栏电量文字显示正确（如已安装补丁）；原版电池图和 bridge 状态保持正常。
 

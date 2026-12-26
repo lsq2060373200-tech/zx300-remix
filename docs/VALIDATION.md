@@ -1,5 +1,7 @@
 # v0.4.2 离线安装验证（2026-12-08）
 
+> **历史记录**：以下验证记录中的 C PCM/cloud-player 已在 2026-12-27 移除；当前播放路径为 PlayerService bridge。
+
 58 项安装器测试通过，新增缺失/损坏依赖禁止联网回退、路径拒绝和旧事务包字节保留测试。实际 Windows ZIP 解压后，使用空下载缓存、禁止 HTTP/socket/外部命令完成 stock、Walkman One 和 Mac 后端的准备流程；完整包逐文件校验通过（912 个文件）。Wampy Windows 安装器源码确认所需 UPG 和 SCSI 工具内嵌，不需运行时下载。
 
 运行库 206 个二进制包对应的 158 份 Debian 源码包已按 `.dsc` SHA256 获取校验；Wampy v1.14.1 及递归子模块源码随发布提供。平台构建、实际内置 Python 测试和最终附件哈希见 Release 的 VALIDATION.json。本次不接触设备，不宣称重新验证刷机或解决播放器重启。

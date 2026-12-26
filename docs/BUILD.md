@@ -2,7 +2,7 @@
 
 新安装请先按 [AI 更新指南](../Agent_Install_Gudie.md) 和 [当前配置安装资料](CURRENT_INSTALL.md) 核对远程 `main` 的完整提交与当前 B 路线配置；从原厂/Wampy 基础重装时再阅读[源码首装流程](FIRST_INSTALL.md)。使用新的构建目录，仅使用同一提交的工具、补丁和本轮产物。上游依赖继续遵守仓库内的锁文件。
 
-当前参考配置的 bridge（`libzx300_player_bridge.so`、`hgrm-bridge-launch.sh`、bridge 协议 helper）和 Cinder WiFi 模块不在 `scripts/build_first_install_native.sh` 的核心首装载荷中；bridge 构建见 [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)，WiFi 所需文件和部署见 [当前配置安装资料](CURRENT_INSTALL.md)。
+当前参考配置的 `libzx300_player_bridge.so` 和 `hgrm-bridge-launch.sh` 以及 Cinder WiFi 模块不在 `scripts/build_first_install_native.sh` 的核心首装载荷中；bridge 协议 helper 已由该脚本构建并纳入 core。bridge 构建见 [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)，WiFi 所需文件和部署见 [当前配置安装资料](CURRENT_INSTALL.md)。
 
 ## 可独立复现的部分
 
@@ -32,7 +32,7 @@ AstraPod 的基线是 c3b1be7，补丁包含之后引入的歌词、界面和 ZX
 
 `tools/prepare_arm.sh` 需要提前准备对应 libc deb、ALSA 源码和 ARM kernel UAPI 头。`tools/build_astrapod.sh` / `build_astrapod_simulator.sh` 分别生成实机/模拟器版本。主题、完整 PBF 字库和 codec 资源要跟对应上游版本一起构建，不要用裁剪测试字库作为完整音乐库字库。
 
-HTTPS 精确版本与下载哈希见 `tools/pan/dependencies.json`。按顺序准备依赖，执行 build_pan_https.sh、build_cloud_music.sh；native cloud 服务见 build_native_cloud.sh。
+HTTPS 精确版本与下载哈希见 `tools/pan/dependencies.json`。按顺序准备依赖，执行 build_pan_https.sh、build_cloud_music.sh；native cloud 服务见 build_native_cloud.sh。`tools/build_native_cloud.sh` 不再构建 C 播放器；bridge 协议 helper 用 `tools/player-bridge/bridge_player.cpp` 单独构建，见 [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。
 
 不要把宿主架构库或 Sony 驱动复制进去。
 
@@ -50,11 +50,11 @@ Rust 策略在内存紧张时暂停后台复制，优先保留当前播放。所
 
 Sony 的 libMali_linux.so、音频服务、平台插件和设备接口从用户自己的兼容设备获取/调用，不由本仓库分发。原生服务地址和结构版本有严格限制，修改型号检查不能获得其他固件兼容性。
 
-源码首装流程见 [FIRST_INSTALL.md](FIRST_INSTALL.md)。源码构建核心包使用 `scripts/build_first_install_native.sh` 与 `scripts/package_first_install.py`；安装器从 `runtime.lock.json` 固定的 Ubuntu 包组装库，与现有开发机运行库逐字节一致。锁定 Wampy v1.14.1，不能直接改成 latest。
+源码首装流程见 [FIRST_INSTALL.md](FIRST_INSTALL.md)。源码构建核心包使用 `scripts/build_first_install_native.sh` 与 `scripts/package_first_install.py`；首装脚本会构建无回退 bridge helper，构建前需要设置 `SONY_SYSROOT` 和 `SONY_LIBS` 指向目标 C++ 运行时库。安装器从 `runtime.lock.json` 固定的 Ubuntu 包组装库，与现有开发机运行库逐字节一致。锁定 Wampy v1.14.1，不能直接改成 latest。
 
-历史发布流程涉及应用对应源码快照、cJSON/curl/mbedTLS、ALSA 源码以及 native ALSA 静态链接的可重链接对象。`scripts/package_corresponding_source.py` 只打包必要源码/构建输入，不包括提取的 Apple 字体、Sony 驱动或账号数据。Ubuntu 库由 prepare 直接从 Canonical 获取，core 不再分发这些库。
+历史发布流程涉及应用对应源码快照、cJSON/curl/mbedTLS 与 ALSA 源码。旧 C PCM 播放器及其 native ALSA 静态重链接对象已移除；`scripts/package_corresponding_source.py` 只打包必要源码/构建输入，不包括提取的 Apple 字体、Sony 驱动或账号数据。Ubuntu 库由 prepare 直接从 Canonical 获取，core 不再分发这些库。
 
-仍需 Linux ARM 交叉工具链；这些构建脚本不是免配置的整机固件生成器。源码包内 README 说明重建和 LGPL 重链接路径。干净原厂设备的首次安装还没有硬件闭环验证，不能从脚本测试推断所有机型可用。
+仍需 Linux ARM 交叉工具链；这些构建脚本不是免配置的整机固件生成器。源码包内 README 说明重建路径；旧 C PCM 的静态 ALSA 重链接已不再提供。干净原厂设备的首次安装还没有硬件闭环验证，不能从脚本测试推断所有机型可用。
 
 ## 从当前提交构建首装核心包
 

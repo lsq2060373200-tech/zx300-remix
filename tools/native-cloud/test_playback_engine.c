@@ -40,9 +40,6 @@ static char command[128];
 static uint64_t now(void){return tick;}
 static const char *native_output(void){return pan?"pan-bluetooth":"balanced";}
 static bool native_bluetooth(void){return false;}
-static bool native_pan_owned(void){return pan;}
-static bool native_pan_audio(void){return pan;}
-static bool native_wireless_audio(void){return pan;}
 static bool power_write(bool hold,const char *key){(void)hold;(void)key;return true;}
 static void native_cancel_timeout(pid_t *p,int n){(void)n;*p=0;}
 static void native_cancel(pid_t *p){*p=0;}
@@ -105,7 +102,7 @@ static int fake_trace_stat(struct stat *st){
 #define pipe2(p,flags) fake_pipe(p)
 #define fork() (fault==5?-1:43)
 #define fcntl(fd,...) ((void)(fd),fault==3?-1:0)
-#define execl(path,name,file,vol,route,end) ((void)(route))
+#define execl(path,name,file,vol,end) ((void)(end))
 #define close fake_close
 #define read fake_read
 #define write fake_write

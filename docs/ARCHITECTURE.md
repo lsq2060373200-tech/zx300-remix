@@ -15,7 +15,7 @@ flowchart TD
   WiFi --> WifiNet[用户 WiFi 或热点]
 ```
 
-AstraPod 与旧 `cloud-player.pcm` / R25.7 worker 仅保留源码和旧构建参考，不在当前参考配置的启动或播放路径中。
+AstraPod 仅保留源码和旧构建参考，不在当前参考配置的启动或播放路径中。
 
 ## 启动与显示
 
@@ -27,7 +27,7 @@ AstraPod 与旧 `cloud-player.pcm` / R25.7 worker 仅保留源码和旧构建参
 
 - 网易云 UI 通过 `cloud-music` 和 `cloud-player` 协议 helper 工作；`libzx300_player_bridge.so` 在原 Sony Home 进程内接管库存 PlayerService，复用库存 SoundService 的音轨和音效链。
 - 音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 读写库存 `EffectCtrlDmp`；当前参考配置为 VPT-free。
-- 旧 `R25.7` 本地 DSEE worker 与 `cloud-player.pcm` 回退不在当前参考配置中；它们仅保留为源码可选实现。
+- 旧 C PCM 播放器与 R25.7 本地 DSEE 源码已移除；当前只有 bridge 播放路径。
 
 ## 网络与账户
 

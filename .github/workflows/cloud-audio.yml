@@ -4,12 +4,12 @@ on:
     paths: ['resources/sony-cloud/**', 'resources/astrapod/Sony*.qml',
             'tools/build_sony_cloud_script.py', 'tools/test_sony_cloud_init.py',
             'tests/sony_cloud_init.*', 'tests/test_sony_page_motion.py',
-            'tools/native-cloud/**', 'tools/build_native_cloud.sh', 'scripts/build_first_install_native.sh', 'tools/music-plus/**', 'tools/zx300_launcher.c', 'tests/test_playback_runtime.py', 'tests/test_stream_power.py', 'tools/pan/**', 'tools/prepare_sony_session_bundle.py', 'tests/test_sony_session_bundle.py', 'tests/tst_sony_playback_session.qml', 'tests/test_pan*.py', 'tests/test_cloud_quality.py', 'tests/test_cloud_artwork.py', 'tests/test_cloud_stream.py', 'tests/test_stream_ranges.py', 'tests/test_range_http.py', 'tests/test_cloud_resume.py', 'tests/test_cloud_publish.py', 'tests/test_flac_stream.py', 'tests/test_quality_cache.py', 'scripts/prepare_audio_test_deps.py', '.github/workflows/cloud-audio.yml']
+            'tools/native-cloud/**', 'tools/build_native_cloud.sh', 'scripts/build_first_install_native.sh', 'tools/music-plus/**', 'tools/zx300_launcher.c', 'tests/test_playback_runtime.py', 'tests/test_stream_power.py', 'tools/pan/**', 'tools/prepare_sony_session_bundle.py', 'tests/test_sony_session_bundle.py', 'tests/tst_sony_playback_session.qml', 'tests/test_pan*.py', 'tests/test_cloud_quality.py', 'tests/test_cloud_artwork.py', 'tests/test_cloud_stream.py', 'tests/test_stream_ranges.py', 'tests/test_range_http.py', 'tests/test_cloud_resume.py', 'tests/test_cloud_publish.py', 'tests/test_quality_cache.py', 'scripts/prepare_audio_test_deps.py', '.github/workflows/cloud-audio.yml']
   pull_request:
     paths: ['resources/sony-cloud/**', 'resources/astrapod/Sony*.qml',
             'tools/build_sony_cloud_script.py', 'tools/test_sony_cloud_init.py',
             'tests/sony_cloud_init.*', 'tests/test_sony_page_motion.py',
-            'tools/native-cloud/**', 'tools/build_native_cloud.sh', 'scripts/build_first_install_native.sh', 'tools/music-plus/**', 'tools/zx300_launcher.c', 'tests/test_playback_runtime.py', 'tests/test_stream_power.py', 'tools/pan/**', 'tools/prepare_sony_session_bundle.py', 'tests/test_sony_session_bundle.py', 'tests/tst_sony_playback_session.qml', 'tests/test_pan*.py', 'tests/test_cloud_quality.py', 'tests/test_cloud_artwork.py', 'tests/test_cloud_stream.py', 'tests/test_stream_ranges.py', 'tests/test_range_http.py', 'tests/test_cloud_resume.py', 'tests/test_cloud_publish.py', 'tests/test_flac_stream.py', 'tests/test_quality_cache.py', 'scripts/prepare_audio_test_deps.py', '.github/workflows/cloud-audio.yml']
+            'tools/native-cloud/**', 'tools/build_native_cloud.sh', 'scripts/build_first_install_native.sh', 'tools/music-plus/**', 'tools/zx300_launcher.c', 'tests/test_playback_runtime.py', 'tests/test_stream_power.py', 'tools/pan/**', 'tools/prepare_sony_session_bundle.py', 'tests/test_sony_session_bundle.py', 'tests/tst_sony_playback_session.qml', 'tests/test_pan*.py', 'tests/test_cloud_quality.py', 'tests/test_cloud_artwork.py', 'tests/test_cloud_stream.py', 'tests/test_stream_ranges.py', 'tests/test_range_http.py', 'tests/test_cloud_resume.py', 'tests/test_cloud_publish.py', 'tests/test_quality_cache.py', 'scripts/prepare_audio_test_deps.py', '.github/workflows/cloud-audio.yml']
 permissions:
   contents: read
 jobs:
@@ -59,7 +59,7 @@ jobs:
           python-version: '3.12'
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y qtdeclarative5-dev-tools qml-module-qttest qml-module-qtquick2 qml-module-qtquick-window2 fonts-noto-cjk xvfb libcurl4-openssl-dev libmbedtls-dev libasound2-dev flac
+          sudo apt-get install -y qtdeclarative5-dev-tools qml-module-qttest qml-module-qtquick2 qml-module-qtquick-window2 fonts-noto-cjk xvfb libcurl4-openssl-dev libmbedtls-dev
       - run: |
           python scripts/prepare_audio_test_deps.py
           python -m unittest discover -s tests -p test_headphone_name.py -v
@@ -69,7 +69,6 @@ jobs:
           python -m unittest discover -s tests -p test_cloud_quality.py -v
           python -m unittest discover -s tests -p test_cloud_artwork.py -v
           python -m unittest discover -s tests -p test_quality_cache.py -v
-          python -m unittest discover -s tests -p test_flac_stream.py -v
           python -m unittest discover -s tests -p test_stream_ranges.py -v
           python -m unittest discover -s tests -p test_stream_power.py -v
           python -m unittest discover -s tests -p test_range_http.py -v
@@ -85,10 +84,6 @@ jobs:
           python -m unittest discover -s tests -p test_playback_runtime.py -v
           cc -std=c11 -O1 -UNDEBUG tools/pan/test_audio_buffer.c -o build/test-audio-buffer
           build/test-audio-buffer
-          for transport in sony pan; do
-            cc -std=c11 -O1 -UNDEBUG tools/native-cloud/test_${transport}_bt_pcm.c -o build/test-bt-pcm
-            timeout 30 build/test-bt-pcm
-          done
       - name: Native status and playback regression
         run: |
           cc -std=c11 -O1 -Wall -Wextra -Wno-misleading-indentation -Ibuild/audio-test-deps tools/native-cloud/test_service.c build/audio-test-deps/cJSON.c build/audio-test-deps/qrcodegen.c -lm -lrt -o build/test-service
@@ -111,7 +106,6 @@ jobs:
           build/test-playback-lifecycle wake
           cc -std=c11 -O1 -UNDEBUG -Ibuild/audio-test-deps tools/native-cloud/test_prefetch.c build/audio-test-deps/cJSON.c build/audio-test-deps/qrcodegen.c -lm -lrt -o build/test-prefetch
           build/test-prefetch
-          cc -std=c11 -O2 -Wall -Wextra -Wno-misleading-indentation tools/native-cloud/player.c -lasound -lm -lpthread -lrt -o build/cloud-player
       - name: Check generated Sony UI initialization and native page animations
         run: |
           export PATH="/usr/lib/qt5/bin:$PATH"

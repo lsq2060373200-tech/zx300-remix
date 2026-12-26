@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // cloud-player-compatible child that drives the in-process PlayerService bridge
-// inside HgrmMediaPlayerApp. Falls back to the original PCM helper if the bridge
-// is not present, so the cloud UI keeps working when the bridge is disabled.
+// inside HgrmMediaPlayerApp.
 #include <alsa/asoundlib.h>
 #include <arpa/inet.h>
 #include <atomic>
@@ -26,7 +25,6 @@
 #include <unistd.h>
 
 static const char *SOCKET_PATH = "/tmp/zx300-walkman-player.sock";
-static const char *PCM_PLAYER = "/system/vendor/rockbox-zx300/network/cloud-player.pcm";
 static const char *LOG_PATH = "/data/player-bridge-guard/player.log";
 
 static volatile sig_atomic_t g_stop = 0;
@@ -35,9 +33,6 @@ static bool g_active = false;
 static bool g_restore_needed = false;
 static int g_volume = 31;
 static unsigned g_seek = 0;
-static char *g_argv_path = nullptr;
-static char *g_argv_volume = nullptr;
-static char *g_argv_route = nullptr;
 
 static snd_ctl_t *g_ctl = nullptr;
 static bool g_ctl_tried = false;
@@ -488,22 +483,8 @@ static void handle_command(const char *line) {
     }
 }
 
-static void fallback_to_pcm(const char *why) {
-    logf_("fallback to PCM: %s", why ? why : "");
-    const char *path = g_argv_path;
-    char *args[5];
-    args[0] = (char *)"cloud-player";
-    args[1] = (char *)path;
-    args[2] = g_argv_volume;
-    args[3] = g_argv_route;
-    args[4] = nullptr;
-    if (access(PCM_PLAYER, X_OK) == 0 && g_argv_route)
-        execv(PCM_PLAYER, args);
-    else if (access(PCM_PLAYER, X_OK) == 0) {
-        args[2] = g_argv_volume;
-        args[3] = nullptr;
-        execv(PCM_PLAYER, args);
-    }
+static void transport_error(const char *why) {
+    logf_("transport error: %s", why ? why : "");
     emit_line("{\"transportError\":true}");
     emit_line("{\"ended\":true,\"error\":true}");
     _exit(1);
@@ -515,9 +496,6 @@ int main(int argc, char **argv) {
     char *end = nullptr;
     long vol = strtol(argv[2], &end, 10);
     if (!path || !end || *end || vol < 0 || vol > 120) return 2;
-    g_argv_path = path;
-    g_argv_volume = argv[2];
-    g_argv_route = argc == 4 ? argv[3] : nullptr;
     g_volume = (int)vol;
     prctl(PR_SET_PDEATHSIG, SIGTERM);
     if (getppid() == 1) return 1;
@@ -530,7 +508,7 @@ int main(int argc, char **argv) {
 
     char reply[512];
     if (bridge_request("STATUS", reply, sizeof reply, 12, 100) < 0)
-        fallback_to_pcm("bridge socket unavailable");
+        transport_error("bridge socket unavailable");
 
     master_apply(g_volume);
 
@@ -561,7 +539,7 @@ int main(int argc, char **argv) {
             }
             if (resolve_audio_path(path, actual, sizeof actual)) { ready = true; break; }
             logf_("state complete but audio path unresolved: %s", path);
-            fallback_to_pcm("offline audio unresolved");
+            transport_error("offline audio unresolved");
         }
         if (is_stream) {
             unsigned long sr = 0, stotal = 0;
@@ -605,7 +583,7 @@ int main(int argc, char **argv) {
         if (bridge_command(take, "OK") == 0) { take_rc = 0; break; }
         nap_ms(100);
     }
-    if (take_rc != 0) fallback_to_pcm("takeover failed");
+    if (take_rc != 0) transport_error("takeover failed");
     g_active = true;
     g_restore_needed = true;
     logf_("takeover path=%s resolved=%s", path, actual);

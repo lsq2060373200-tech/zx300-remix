@@ -133,7 +133,6 @@ static bool decoder_launch(void){
     if(native.player||native.player_in>=0||native.player_out>=0||
        decoder_mode_lease.active||decoder_mode_blocked)return false;
     int in[2]={-1,-1},out[2]={-1,-1};
-    const char *route=native_output();
     char volume[12];snprintf(volume,sizeof(volume),"%d",native.volume);
     if(pipe2(in,O_CLOEXEC)<0||pipe2(out,O_CLOEXEC)<0||
        !decoder_nonblocking(out[0])||!decoder_nonblocking(in[1])||!native_prime_player(in[1]))goto fail;
@@ -154,8 +153,7 @@ static bool decoder_launch(void){
         /* The launcher's standard descriptors may have been closed at boot. */
         if(dup2(in[0],0)<0||dup2(out[1],1)<0||fcntl(0,F_SETFD,0)<0||fcntl(1,F_SETFD,0)<0)_exit(126);
         /* All pipe ends other than stdin/stdout are CLOEXEC. */
-        execl(BASE "/network/cloud-player","cloud-player",native.stream_path,volume,
-              strcmp(route,"wired")?route:NULL,(char*)NULL);
+        execl(BASE "/network/cloud-player","cloud-player",native.stream_path,volume,(char*)NULL);
         _exit(127);
     }
     close(in[0]);close(out[1]);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package complete application build inputs, notices and LGPL relink objects.
+"""Package complete application build inputs, notices and LGPL sources.
 --source-trees is a tar of the actual astrapod-source tree
 from the build container, without .git, generated Apple stock font resources or
 the simulator Sony device photograph. No system image or sysroot is accepted.
@@ -27,8 +27,10 @@ with tarfile.open(a.out,'w:gz',compresslevel=6) as dst:
  for name in ['mbedtls-3.6.8.tar.bz2','curl-8.23.0.tar.xz']:dst.add(deps/name,arcname='dependencies/'+name)
  for name in ['cJSON.c','cJSON.h','LICENSE']:dst.add(deps/'cjson-1.7.19'/name,arcname='dependencies/cjson-1.7.19/'+name)
  dst.add(a.build_workspace/'build/downloads/alsa-lib-1.0.19.tar.bz2',arcname='dependencies/alsa-lib-1.0.19.tar.bz2')
- for f in (a.native/'relink').iterdir():
-  if f.is_file():dst.add(f,arcname='relink/'+f.name)
+ relink=a.native/'relink'
+ if relink.is_dir():
+  for f in relink.iterdir():
+   if f.is_file():dst.add(f,arcname='relink/'+f.name)
  readme=b'''ZX300 Remix 0.4.2 corresponding source and relink kit
 
 astrapod-source is the application tree used by the ARM build. zx300-remix
@@ -44,11 +46,10 @@ pinned versions and build options are in zx300-remix/upstream.lock.json.
 Prepare third-party dependencies from dependencies/ using
 tools/build_pan_https.sh.
 
-The native programs use ALSA 1.0.19 statically. Its complete LGPL source is in
-dependencies/alsa-lib-1.0.19.tar.bz2. Relink with your modified static ALSA using:
-  zx300-gcc relink/cloud-player.o /path/to/modified/libasound.a -ldl -lm -lpthread -lrt -o cloud-player
-All glue source is also supplied for rebuilding these objects. The unmodified
-ALSA archive used in the published native build is relink/libasound.a.
+The bridge protocol helper links ALSA. Its complete LGPL source is in
+dependencies/alsa-lib-1.0.19.tar.bz2. The helper source is
+tools/player-bridge/bridge_player.cpp. The legacy C PCM player and its static
+ALSA relink object are no longer shipped.
 
 Ubuntu runtime libraries are bundled in the offline installer. Matching Debian
 source packages are available as runtime-source assets in the same release.

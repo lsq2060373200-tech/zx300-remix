@@ -1,5 +1,7 @@
 # 网易云音源与音质
 
+> 2026-12-27: C PCM 播放器、minimp3/dr_flac 解码和 R25.7 回退已移除；当前解码由 Sony PlayerService bridge 完成。文中旧的解码缓冲/有线 PCM 细节仅作为历史记录。
+
 在线播放保存歌曲、预取下一首和批量缓存歌单时，网易云也会检查专辑封面和歌词。已缓存的歌曲在播放或再次批量缓存时，如果手机热点已连接，会尝试补齐缺失的文件，无需重新下载音频。浏览已缓存列表、封面流或唱片墙时也会优先补齐可见曲目的专辑封面，随后按顺序检查其他缺图曲目。封面响应分块发送，保留原始缓存尺寸。播放缓冲优先，纯音乐没有歌词、封面下载失败或中途断网都不会让已保存的歌曲失效。
 
 音频仍保存到内部存储的 `MUSIC/NetEase`。网易云按歌曲 ID 把封面和歌词分别保存到 `/contents/.astrapod-zx300/cloud/<id>.jpg` 和 `/contents/.astrapod-zx300/cloud/<id>.lrc`，离线播放直接读取。“清除播放缓存”保留已保存的音乐、封面和歌词。此功能不把图片和歌词嵌入音频文件。
@@ -24,7 +26,6 @@ FLAC 以 32 位 PCM 解码，支持单声道至 8 声道、8–192 kHz。有线�
 
 请求协议改写自 [Suxiaoqinx/Netease_url](https://github.com/Suxiaoqinx/Netease_url/blob/9a2df50ca2a6fade8e248ed0a62efbc1dd0f5fe5/music_api.py)，MIT 许可保留于 `tools/pan/NETEASE_URL_LICENSE`。在现有设备端 curl/mbedTLS 内实现 EAPI AES/MD5 封装，`sky` 使用 `immerseType=c51`，直接连接网易云，不部署第三方账号代理。账号与设备资料不上传其他服务。
 
-FLAC 解码使用 [dr_flac](https://github.com/mackron/dr_libs/blob/dfbebc36e7a17a0f9511798c1bd77d96f0e74413/dr_flac.h)，原样保留 MIT-0 许可，SHA-256 `bd569c910a7c465e481fd50af84e2871e81e2154e30ac510d98f953cc0d5a546`。
 
 验证包含全部级别的加密请求、偏好持久化/非法输入、缓存匹配和替换、FLAC 未下载完成即可逐样本解码、未发布字节阻塞、取消和最终校验失败拒绝缓存、下载恢复及 Qt 交互。实机另以合成 24 bit/96 kHz 样本验证精确解码、定位、无效文件拒绝、有线 S32 输出和蓝牙 48 kHz/16 bit 输出；静音测试不能代替人工听音验收。更新需保留安装事务与机型/接口校验，并备份实际替换文件。
 

@@ -12,7 +12,7 @@
 
 > **本 fork 的 qeglfs/probe 与 Wampy 最终清理**：首次安装事务会把 Wampy `libqeglfs.so` 换成库存 `libqeglfs.so_vendor`，安装 `libremix_qml_probe.so`，入口脚本改用 probe 的 trigger/result 协议。Wampy 仍用于首装阶段开启 root ADB；`first_install.py verify` 通过后可执行 `finalize`，切换为 Remix 自己的 init 服务、移除 Wampy payload，并恢复 Sony `*_vendor` 文件。ADB 由标准 adbd/USB 配置保留。该完整首装链仍须真机验收。
 
-> **当前参考配置还需 bridge 与 WiFi（基础层之后）**：本页的 `first_install` + `finalize` 生成 Remix init、库存 qeglfs 和 probe 基础层；bridge 库、bridge 协议 helper、`hgrm-bridge-launch.sh`、`appcfg` 的 bridge command、WiFi 控制/启动脚本以及 Cinder WiFi 模块尚未纳入该核心包。基础层完成后，按 [当前配置安装资料](CURRENT_INSTALL.md) 和 [AI 更新指南](../Agent_Install_Gudie.md) 补齐。参考机当前 B 路线是分段验证的 overlay，不要把本页当作已验证的一键当前配置首装。
+> **当前参考配置还需 bridge 与 WiFi（基础层之后）**：本页的 `first_install` + `finalize` 生成 Remix init、库存 qeglfs 和 probe 基础层；`scripts/build_first_install_native.sh` 现在会构建无回退的 bridge 协议 helper 并纳入 core，但 bridge 库、`hgrm-bridge-launch.sh`、`appcfg` 的 bridge command、WiFi 控制/启动脚本以及 Cinder WiFi 模块尚未纳入该核心包。基础层完成后，按 [当前配置安装资料](CURRENT_INSTALL.md) 和 [AI 更新指南](../Agent_Install_Gudie.md) 补齐。参考机当前 B 路线是分段验证的 overlay，不要把本页当作已验证的一键当前配置首装。
 
 ## 先判断是否适用
 
@@ -23,6 +23,8 @@
 ## 1. 在电脑上构建并核对
 
 从干净的 `main` 工作区根目录运行。准备 Python 3.10+、Git、ADB 和[构建说明](BUILD.md)所需的 Linux ARM 交叉工具链。先执行 `python3 -B scripts/check_install_source.py` 并记录完整提交号。当前参考配置不启动 AstraPod；现有首装 core 仍可能包含 AstraPod 旧载荷，重打这类旧 core 时继续沿用上游打包步骤。先完成本轮的 AstraPod、原生程序、普通 PAN 和 PAN + A2DP 客户端构建。单独生成界面 ZIP 无法完成安装。
+
+首装构建前导出 `SONY_SYSROOT` 和 `SONY_LIBS`（目标 C++ 运行时库）；`scripts/build_first_install_native.sh` 会用它们构建无回退的 bridge helper。
 
 以下为 Linux 构建示例。`BUILD_WORKSPACE` 指向本轮工作区，`NATIVE_DIR`、`PAN_CLIENT` 和 `PAN_AUDIO` 分别指向原生程序目录及本次编译的两个客户端。使用全新的输出目录，并在运行前确认实际输入。若缺少依赖或无法重建完整载荷，先停止，保留原设备状态。
 
@@ -79,7 +81,7 @@ python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL finalize --backup
 python3 -B installer/first_install.py --serial YOUR_ADB_SERIAL finalize --backup-dir ../remix-backups/my-zx300-finalize --apply
 ```
 
-清理会先把当前完整 boot 分区、Wampy payload 和当前 Sony 文件备份到主机及播放器的 `/contents/ZX300-Remix-Finalize/<事务编号>/`；写入新 boot 成功后，删除 `/system/vendor/unknown321/{bin,lib,usr,modules}`、`/system/usr/lib/locale`、`/contents/wampy` 和 `/system/vendor/sony/lib/libprotobuf.so.32`，并从 `libqeglfs.so_vendor`、`libAudioAnalyzerService.so_vendor`、`libTunerPlayerService.so_vendor`、`HgrmMediaPlayerApp_vendor` 恢复 Sony 原件。`dsee-r20` 保留。成功提示后正常重启；重启后重新确认 ADB、Launcher 和播放。`finalize` 不会自动重启。
+清理会先把当前完整 boot 分区、Wampy payload 和当前 Sony 文件备份到主机及播放器的 `/contents/ZX300-Remix-Finalize/<事务编号>/`；写入新 boot 成功后，删除 `/system/vendor/unknown321/{bin,lib,usr,modules}`、`/system/usr/lib/locale`、`/contents/wampy` 和 `/system/vendor/sony/lib/libprotobuf.so.32`，并从 `libqeglfs.so_vendor`、`libAudioAnalyzerService.so_vendor`、`libTunerPlayerService.so_vendor`、`HgrmMediaPlayerApp_vendor` 恢复 Sony 原件。成功提示后正常重启；重启后重新确认 ADB、Launcher 和播放。`finalize` 不会自动重启。
 
 **注意**：清理完成后，`first_install.py rollback` 会被明确拒绝；`finalize` 自己的主机/设备备份仍保留，用于诊断或手动恢复。清理失败在 boot 已写入时不会回滚 boot，而是保留 Remix boot 和新旧文件备份，可修正后重跑 `finalize`。`finalize` 需要已安装的 `/system/vendor/rockbox-zx300/remix-boot.sh`；旧的已安装基线缺少该文件时先更新载荷再清理。
 

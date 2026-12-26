@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Both the standalone player and the first-install core use this launcher.
+# The overlay and the first-install core use this launcher.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cc=$1

@@ -1,12 +1,12 @@
 # ZX300 播放核心与发布验收
 
-> **当前配置说明**：当前参考配置的网易云主路径已改为
+> **当前配置说明**：当前参考配置的网易云主路径是
 > `HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` → 库存
 > PlayerService/SoundService；音效由库存 `EffectCtrlDmp` 控制，VPT-free。
-> 本页描述的独立 PCM 解码、R25.7 transport 与本地 DSEE worker 现在只用于
-> bridge 不可用时的回退路径。当前主路径和构建见
+> 2026-12-27 已移除 C PCM 播放器、`cloud-player.pcm`、R25.7 本地 DSEE worker
+> 以及 `minimp3`/`dr_flac` 解码路径。当前主路径和构建见
 > [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md) 与
-> [当前配置安装资料](CURRENT_INSTALL.md)。
+> [当前配置安装资料](CURRENT_INSTALL.md)；下文保留为旧引擎设计记录。
 
 本轮面向网易云的在线播放。音乐+独立应用引用同一套服务代码，保留自己的曲库、账号限制和缓存目录。两者分别编译。本次没有部署音乐+，也没有验证它的下载器和专用缓存路径能在设备上完整配合。
 
@@ -45,7 +45,7 @@
 | 电源接口写入失败 | 间隔 500 毫秒再试。超过上一次成功申请的有效期，不再报告持有 |
 | 有线输出 | 先完整保存混音器状态，音量归零后切换耳放并逐项读回。恢复时最后才恢复音量。若设备不能确认恢复，记录错误并尽量维持静音 |
 
-保留独立解码进程，沿用 minimp3 和 dr_flac。有线输出经系统 ALSA 和 Sony S-Master，蓝牙在线输出通过 PAN 与 A2DP 共存后端。Sony 原厂蓝牙发送服务仍只用于缓存播放。系统调度接口不代表 SoundService 已经接管在线解码。更多限制和采样方法见[息屏在线播放](SCREEN_OFF_STREAMING.md)。
+旧 C PCM 独立解码进程、minimp3/dr_flac 与 PAN + A2DP 后端已移除；当前通过 bridge 交给 Sony PlayerService。旧实现只作为历史记录保留。
 
 ## 可重复验证
 

@@ -390,8 +390,6 @@ Rectangle {
   {name:"Netease_url",repo:"Suxiaoqinx/Netease_url",role:"音源与音质请求参考"},
   {name:"NeteaseCloudMusicAPI",repo:"HyPlayer/NeteaseCloudMusicAPI",role:"每日推荐歌曲接口参考"},
   {name:"mygo-music-netease",repo:"sogud/mygo-music-netease",role:"每日推荐列表与登录状态参考"},
-  {name:"minimp3",repo:"lieff/minimp3",role:"MP3 解码"},
-  {name:"dr_flac",repo:"mackron/dr_libs",role:"FLAC 解码"},
   {name:"ALSA",repo:"alsa-project/alsa-lib",role:"有线音频输出"},
   {name:"curl",repo:"curl/curl",role:"音频传输与分片下载"},
   {name:"Mbed TLS",repo:"Mbed-TLS/mbedtls",role:"加密与校验"},
