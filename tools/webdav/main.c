@@ -91,10 +91,22 @@ static void encodepath(const char *p,char *url){
  *q=0;
 }
 #include "finder.h"
+static time_t dav_mtime(const char *p,const struct stat *s){
+ if(EQ(p,"/SDCARD")&&s->st_mtime<=315532800){
+  time_t best=0;DIR *d=opendir("SDCARD");struct dirent *e;char x[N];struct stat cs;
+  while(d&&(e=readdir(d))){
+   if(EQ(e->d_name,".")||EQ(e->d_name,".."))continue;
+   if(snprintf(x,sizeof(x),"SDCARD/%s",e->d_name)<(int)sizeof(x)&&!lstat(x,&cs)&&cs.st_mtime>best)best=cs.st_mtime;
+  }
+  if(d)closedir(d);
+  return best>=315532800?best:time(NULL);
+ }
+ return s->st_mtime;
+}
 static int prop(Conn *c,const char *p,struct stat *s){
  char url[3*N+4],buf[8*N+2048],dt[80],desc[4*N];struct tm t;
  int d=S_ISDIR(s->st_mode);encodepath(p,url);if(d&&p[1])strcat(url,"/");
- gmtime_r(&s->st_mtime,&t);strftime(dt,sizeof(dt),"%a, %d %b %Y %T GMT",&t);
+ time_t mt=dav_mtime(p,s);gmtime_r(&mt,&t);strftime(dt,sizeof(dt),"%a, %d %b %Y %T GMT",&t);
  pthread_mutex_lock(&leases);describe(desc,sizeof(desc),p,url);pthread_mutex_unlock(&leases);
  struct statvfs v={0};if(d)statvfs(".",&v);
  char quota[256]={0};

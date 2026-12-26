@@ -72,7 +72,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
   -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--strip-all -o zxwifi-save
 ```
 
-当前参考二进制：`zxdav` 为 `135,336` 字节，SHA-256 `029e7f0c6212e0b3ebb98174ceef66c1c5f9cc879ab0bf6893bf0219fec80019`；`zxwifi-save` 为 `33,896` 字节，SHA-256 `27a9c7a571dd2537ee9421bb811dfcfb869c90e9b410a25f791cc89b9fb38754`；`wifi-watch.sh` 为 `4,749` 字节，SHA-256 `cb67a66b99bb7c3ca483d180f598cd91cc843bde60289c899680338836414d92`。
+当前参考二进制：`zxdav` 为 `135,768` 字节，SHA-256 `70615b70c17a043676127daa2a1b66b113e75f88870139d5a518b7a0b27f7637`；`zxwifi-save` 为 `33,896` 字节，SHA-256 `27a9c7a571dd2537ee9421bb811dfcfb869c90e9b410a25f791cc89b9fb38754`；`wifi-watch.sh` 为 `4,749` 字节，SHA-256 `cb67a66b99bb7c3ca483d180f598cd91cc843bde60289c899680338836414d92`。
 
 ## 本机部署注意
 
