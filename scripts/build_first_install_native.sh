@@ -13,6 +13,7 @@ sh "$root/tools/native-cloud/build_launcher.sh" "$cc" "$out" \
 "$cc" $CFLAGS -I"$deps/cjson-1.7.19" -I"$root/sources/astrapod/apps-ipod/ui" -I"$alsa/include" -c "$root/tools/native-cloud/player.c" -o "$out/relink/cloud-player.o"
 "$cc" "$out/relink/cloud-player.o" -L"$alsa/lib" -lasound -ldl -lm -lpthread -lrt -o "$out/cloud-player"
 "$cc" $CFLAGS "$root/tools/zx300_ui_supervisor.c" -lm -lrt -o "$out/supervisor"
+"$cc" $CFLAGS "$root/tools/network_state.c" -o "$out/state"
 "$cc" $CFLAGS -DZX300_DISPLAY_LIBRARY='"/system/vendor/sony/lib/libzx300_display_r7.so"' "$root/tools/zx300_native_ui.c" -o "$out/ZX300NativeUI"
 "$cc" $CFLAGS -fPIC -shared "$root/tools/zx300_native_pacing.c" -ldl -lpthread -o "$out/libzx300_pacing.so"
 "$cc" $CFLAGS -fPIC -shared -DEGL_NO_X11 -I"$out/egl-headers" -I"$root/tools/display/egl-headers" "$root/tools/display/sony-display.c" -ldl -lpthread -o "$out/libzx300_display_r7.so"

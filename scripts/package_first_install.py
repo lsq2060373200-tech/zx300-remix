@@ -14,6 +14,7 @@ for name in ['launcher','supervisor']:
  copy(B+name,a.native/name,0o755)
 for name,source in {'run.sh':'zx300_run.sh','remix-boot.sh':'remix_boot.sh','sony-handoff.sh':'zx300_sony_handoff.sh','sony-cloud-entry.sh':'zx300_sony_cloud_entry.sh','autostart.sh':'zx300_autostart.sh'}.items():copy(B+name,R/'tools'/source,0o755)
 copy(B+'network/cloud-player',a.native/'cloud-player',0o755)
+copy(B+'network/state',a.native/'state',0o755)
 copy(B+'network/ca.pem',R/'tools/pan/ca.pem',0o644)
 copy(B+'network/cloud-music',a.native/'cloud-music',0o755)
 for dest,source in {'networkctl.sh':'networkctl.sh','worker.sh':'worker.sh','dhcp-hook.sh':'dhcp_hook.sh','stream_power.sh':'stream_power.sh'}.items():copy(B+'network/'+dest,R/'tools/pan'/source,0o755)

@@ -10,6 +10,7 @@ $B mkdir -p "$STATE" "$ROOT"
 $B ln -sf "$BASE/ca.pem" "$ROOT/ca.pem"
 
 case "${1:-}" in
+ init) exec "$BASE/state" init;;
  audio)
     case "${2:-}" in
       bluetooth)

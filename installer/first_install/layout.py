@@ -16,7 +16,7 @@ ROOTS=SYSTEM_ROOTS+CONTENT_ROOTS
 REQUIRED=['system/vendor/rockbox-zx300/'+n for n in ['launcher','supervisor','payload.tar.gz','run.sh','remix-boot.sh',
  'sony-cloud-body.js','sony-cloud-entry.sh',
  'libremix_qml_probe.so',
- 'network/cloud-music','network/cloud-player',
+ 'network/cloud-music','network/cloud-player','network/state',
  'network/networkctl.sh',
  'network/worker.sh','network/dhcp-hook.sh','network/stream_power.sh','network/ca.pem']]+SYSTEM_FILES+[WAMPY,
  'system/vendor/sony/fonts-zx300/NotoSansCJKsc-Regular.otf',
