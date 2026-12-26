@@ -4,7 +4,7 @@
 
 ## 入口与界面
 
-- WebDAV 根目录的 `SDCARD/` 通过 bind mount 指向 `/contents_ext`，可直接读写 SD 卡；内部 `/contents` 与 SD 卡的同名隐藏规则一致。
+- WebDAV 根目录的 `SDCARD/` 指向 `/contents_ext`，可直接读写 SD 卡。该 bind mount 只存在于 `zxdav` 的私有 mount namespace，不会出现在 Sony 媒体扫描器看到的 `/contents` 中；内部存储与 SD 卡沿用同一隐藏规则。
 - 入口由 `resources/astrapod/SonyWebDavEntry.qml` 提供，使用 Sony library 覆盖层方式，不改写 Sony 原生图标顺序。默认资料页中文件夹索引为 9，入口占用其下方第 11 格。
 - 这是覆盖层，不是 Sony 原生条目；长按原生图标拖动排序时不会带着它移动。用户重排后如果该格被占用，入口会暂时隐藏，避免覆盖原生图标。
 - 点击入口不会打开网易云，也不打开原生网易云会话；只显示独立文件共享页，并读取本地控制 key。
@@ -71,7 +71,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
   -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--strip-all -o zxwifi-save
 ```
 
-当前参考二进制：`zxdav` 为 `134,504` 字节，SHA-256 `33b7f38e5d142189a75f4b3abe931b03da6659f96e6fc63abdd95af343fa8c8f`；`zxwifi-save` 为 `33,912` 字节，SHA-256 `0b330f7abb21632274944514079462be60c22ffbcad461969f8585cb6d9fc918`；`wifi-watch.sh` 为 `4,265` 字节，SHA-256 `3c2d9f5f041c1b7a17a3316b9dfc68cfcad0fd329983e68093f2dc4b1c4c5d5e`。
+当前参考二进制：`zxdav` 为 `135,048` 字节，SHA-256 `68b5eba1b6f20766ac50e793cad21ba68a6d8e28976881828cdc979f17662900`；`zxwifi-save` 为 `33,912` 字节，SHA-256 `0b330f7abb21632274944514079462be60c22ffbcad461969f8585cb6d9fc918`；`wifi-watch.sh` 为 `4,265` 字节，SHA-256 `3c2d9f5f041c1b7a17a3316b9dfc68cfcad0fd329983e68093f2dc4b1c4c5d5e`。
 
 ## 本机部署注意
 

@@ -12,6 +12,8 @@
 #include <signal.h>
 #include <pthread.h>
 #include <dirent.h>
+#include <sched.h>
+#include <sys/mount.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -317,12 +319,26 @@ static int control(Conn *c){
  mg_printf(c,"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n%s",strlen(out),out);
  return 200;
 }
+static int sd_source_mounted(void){
+ FILE *f=fopen("/proc/mounts","r");if(!f)return 0;char line[512];int ok=0;
+ while(fgets(line,sizeof(line),f))if(strstr(line," /contents_ext ")){ok=1;break;}
+ fclose(f);return ok;
+}
+static void sd_bind(void){
+ if(mkdir("/contents/SDCARD",0777)&&errno!=EEXIST)return;
+ mount("/contents_ext","/contents/SDCARD",NULL,MS_BIND,NULL);
+}
 int main(int argc,char **argv){
  if(!fgets(auth,sizeof(auth),stdin))return 2;
  auth[strcspn(auth,"\r\n")]=0;
  if(strlen(auth)!=34||auth[0]!='/'||auth[33]!='/')return 2;
  signal(SIGPIPE,SIG_IGN);
 #ifndef LOCAL_TEST
+ for(int i=0;i<45&&!sd_source_mounted();i++)sleep(1);
+ if(!unshare(CLONE_NEWNS)){
+  mount("none","/",NULL,MS_REC|MS_PRIVATE,NULL);
+  if(sd_source_mounted())sd_bind();
+ }else perror("sd namespace");
  if(chdir("/contents")||chroot(".")||chdir("/")||setgroups(0,NULL)||setgid(3003)||setuid(65534)||!getuid()){perror("contents isolation");return 3;}
 #endif
  if(argc==2&&EQ(argv[1],"--selftest")){
