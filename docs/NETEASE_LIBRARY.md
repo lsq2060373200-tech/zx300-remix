@@ -61,7 +61,7 @@
 
 ## 自动连接 WiFi、退出与空闲断开
 
-- 进入网易云界面（会话打开）时，launcher 先检查已保存的网络和当前连接：没有 IPv4 就自动连接；已有 IPv4 且状态为 `connected` 时，用 TCP SYN 到默认网关（53/80/443，收到 RST 也算通路正常）验证真实数据路径。健康连接不重连；出现“有 IP、`wpa_state=COMPLETED` 但网关不通”的旧状态时记录 `wifi: entry repair`，直接走完整 `wifi-connect`。首次连接仍先用 `wifictl.sh wifi-resume`（复用现有 wpa_supplicant，重新启用 network 0），失败后再用完整的 `wifi-connect` 重试；包括首次尝试在内总共最多三次。没有 `network=` 配置时不会强行连接。
+- 进入网易云界面（会话打开）时，launcher 先检查已保存的网络和当前连接：没有 IPv4 就自动连接；已有 IPv4 且状态为 `connected` 时，用 TCP SYN 到默认网关（53/80/443，收到 RST 也算通路正常）验证真实数据路径。健康连接不重连；出现“有 IP、`wpa_state=COMPLETED` 但网关不通”的旧状态时记录 `wifi: entry repair`，直接走完整 `wifi-connect`。首次连接仍先用 `wifictl.sh wifi-resume`（复用现有 wpa_supplicant，重新启用 network 0），失败后再用完整的 `wifi-connect` 重试；包括首次尝试在内总共最多三次。没有 `network=` 配置时不会强行连接。**Sony 蓝牙输出期间例外：`sony-audio` 标记存在时 launcher 不启动上述自动连接，并会通过 `wifictl.sh wifi-off` 给 WMT 断电；`wifictl.sh` 也拒绝 `wifi-connect`、`wifi-scan`、`wifi-resume`。切回有线后重新上电并使用原有的连接/恢复流程。**
 - 退出网易云界面（会话关闭）后，launcher 自动执行 `wifi-disconnect`，断开当前 WiFi 并停止 DHCP，保留已保存的网络配置；如果自动连接脚本还在运行会先取消它。
 - 网易云界面保持打开、屏幕关闭且没有播放音频满 60 秒时，同样自动断开 WiFi；播放恢复或亮屏会清空计时。息屏断开后，亮屏恢复会话或继续播放会触发一次自动重连，日志为 `wifi: wake reconnect` / `wifi: auto connect started (wifi-connect)`。等待期间会短暂持有 `zx300_wifi_idle` wake lock，确保计时和断开脚本不被系统休眠推迟，断开开始或取消后立即释放。
 - 自动休眠后曾确认一种设备侧故障：已有 IPv4 和 `wpa_state=COMPLETED`，但网关 ARP 不完整、网关和外网不通；重启 wpa_supplicant、`ifconfig down/up`、关闭 power_save、平台驱动 unbind/bind 均不能恢复，只有给 `/dev/wmtWifi` 写 0 再写 1（或重启）能恢复。现在 `wifi-connect` 在 DHCP 后检查网关 ARP；若数据路径不通，不写 `connected`，而是复位 `/dev/wmtWifi` 后重新连接一次。`wifi-reset` 可手动强制执行，`wifi-health` 只做检查。脚本输出（launcher 自动连接见 `/tmp/zx300-native-cloud/wifi-auto.out`，界面操作见 job 输出）关键字为 `no_gateway`、`reset after gateway failure`、`connected`。

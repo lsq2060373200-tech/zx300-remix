@@ -122,6 +122,9 @@ case "${1:-}" in
       bluetooth)
         $B touch "$STATE/sony-audio"
         "$B" sh "$BASE/networkctl.sh" disconnect || exit 3
+        # Sony A2DP shares the MTK radio; leave WMT powered down while the
+        # Bluetooth output is selected. Modules stay loaded for fast return.
+        "$B" sh "$BASE/wifictl.sh" wifi-off || exit 3
         test ! -d "$ROOT/lock" || exit 3
         $B rm -f "$STATE/pan-audio"
         # The original daemon must still be alive. Never report a missing

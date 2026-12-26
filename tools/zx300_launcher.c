@@ -141,6 +141,7 @@ static pid_t sony_ui_pid;
  * awake briefly so suspend cannot postpone the timer or the teardown. */
 static bool net_was_active,net_exit_pending,net_idle_pending,net_idle_done;
 static bool net_screen_dark,net_wake_held;
+static bool net_bt_off_sent;
 static bool net_auto_disconnect,net_connect_desire,net_connect_cancelled;
 static int net_connect_attempts;
 static uint64_t net_screen_next,net_idle_since,net_connect_retry_at;
@@ -245,6 +246,7 @@ static void net_wifi_policy_tick(void){
     uint64_t t=now();
     if(net_disconnect_pid&&native.jobs[0].pid!=net_disconnect_pid)net_disconnect_pid=0;
     net_connect_reap();
+    bool bluetooth=native_bluetooth();
     if(!native.active){
         if(net_was_active){
             net_was_active=false;net_exit_pending=true;net_idle_pending=false;
@@ -257,7 +259,11 @@ static void net_wifi_policy_tick(void){
         net_was_active=true;net_exit_pending=false;net_idle_pending=false;
         net_idle_since=0;net_idle_done=false;net_screen_next=0;
         net_auto_disconnect=false;net_connect_retry_at=0;net_connect_attempts=0;
-        if(net_wifi_connected()){
+        if(bluetooth){
+            net_connect_desire=false;
+            if(net_connect_pid)net_connect_cancel();
+            puts("wifi: Bluetooth output, autoconnect suppressed");
+        }else if(net_wifi_connected()){
             if(net_wifi_health()!=0){
                 net_connect_desire=false;
             }else{
@@ -269,6 +275,22 @@ static void net_wifi_policy_tick(void){
             puts("wifi: entry connect");
         }
     }
+    if(bluetooth){
+        if(net_connect_desire||net_connect_pid)net_connect_cancel();
+        net_auto_disconnect=false;
+        /* A Sony A2DP output owns the shared radio.  The audio-output job also
+         * powers WMT off; this covers boot/legacy paths where the module was
+         * already loaded.  Send the off request once, never in a retry loop. */
+        if(!net_bt_off_sent&&!native.jobs[0].pid&&access("/sys/class/net/wlan0",F_OK)==0){
+            if(native_job_start(0,"wifi-off","wifi-off","",true)){
+                net_disconnect_pid=native.jobs[0].pid;
+                net_bt_off_sent=true;
+                puts("wifi: Bluetooth output wifi-off");
+            }
+        }
+    }else{
+        net_bt_off_sent=false;
+    }
     if((net_connect_desire||net_connect_pid||net_auto_disconnect)&&
        native.jobs[0].pid&&native.jobs[0].pid!=net_disconnect_pid&&
        !strncmp(native.jobs[0].kind,"wifi-",5))net_connect_cancel();
@@ -276,7 +298,7 @@ static void net_wifi_policy_tick(void){
     if(native.active){
         bool was_dark=net_screen_dark;
         if(t>=net_screen_next){net_screen_next=t+500;net_screen_dark=net_screen_is_off();}
-        if(was_dark&&!net_screen_dark){
+        if(!bluetooth&&was_dark&&!net_screen_dark){
             if(net_auto_disconnect){
                 net_auto_disconnect=false;net_connect_desire=true;net_connect_attempts=1;net_connect_retry_at=0;
                 puts("wifi: wake reconnect");
@@ -303,7 +325,7 @@ static void net_wifi_policy_tick(void){
             }
         }
     }
-    if(native.active&&net_connect_desire&&!net_connect_pid&&!net_connect_cancelled&&
+    if(native.active&&!bluetooth&&net_connect_desire&&!net_connect_pid&&!net_connect_cancelled&&
        !native.jobs[0].pid&&t>=net_connect_retry_at){
         if(net_wifi_connected()){
             net_connect_desire=false;net_connect_attempts=0;

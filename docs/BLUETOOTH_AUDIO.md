@@ -14,6 +14,18 @@
 
 **目前 PAN 手机联网和 Sony A2DP 耳机输出互斥。** 这不是在线歌曲直接串流到蓝牙耳机的实现。wiliwili 共用网络模式，但本次没有给其视频播放器增加 A2DP 音频后端。
 
+## WDT / WiFi 共存修复
+
+2026-12-26 的现场日志显示：Sony 蓝牙输出时，launcher 的会话网络策略仍会无条件尝试 WiFi `wifi-resume`，QML 的 `autoConnect=false` 只约束界面，不能阻止 launcher。`networkctl.sh audio bluetooth` 原先也只做 `disconnect`，WMT 模块仍保持上电，可能出现 `wlan0` 已加载、只有 IPv6 link-local、WiFi 保活锁长期持有；这使无线模块与蓝牙音频同时活跃。该现象与 `wdt_by_pass_pwk` 复位处于同一上下文，但内核日志未采集，不能据此断言复位由哪一个驱动/线程触发。
+
+修复分三层：
+
+- `tools/pan/wifictl.sh` 新增 `wifi-off`（停止 DHCP/wpa、`wlan0 down`、`/dev/wmtWifi` 写 0，模块留驻），并新增 `wifi_power_on` 让 `wifi-connect`、`wifi-scan`、`wifi-resume` 在切回有线后重新给 WMT 上电。
+- `tools/pan/wifictl.sh` 在 `sony-audio` 标记存在时拒绝 `wifi-connect`、`wifi-scan`、`wifi-resume`，防止界面、WebDAV 或 launcher 再拉起 WiFi。
+- `tools/pan/networkctl.sh` 的 `audio bluetooth` 在断开网络后调用 `wifi-off`；`tools/zx300_launcher.c` 的 WiFi 策略用 `native_bluetooth()` 抑制自动连接，并在发现 WiFi 仍上电时单次补发 `wifi-off`。蓝牙输出期间不会进入 `wifi-resume` 重试循环。
+
+这是把已知不支持的无线共存状态封死；它不等于证明所有 WDT 都会消失。仍应在关闭 WiFi 的前提下用本地歌曲 + Sony 蓝牙做长时间对照，并记录 `ro.boot.bootreason`、`uptime` 与 `wifictl.sh wifi-health`。
+
 ## 实现与故障原因
 
 - 原播放器只打开 ALSA `hw:0,0`，不能输出到蓝牙。新增可选 `sony-bluetooth` 输出，通过 Sony 的本机 PCM socket 接入 A2DP；失败不会自动改走有线输出。

@@ -28,7 +28,7 @@ PROBE_SHA256 = {
 REQUIRED = {
  '/system/vendor/sony/plugins/platforms/libqeglfs.so': '3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878a08f7',
  BASE + '/libremix_qml_probe.so': '77f124c509bd32927cfec5330eebfaac03357b8b7361a1ce7031bc61d48bd538',
- BASE + '/launcher': '9af8787af800f49cfc40781afe15b4a7d2c8c4240c839239073e90e6e4b970f7',
+ BASE + '/launcher': 'b2726601a42503cc06378bffcab02c40b2a27e9b30a3a4f3f33261bd5f28d82c',
  BASE + '/wiliwili-controller': '0184b03f7f3d84d74742ae02939709d3e871b538fd56616d875ed8355a876711',
  BASE + '/network/cloud-player': '5351de9a903d7f728a8ae0dacd3afa3c2652d23151a9dc9d70883f3121f5366a',
 }

@@ -7,6 +7,7 @@ D=/data/wifi-zx300
 T=/tmp/wifi
 R=/tmp/cinder-wifi
 S=/tmp/zx300-pan-r22
+STATE=/data/rockbox-zx300/network
 export PATH=/system/xbin:/system/bin:$PATH
 
 $B mkdir -p "$T" "$R" "$S"
@@ -60,8 +61,37 @@ wifi_power_cycle() {
     $B ifconfig wlan0 up >/dev/null 2>&1
     return 0
 }
+wifi_power_on() {
+    [ -e /dev/wmtWifi ] || return 1
+    if [ ! -e /sys/class/net/wlan0 ]; then
+        $B echo 1 > /dev/wmtWifi 2>/dev/null
+        i=0
+        while [ ! -e /sys/class/net/wlan0 ] && [ "$i" -lt 20 ]; do
+            sleep 1
+            i=$((i + 1))
+        done
+    fi
+    [ -e /sys/class/net/wlan0 ] || return 1
+    if ! $B ifconfig wlan0 up >/dev/null 2>&1; then
+        $B echo 1 > /dev/wmtWifi 2>/dev/null
+        sleep 1
+        $B ifconfig wlan0 up >/dev/null 2>&1 || return 1
+    fi
+    return 0
+}
+wifi_power_off() {
+    stop_dhcp
+    $B killall wpa_supplicant >/dev/null 2>&1
+    [ -e /sys/class/net/wlan0 ] && $B ifconfig wlan0 down >/dev/null 2>&1
+    [ -e /dev/wmtWifi ] && $B echo 0 > /dev/wmtWifi 2>/dev/null
+    # Let the WMT teardown settle before a Bluetooth audio handoff proceeds.
+    sleep 1
+    status disconnected
+    echo disconnected
+}
 wifi_connect_once() {
     if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; return 1; fi
+    wifi_power_on || { echo "wifi_power_on_failed"; status failed; return 1; }
     status connecting
     stop_dhcp
     $B killall wpa_supplicant >/dev/null 2>&1
@@ -118,7 +148,17 @@ wifi_connect_once() {
 }
 
 case "${1:-}" in
+ wifi-connect|wifi-scan|wifi-resume)
+    if [ -f "$STATE/sony-audio" ]; then
+        echo "sony_audio_active" >&2
+        status disconnected
+        exit 5
+    fi;;
+esac
+
+case "${1:-}" in
 wifi-scan)
+    wifi_power_on || { echo "wifi_power_on_failed"; status failed; exit 1; }
     ensure_wpa || exit 1
     "$T/wpa_cli" -p "$R/ctrl" -i wlan0 scan >/dev/null 2>&1
     sleep 2
@@ -155,6 +195,7 @@ wifi-health)
     ;;
 wifi-resume)
     if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; exit 1; fi
+    wifi_power_on || { echo "wifi_power_on_failed"; status failed; exit 1; }
     status connecting
     $B ifconfig wlan0 up
     if [ -S "$R/ctrl/wlan0" ]; then
@@ -219,6 +260,9 @@ wifi-disconnect)
     $B ifconfig wlan0 0.0.0.0 >/dev/null 2>&1
     status disconnected
     echo disconnected
+    ;;
+wifi-off)
+    wifi_power_off
     ;;
 wifi-forget)
     "$T/wpa_cli" -p "$R/ctrl" -i wlan0 disable_network 0 >/dev/null 2>&1
