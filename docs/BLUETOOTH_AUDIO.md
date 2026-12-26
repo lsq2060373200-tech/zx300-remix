@@ -46,7 +46,8 @@ A2DP Streaming is not active.
 
 - 用户确认耳机可听实时音频后，在线播放《片尾曲》约 50 秒；状态为 `audioOutput=sony-bluetooth`、`network=connected`、`offline=false`、`phase=playing`，流约 22%。
 - 日志出现 `AVSRC status change`、`BT ConnectComplete`，测试期间没有 A2DP 重连循环；测试后保留测试开关的版本已恢复，随后按正式部署移除测试开关。
-- 尚未验证所有耳机、所有采样率、整夜熄屏耗电，以及移除测试开关后每次重启的 A2DP 自动重连；这些不等同于当前短测通过。
+- 正式版移除测试开关、重新部署并在 Sony 重新连接耳机后再次验证：A2DP `BT ConnectComplete`，WiFi 保持连接，在线《片尾曲》持续播放约 45 秒，`offline=false`、`phase=playing`，无 A2DP 重连日志、无 WDT。
+- 尚未验证所有耳机、所有采样率、整夜熄屏耗电，以及重启后 A2DP 是否会自动重连（本次重启后需手动重连耳机）；正式版手动重连后的在线播放已通过。
 
 ## 开发设备回退
 
