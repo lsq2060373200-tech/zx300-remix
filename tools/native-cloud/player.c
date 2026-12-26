@@ -292,6 +292,7 @@ static int available(const char *path,unsigned long *bytes,unsigned long *total)
  if(!f)return -1;int n=fscanf(f,"%lu %lu %d",bytes,total,&status);fclose(f);
  if(n!=3||*bytes>*total||*total>CLOUD_AUDIO_MAX)return -1;return status;
 }
+#include "pcm_resample.h"
 #include "flac_player.h"
 /* Keep the 64 KiB MP3 input, index probe and decoder off the FLAC stack. */
 static int play_mp3(int fd,const char *path) __attribute__((noinline));
