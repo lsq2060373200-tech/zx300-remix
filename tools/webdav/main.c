@@ -21,6 +21,7 @@
 typedef struct mg_connection Conn;
 #define N 2048
 #define PORT "18083"
+#define DAV_ROOT "/tmp/zxdav-root"
 #define EQ(a,b) (!strcmp(a,b))
 static char auth[128],addr[64],origin[96];
 static unsigned ip,mask;
@@ -31,7 +32,7 @@ static int reply(Conn *c,int n){
  mg_printf(c,"HTTP/1.1 %d %s\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n",n,mg_get_response_code_text(c,n),n==200?"DAV: 1, 2\r\nAllow: OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE, LOCK, UNLOCK\r\n":"");
  return n;
 }
-/* Real root is /contents (chroot). Enumerate user storage instead of a fixed list. */
+/* Real root is the private virtual root (INTERNAL + SDCARD); enumerate user storage instead of a fixed list. */
 static int equalci(const char *a,const char *b){return !strcasecmp(a,b);}
 static int reserved(const char *component){
  static const char *names[]={"wampy","System Volume Information","$RECYCLE.BIN","lost.dir","zx-mrp-gm","zx300-cloud","rockbox","zx300-dsee","ZX300-Remix-Backups","NW_WM_FW.UPG","upgrade.log","DevLogo.fil","DevIcon.fil","FOR_MAC","FOR_WINDOWS","Help_Guide","MEDIAGO","CFW","cfunction.ext","instruments.sf2","qmldir",NULL};
@@ -324,9 +325,14 @@ static int sd_source_mounted(void){
  while(fgets(line,sizeof(line),f))if(strstr(line," /contents_ext ")){ok=1;break;}
  fclose(f);return ok;
 }
-static void sd_bind(void){
- if(mkdir("/contents/SDCARD",0777)&&errno!=EEXIST)return;
- mount("/contents_ext","/contents/SDCARD",NULL,MS_BIND,NULL);
+static int dav_root_bind(void){
+ if((mkdir(DAV_ROOT,0755)&&errno!=EEXIST)||
+    (mkdir(DAV_ROOT "/INTERNAL",0755)&&errno!=EEXIST)||
+    (mkdir(DAV_ROOT "/SDCARD",0755)&&errno!=EEXIST))return -1;
+ chmod(DAV_ROOT,0777);
+ if(mount("/contents",DAV_ROOT "/INTERNAL",NULL,MS_BIND,NULL))return -1;
+ if(sd_source_mounted())mount("/contents_ext",DAV_ROOT "/SDCARD",NULL,MS_BIND,NULL);
+ return 0;
 }
 int main(int argc,char **argv){
  if(!fgets(auth,sizeof(auth),stdin))return 2;
@@ -335,11 +341,12 @@ int main(int argc,char **argv){
  signal(SIGPIPE,SIG_IGN);
 #ifndef LOCAL_TEST
  for(int i=0;i<45&&!sd_source_mounted();i++)sleep(1);
+ const char *root="/contents";
  if(!unshare(CLONE_NEWNS)){
   mount("none","/",NULL,MS_REC|MS_PRIVATE,NULL);
-  if(sd_source_mounted())sd_bind();
- }else perror("sd namespace");
- if(chdir("/contents")||chroot(".")||chdir("/")||setgroups(0,NULL)||setgid(3003)||setuid(65534)||!getuid()){perror("contents isolation");return 3;}
+  if(!dav_root_bind())root=DAV_ROOT;else perror("dav root");
+ }else perror("dav namespace");
+ if(chdir(root)||chroot(".")||chdir("/")||setgroups(0,NULL)||setgid(3003)||setuid(65534)||!getuid()){perror("contents isolation");return 3;}
 #endif
  if(argc==2&&EQ(argv[1],"--selftest")){
   DIR *d=opendir(".");if(!d){perror("contents");return 7;}

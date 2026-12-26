@@ -7,6 +7,7 @@ D=/data/wifi-zx300
 T=/tmp/wifi
 R=/tmp/cinder-wifi
 S=/tmp/zx300-pan-r22
+DAV_FLAG=/tmp/zxdav-root/.ZX300_DAV_WIFI
 STATE=/data/rockbox-zx300/network
 export PATH=/system/xbin:/system/bin:$PATH
 
@@ -137,7 +138,7 @@ wifi_connect_once() {
     if [ -n "${1:-}" ] && [ -x /system/bin/setprop ]; then
         /system/bin/setprop net.dns1 "$1"
     fi
-    if [ -e /contents/.ZX300_DAV_WIFI ]; then
+    if [ -e "$DAV_FLAG" ]; then
         "$T/iw" dev wlan0 set power_save off >/dev/null 2>&1
     else
         "$T/iw" dev wlan0 set power_save on >/dev/null 2>&1

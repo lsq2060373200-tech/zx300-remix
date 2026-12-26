@@ -1,10 +1,10 @@
 # 文件 WebDAV
 
-索尼主页第二页下方网格新增“文件共享”入口。它位于文件夹图标正下方的最后一个空位；打开后是独立的文件共享页，默认关闭，开启后以 WebDAV 共享 `/contents`。
+索尼主页第二页下方网格新增“文件共享”入口。它位于文件夹图标正下方的最后一个空位；打开后是独立的文件共享页，默认关闭，开启后 WebDAV 根目录为虚拟根，顶层并列 `INTERNAL/`（本机存储）和 `SDCARD/`（SD 卡）。
 
 ## 入口与界面
 
-- WebDAV 根目录的 `SDCARD/` 指向 `/contents_ext`，可直接读写 SD 卡。该 bind mount 只存在于 `zxdav` 的私有 mount namespace，不会出现在 Sony 媒体扫描器看到的 `/contents` 中；内部存储与 SD 卡沿用同一隐藏规则。
+- WebDAV 根目录为 `/tmp/zxdav-root`（只在 `zxdav` 的私有 mount namespace 中）：`INTERNAL/` bind 到 `/contents`，`SDCARD/` bind 到 `/contents_ext`，两者并列。不会出现在 Sony 媒体扫描器看到的 `/contents` 中；内部存储与 SD 卡沿用同一隐藏规则。
 - 入口由 `resources/astrapod/SonyWebDavEntry.qml` 提供，使用 Sony library 覆盖层方式，不改写 Sony 原生图标顺序。默认资料页中文件夹索引为 9，入口占用其下方第 11 格。
 - 这是覆盖层，不是 Sony 原生条目；长按原生图标拖动排序时不会带着它移动。用户重排后如果该格被占用，入口会暂时隐藏，避免覆盖原生图标。
 - 点击入口不会打开网易云，也不打开原生网易云会话；只显示独立文件共享页，并读取本地控制 key。
@@ -15,21 +15,21 @@
 
 ## 专用 WiFi 控制
 
-- 页面调用 WebDAV 服务的本地控制接口：`POST /<key>/wifi/on` 创建 `/contents/.ZX300_DAV_WIFI` 隐藏标志，`POST /<key>/wifi/off` 删除它，`GET /<key>/wifi` 返回 `CONNECTED` 或 `NO_WIFI`。标志文件位于 WebDAV 根下，但被隐藏目录规则排除，不会出现在 WebDAV 列表。
-- 扫描/选择/连接用同一控制口：`POST /<key>/wifi/scan` 触发扫描、`GET /<key>/wifi/scan` 取扫描结果；`POST /<key>/wifi/connect` 提交百分号编码的 SSID/密码/是否加密、`GET /<key>/wifi/connect` 取 `OK/FAIL`。请求经 `/contents/.ZX300_DAV_WIFI_SCAN_REQ|SCAN_OUT` 和 `.ZX300_DAV_WIFI_CONNECT_REQ|CONNECT_OUT` 隐藏文件与 root watcher 交接；这些名字同样不会出现在 WebDAV 列表。
+- 页面调用 WebDAV 服务的本地控制接口：`POST /<key>/wifi/on` 创建 `/tmp/zxdav-root/.ZX300_DAV_WIFI` 隐藏标志，`POST /<key>/wifi/off` 删除它，`GET /<key>/wifi` 返回 `CONNECTED` 或 `NO_WIFI`。标志文件位于 WebDAV 根下，但被隐藏目录规则排除，不会出现在 WebDAV 列表。
+- 扫描/选择/连接用同一控制口：`POST /<key>/wifi/scan` 触发扫描、`GET /<key>/wifi/scan` 取扫描结果；`POST /<key>/wifi/connect` 提交百分号编码的 SSID/密码/是否加密、`GET /<key>/wifi/connect` 取 `OK/FAIL`。请求经 `/tmp/zxdav-root/.ZX300_DAV_WIFI_SCAN_REQ|SCAN_OUT` 和 `.ZX300_DAV_WIFI_CONNECT_REQ|CONNECT_OUT` 隐藏文件与 root watcher 交接；这些名字同样不会出现在 WebDAV 列表。
 - `tools/webdav/wifi-watch.sh`（安装为 `/data/zx-dav2/wifi-watch.sh`）由启动脚本拉起，只在该标志存在时连接 WiFi；扫描/连接请求优先处理。自动连接使用 `wifictl.sh wifi-connect`，页面关闭、标志删除后 `wifi-disconnect`。watcher 不调用网易云应用；`nativeApp.visible` 在文件页打开期间保持 false。
 - `tools/webdav/wifi-save.c` 生成的 `/data/zx-dav2/zxwifi-save` 由 watcher 复制到 `/tmp/zx-dav2/zxwifi-save` 后执行（`/data` 为 noexec）。它解码并校验 SSID/密码，写 `wpa.conf` 和 `phone`/`phone-info`；watcher 在连接前备份旧配置，失败时恢复旧配置并禁止自动重试，成功则删除备份。
 - 热加载时启动脚本会先停止旧的 `wifi-watch.sh`；watcher 的 INT/TERM trap 退出并清理自己的 PID 文件，避免多实例争抢 WiFi。
 - 这弥补了 launcher 在 `native.active=false` 时关闭 WiFi 的策略：launcher 在 `native` 未激活时不会主动断网，watcher 负责连接和释放。若同时存在活动的网易云会话，仍由 launcher 管理 WiFi。
 - watcher 持有 `zx300_webdav_wifi` wake lock 直到标志被删除；关闭页面后会释放。
-- 文件共享请求 WiFi 时（`/contents/.ZX300_DAV_WIFI` 存在），`wifictl.sh` 和 watcher 会把 `iw dev wlan0 set power_save off`，避免 ZX300 省电状态下不响应主机 ARP 导致 WebDAV 超时；普通连接或网易云连接没有该标记时仍使用 `power_save on`；关闭文件共享页、移除该标记后 watcher 也会恢复 `power_save on`。
+- 文件共享请求 WiFi 时（`/tmp/zxdav-root/.ZX300_DAV_WIFI` 存在），`wifictl.sh` 和 watcher 会把 `iw dev wlan0 set power_save off`，避免 ZX300 省电状态下不响应主机 ARP 导致 WebDAV 超时；普通连接或网易云连接没有该标记时仍使用 `power_save on`；关闭文件共享页、移除该标记后 watcher 也会恢复 `power_save on`。
 - 设备没有已保存网络时，WiFi 选择页仍可扫描并连接新网络；自动连接在 `wpa.conf` 没有 `network=` 时跳过。
 
 ## 服务端
 
 源码在 `tools/webdav/`，来自用户提供的 `ZX300-WebDAV-R2.3.py` 内嵌源码，保留 `LICENSE.md`（CivetWeb 等许可）。它是 CivetWeb 上的独立 C 服务：
 
-- 以 `/contents` 为根 chroot，降权到 uid 65534 / gid 3003；支持 OPTIONS、PROPFIND、GET、HEAD、PUT、MKCOL、MOVE、DELETE、LOCK、UNLOCK。
+- 以 `/tmp/zxdav-root` 为虚拟根 chroot，根下 `INTERNAL/` 与 `SDCARD/` 分别 bind `/contents` 与 `/contents_ext`；降权到 uid 65534 / gid 3003；支持 OPTIONS、PROPFIND、GET、HEAD、PUT、MKCOL、MOVE、DELETE、LOCK、UNLOCK。
 - 本地控制口 `127.0.0.1:18084`，路径含 34 字节 key；局域网共享口 `18083`，绑定 `wlan0` 地址。
 - 本地控制还包括 `/wifi/on`、`/wifi/off`（POST）、`/wifi`（GET）、`/wifi/scan`（POST 请求/GET 结果）、`/wifi/connect`（POST 提交/GET 结果），供文件页驱动专用 WiFi watcher；这些接口不经过网易云。
 - 屏蔽 `ZX300-Remix-Backups`、`CFW`、`NW_WM_FW.UPG`、`upgrade.log`、`FOR_MAC`、`FOR_WINDOWS`、`Help_Guide`、`MEDIAGO`、`DevLogo.fil`、`DevIcon.fil` 及隐藏目录/程序扩展名。
@@ -72,7 +72,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
   -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--strip-all -o zxwifi-save
 ```
 
-当前参考二进制：`zxdav` 为 `135,048` 字节，SHA-256 `68b5eba1b6f20766ac50e793cad21ba68a6d8e28976881828cdc979f17662900`；`zxwifi-save` 为 `33,912` 字节，SHA-256 `0b330f7abb21632274944514079462be60c22ffbcad461969f8585cb6d9fc918`；`wifi-watch.sh` 为 `4,719` 字节，SHA-256 `cebaab1333fd13d2a79453ec470cfb5ca7355be49b316c0f4b2855eaa4706f95`。
+当前参考二进制：`zxdav` 为 `135,336` 字节，SHA-256 `029e7f0c6212e0b3ebb98174ceef66c1c5f9cc879ab0bf6893bf0219fec80019`；`zxwifi-save` 为 `33,896` 字节，SHA-256 `27a9c7a571dd2537ee9421bb811dfcfb869c90e9b410a25f791cc89b9fb38754`；`wifi-watch.sh` 为 `4,749` 字节，SHA-256 `cb67a66b99bb7c3ca483d180f598cd91cc843bde60289c899680338836414d92`。
 
 ## 本机部署注意
 

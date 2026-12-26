@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define REQUEST_PREFIX "/contents/.ZX300_DAV_WIFI_CONNECT_REQ"
+#define REQUEST_PREFIX "/tmp/zxdav-root/.ZX300_DAV_WIFI_CONNECT_REQ"
 #define WIFI_CONF "/data/wifi-zx300/wpa.conf"
 #define NPHONE "/data/rockbox-zx300/network/phone"
 #define NPHONEINFO "/data/rockbox-zx300/network/phone-info"

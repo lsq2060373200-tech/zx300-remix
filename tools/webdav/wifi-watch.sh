@@ -4,11 +4,11 @@
 set -u
 B=/system/xbin/busybox
 N=/system/vendor/rockbox-zx300/network
-F=/contents/.ZX300_DAV_WIFI
-SCAN_REQ=/contents/.ZX300_DAV_WIFI_SCAN_REQ
-SCAN_OUT=/contents/.ZX300_DAV_WIFI_SCAN_OUT
-CONN_REQ=/contents/.ZX300_DAV_WIFI_CONNECT_REQ
-CONN_OUT=/contents/.ZX300_DAV_WIFI_CONNECT_OUT
+F=/tmp/zxdav-root/.ZX300_DAV_WIFI
+SCAN_REQ=/tmp/zxdav-root/.ZX300_DAV_WIFI_SCAN_REQ
+SCAN_OUT=/tmp/zxdav-root/.ZX300_DAV_WIFI_SCAN_OUT
+CONN_REQ=/tmp/zxdav-root/.ZX300_DAV_WIFI_CONNECT_REQ
+CONN_OUT=/tmp/zxdav-root/.ZX300_DAV_WIFI_CONNECT_OUT
 H=/tmp/zx-dav2/zxwifi-save
 W=/data/wifi-zx300/wpa.conf
 P=/data/rockbox-zx300/network/phone
