@@ -104,6 +104,12 @@ while :; do
             echo zx300_webdav_wifi > /sys/power/wake_lock 2>/dev/null
             echo "$($B date) wifi request" >> "$L"
         fi
+        # ZX300 WiFi power-save stops answering host ARP until the device sends
+        # traffic, which breaks WebDAV from the PC.  Keep the radio responsive
+        # while the file-sharing page has requested WiFi.
+        if test -x /tmp/wifi/iw; then
+            /tmp/wifi/iw dev wlan0 set power_save off >/dev/null 2>&1
+        fi
     fi
     if test -e "$CONN_REQ"; then
         do_connect

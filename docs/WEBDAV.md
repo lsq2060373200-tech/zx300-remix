@@ -22,6 +22,7 @@
 - 热加载时启动脚本会先停止旧的 `wifi-watch.sh`；watcher 的 INT/TERM trap 退出并清理自己的 PID 文件，避免多实例争抢 WiFi。
 - 这弥补了 launcher 在 `native.active=false` 时关闭 WiFi 的策略：launcher 在 `native` 未激活时不会主动断网，watcher 负责连接和释放。若同时存在活动的网易云会话，仍由 launcher 管理 WiFi。
 - watcher 持有 `zx300_webdav_wifi` wake lock 直到标志被删除；关闭页面后会释放。
+- 文件共享请求 WiFi 时（`/contents/.ZX300_DAV_WIFI` 存在），`wifictl.sh` 和 watcher 会把 `iw dev wlan0 set power_save off`，避免 ZX300 省电状态下不响应主机 ARP 导致 WebDAV 超时；普通连接或网易云连接没有该标记时仍使用 `power_save on`。
 - 设备没有已保存网络时，WiFi 选择页仍可扫描并连接新网络；自动连接在 `wpa.conf` 没有 `network=` 时跳过。
 
 ## 服务端
@@ -71,7 +72,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
   -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--strip-all -o zxwifi-save
 ```
 
-当前参考二进制：`zxdav` 为 `135,048` 字节，SHA-256 `68b5eba1b6f20766ac50e793cad21ba68a6d8e28976881828cdc979f17662900`；`zxwifi-save` 为 `33,912` 字节，SHA-256 `0b330f7abb21632274944514079462be60c22ffbcad461969f8585cb6d9fc918`；`wifi-watch.sh` 为 `4,265` 字节，SHA-256 `3c2d9f5f041c1b7a17a3316b9dfc68cfcad0fd329983e68093f2dc4b1c4c5d5e`。
+当前参考二进制：`zxdav` 为 `135,048` 字节，SHA-256 `68b5eba1b6f20766ac50e793cad21ba68a6d8e28976881828cdc979f17662900`；`zxwifi-save` 为 `33,912` 字节，SHA-256 `0b330f7abb21632274944514079462be60c22ffbcad461969f8585cb6d9fc918`；`wifi-watch.sh` 为 `4,601` 字节，SHA-256 `b6975b410f6127c2451d384fed5bb77f47d9c73d715b1406c4e3451f383ac1c8`。
 
 ## 本机部署注意
 

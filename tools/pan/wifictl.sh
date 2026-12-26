@@ -137,7 +137,11 @@ wifi_connect_once() {
     if [ -n "${1:-}" ] && [ -x /system/bin/setprop ]; then
         /system/bin/setprop net.dns1 "$1"
     fi
-    "$T/iw" dev wlan0 set power_save on >/dev/null 2>&1
+    if [ -e /contents/.ZX300_DAV_WIFI ]; then
+        "$T/iw" dev wlan0 set power_save off >/dev/null 2>&1
+    else
+        "$T/iw" dev wlan0 set power_save on >/dev/null 2>&1
+    fi
     if ! wifi_online; then
         echo "no_gateway"
         status failed
