@@ -114,7 +114,10 @@ case "${1:-}" in
 esac
 case "${1:-}" in
  scan|connect|resume)
-    if test -f "$STATE/sony-audio"; then echo sony_audio_active >&2; exit 5; fi;;
+    if test -f "$STATE/sony-audio"; then echo sony_audio_active >&2; exit 5; fi
+    # PAN and WMT share the same radio.  Release station WiFi before taking
+    # the Bluetooth controller, including the PAN+A2DP experiment path.
+    "$B" sh "$BASE/wifictl.sh" wifi-off || exit 3;;
 esac
 case "${1:-}" in
  audio)

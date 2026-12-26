@@ -246,7 +246,7 @@ static void net_wifi_policy_tick(void){
     uint64_t t=now();
     if(net_disconnect_pid&&native.jobs[0].pid!=net_disconnect_pid)net_disconnect_pid=0;
     net_connect_reap();
-    bool bluetooth=native_bluetooth();
+    bool bluetooth=native_bluetooth()||native_pan_owned();
     if(!native.active){
         if(net_was_active){
             net_was_active=false;net_exit_pending=true;net_idle_pending=false;
@@ -262,7 +262,7 @@ static void net_wifi_policy_tick(void){
         if(bluetooth){
             net_connect_desire=false;
             if(net_connect_pid)net_connect_cancel();
-            puts("wifi: Bluetooth output, autoconnect suppressed");
+            puts("wifi: Bluetooth radio, autoconnect suppressed");
         }else if(net_wifi_connected()){
             if(net_wifi_health()!=0){
                 net_connect_desire=false;
@@ -278,14 +278,15 @@ static void net_wifi_policy_tick(void){
     if(bluetooth){
         if(net_connect_desire||net_connect_pid)net_connect_cancel();
         net_auto_disconnect=false;
-        /* A Sony A2DP output owns the shared radio.  The audio-output job also
-         * powers WMT off; this covers boot/legacy paths where the module was
-         * already loaded.  Send the off request once, never in a retry loop. */
+        /* Sony A2DP and Bluetooth PAN both own the shared radio.  The
+         * audio-output/PAN paths also power WMT off; this covers boot or
+         * legacy paths where the module was already loaded.  Send the off
+         * request once, never in a retry loop. */
         if(!net_bt_off_sent&&!native.jobs[0].pid&&access("/sys/class/net/wlan0",F_OK)==0){
             if(native_job_start(0,"wifi-off","wifi-off","",true)){
                 net_disconnect_pid=native.jobs[0].pid;
                 net_bt_off_sent=true;
-                puts("wifi: Bluetooth output wifi-off");
+                puts("wifi: Bluetooth radio wifi-off");
             }
         }
     }else{

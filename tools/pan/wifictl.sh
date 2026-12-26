@@ -8,6 +8,7 @@ T=/tmp/wifi
 R=/tmp/cinder-wifi
 S=/tmp/zx300-pan-r22
 STATE=/data/rockbox-zx300/network
+PAN_LOCK=/tmp/zx300-pan-r22/lock
 export PATH=/system/xbin:/system/bin:$PATH
 
 $B mkdir -p "$T" "$R" "$S"
@@ -151,6 +152,11 @@ case "${1:-}" in
  wifi-connect|wifi-scan|wifi-resume)
     if [ -f "$STATE/sony-audio" ]; then
         echo "sony_audio_active" >&2
+        status disconnected
+        exit 5
+    fi
+    if [ -e "$PAN_LOCK" ]; then
+        echo "bluetooth_pan_active" >&2
         status disconnected
         exit 5
     fi;;
