@@ -123,6 +123,9 @@ while :; do
         fi
     elif test "$owned" = 1; then
         stopctl
+        if test -x /tmp/wifi/iw; then
+            /tmp/wifi/iw dev wlan0 set power_save on >/dev/null 2>&1
+        fi
         "$N/wifictl.sh" wifi-disconnect >> "$L" 2>&1
         owned=0; fail=0
         echo zx300_webdav_wifi > /sys/power/wake_unlock 2>/dev/null
