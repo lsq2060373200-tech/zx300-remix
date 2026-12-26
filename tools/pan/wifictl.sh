@@ -81,16 +81,6 @@ wifi_power_on() {
     fi
     return 0
 }
-wifi_power_off() {
-    stop_dhcp
-    $B killall wpa_supplicant >/dev/null 2>&1
-    [ -e /sys/class/net/wlan0 ] && $B ifconfig wlan0 down >/dev/null 2>&1
-    [ -e /dev/wmtWifi ] && $B echo 0 > /dev/wmtWifi 2>/dev/null
-    # Let the WMT teardown settle before a Bluetooth audio handoff proceeds.
-    sleep 1
-    status disconnected
-    echo disconnected
-}
 wifi_connect_once() {
     if [ ! -f "$D/wpa.conf" ]; then echo "no wpa.conf"; status failed; return 1; fi
     wifi_power_on || { echo "wifi_power_on_failed"; status failed; return 1; }
@@ -257,9 +247,6 @@ wifi-disconnect)
     $B ifconfig wlan0 0.0.0.0 >/dev/null 2>&1
     status disconnected
     echo disconnected
-    ;;
-wifi-off)
-    wifi_power_off
     ;;
 wifi-forget)
     "$T/wpa_cli" -p "$R/ctrl" -i wlan0 disable_network 0 >/dev/null 2>&1
