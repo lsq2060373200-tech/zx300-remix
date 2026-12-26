@@ -10,7 +10,7 @@
 
 - 设备：NW-ZX300A，Walkman One 01.10（`/proc/cmdline` 中模型 ID `0x21000008`），root ADB。
 - 基线：当前 B 路线 Remix，至少有 `/init.remix.rc`、库存 `libqeglfs.so`、`/system/vendor/rockbox-zx300` 基础文件、`libremix_qml_probe.so` 和 Remix 启动脚本。bridge 库/包装器可以尚不存在，本指南会安装它们。
-- 当前参考配置不构建 WiliWili，安装 **AstraPod** 与 WiliWili 已移除；WiFi 模块属于单独的设备组件，见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
+- 当前参考配置安装 **AstraPod**；WiFi 模块属于单独的设备组件，见 [当前配置安装资料](docs/CURRENT_INSTALL.md)。
 - 本地 DSEE worker/R25.7 PCM 回退不在当前参考配置中；当前播放主路径只有 bridge。
 - 只适用于本指南列出的文件；不修改 boot 镜像、`/init.rc`、`libqeglfs.so`、WiFi 模块或 Sony 私有库。需要切换 Wampy-free boot、qeglfs 或清掉 Wampy payload 时，应改走源码首装 + `finalize`。
 
@@ -33,9 +33,9 @@
 - 网易云音乐：直接源（Source Direct）、歌曲/专辑搜索、DSD 扫描与本地 DSD 标签；专辑艺术家、年份、曲目总数、光盘总数写入 MP3/FLAC；双语 LRC 与实时翻译；下载音频内嵌封面；缓存/下载进度、预取开关、暂停冻结；批量缓存复用已验证流；界面操作串行排队；实时列表 240px 缩略封面；播放页底部四个按钮（歌词、封面浏览、音效、播放队列）居中排列；播放模式（顺序/循环/随机）在下一首右侧切换；主页、搜索等非播放页使用当前封面的 8×8 小图，底部导航透明并叠加浅色蒙层，和主界面一起随封面变色；本地与实时流媒体播放页用主封面的 8×8 GPU 纹理取样，并用 ShaderEffect 做底部渐隐/渐变遮罩；切歌等待新封面时临时保留一张 240/360px 旧封面兜底，不额外加载背景封面；顶栏半透明磨砂悬浮栏显示输出、WiFi、缓存和电池，点击展开灰色磨砂音量面板；退出网易云自动断开 WiFi，息屏且未播放一分钟后断开 WiFi；进入网易云或息屏断开后亮屏恢复时自动连接已保存 WiFi；离开列表页会取消未完成加载；休眠后网关不通会自动复位 WiFi 芯片并重连；播放期间 probe 向 Sony 补报 cloud 状态，禁用 AutoSleep；本地下载与播放队列显示封面（内存紧张时以 64px 受限加载）；列表分页改为上一页/可修改页码/下一页；歌曲/专辑搜索结果支持分页；搜索列表封面使用 56px 缩略图；每日推荐、我的歌单、收藏专辑及歌单详情每页 10 条，其余列表仍为 20 条；歌单封面使用独立封面缓存键；播放队列显示封面；列表分页键上移到播放栏上方；翻页后列表回到顶部；在线列表封面等待缩略图版本确认后再显示，且不会被媒体缩略图任务长期阻塞；在线播放页封面 240–360px；本地音乐播放封面使用 720px 上限；本地专辑列表与本地歌曲列表封面分别限制在 64px/96px；封面与底部背景的渐变加长并更柔和；搜索词为空时点击搜索会复位到未搜索状态；电池百分比每 10 秒读取电池 sysfs，并在界面重新显示时立即刷新；每次开机清理网易云封面（`*.jpg`）、歌词（`*.lrc`）、数字歌曲元数据（`[0-9]*.json`）和中断写入留下的孤儿临时图（`*.tmp.*`/`*.tmp`），保留 `wave-listening.json`、账号和下载音乐；Sony 蓝牙输出期间 launcher 不自动拉起 WiFi，切换蓝牙输出时 WMT 断电，切回有线后 `wifi-connect`/`wifi-resume` 重新上电。
 - 文件 WebDAV：索尼主页第二页下方“文件共享”入口（文件夹图标正下方最后格）；默认关闭，页面控制共享 `/contents`；页面内 WiFi 选择器可扫描附近网络并输入密码连接，不打开网易云；默认关闭共享，关闭页面会停止共享并断开 WiFi。设备备份、固件、CFW 等目录不显示。源码与部署见 [文件 WebDAV](docs/WEBDAV.md)。
 - 播放/音效：`HgrmMediaPlayerApp` 内的 `libzx300_player_bridge.so` 接管库存 PlayerService，网易云音频由 Sony 引擎/音效链处理；音效页的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl 编辑库存 `EffectCtrlDmp`；当前参考配置为 VPT-free；旧 R25.7 本地 DSEE/PCM helper 不在当前参考配置中。
-- 网络：QML 支持 WiFi 扫描、连接、忘记网络；蓝牙 PAN 与 WiliWili 已移除。WiFi 需要单独的 Cinder NW-A50 模块/用户态部署。
+- 网络：QML 支持 WiFi 扫描、连接、忘记网络；蓝牙 PAN 已移除。WiFi 需要单独的 Cinder NW-A50 模块/用户态部署。
 - 在线曲库刷新：`sony-db-scan` 在不重启 Sony 服务框架的情况下触发 MediaStoreService 扫描。
-- 其他上游功能（每日推荐、离线缓存等）仍在本 fork 源码中；AstraPod 不在当前参考配置中；WiliWili 与蓝牙 PAN 已移除。
+- 其他上游功能（每日推荐、离线缓存等）仍在本 fork 源码中；AstraPod 不在当前参考配置中。
 
 ## AI 调用顺序
 
@@ -118,7 +118,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `77f124...`），不要现场加载旧未 strip 构建。
-- 当前参考 launcher 使用 C-only 构建（SHA-256 `b628f6e0...`，2,030,392 字节）；`sony-cloud-body.js` 由当前 QML 生成（498,745 字节，SHA-256 `65e722db...`）。构建命令中的 `ZX300_RUST_LITE=0` 不要省略；WiliWili 与蓝牙 PAN 已移除。`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,362 字节、SHA-256 `a90f6cdb...`。
+- 当前参考 launcher 使用 C-only 构建（SHA-256 `b628f6e0...`，2,030,392 字节）；`sony-cloud-body.js` 由当前 QML 生成（498,745 字节，SHA-256 `65e722db...`）。构建命令中的 `ZX300_RUST_LITE=0` 不要省略。`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 2,362 字节、SHA-256 `a90f6cdb...`。
 - 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay

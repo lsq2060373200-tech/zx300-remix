@@ -1,6 +1,6 @@
 # 当前模块图与状态
 
-当前参考配置使用 **Remix 自有 init、库存 qeglfs + Remix probe、PlayerService bridge、VPT-free**。WiFi 使用单独的 Cinder NW-A50 模块；wiliwili 与 AstraPod 不在当前参考构建中。
+当前参考配置使用 **Remix 自有 init、库存 qeglfs + Remix probe、PlayerService bridge、VPT-free**。WiFi 使用单独的 Cinder NW-A50 模块；AstraPod 不在当前参考构建中。
 
 ```mermaid
 flowchart TD

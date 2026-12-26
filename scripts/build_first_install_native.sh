@@ -15,9 +15,7 @@ sh "$root/tools/native-cloud/build_launcher.sh" "$cc" "$out" \
 "$cc" $CFLAGS "$root/tools/zx300_ui_supervisor.c" -lm -lrt -o "$out/supervisor"
 "$cc" $CFLAGS -DZX300_DISPLAY_LIBRARY='"/system/vendor/sony/lib/libzx300_display_r7.so"' "$root/tools/zx300_native_ui.c" -o "$out/ZX300NativeUI"
 "$cc" $CFLAGS -fPIC -shared "$root/tools/zx300_native_pacing.c" -ldl -lpthread -o "$out/libzx300_pacing.so"
-mkdir -p "$out/egl-headers"
-cp -R /opt/wiliwili-sysroot/usr/include/EGL /opt/wiliwili-sysroot/usr/include/KHR "$out/egl-headers/"
-"$cc" $CFLAGS -fPIC -shared -DEGL_NO_X11 -I"$out/egl-headers" "$root/tools/display/sony-display.c" -ldl -lpthread -o "$out/libzx300_display_r7.so"
+"$cc" $CFLAGS -fPIC -shared -DEGL_NO_X11 -I"$out/egl-headers" -I"$root/tools/display/egl-headers" "$root/tools/display/sony-display.c" -ldl -lpthread -o "$out/libzx300_display_r7.so"
 cp "$alsa/lib/libasound.a" "$out/relink/"
 echo 'Native programs and relink objects built.'
 

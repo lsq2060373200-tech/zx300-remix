@@ -4,7 +4,7 @@
 
 ## 入口与界面
 
-- 入口由 `resources/astrapod/SonyWebDavEntry.qml` 提供，使用与 wiliwili 相同的 Sony library 覆盖层方式，不改写 Sony 原生图标顺序。默认资料页中文件夹索引为 9，入口占用其下方第 11 格。
+- 入口由 `resources/astrapod/SonyWebDavEntry.qml` 提供，使用 Sony library 覆盖层方式，不改写 Sony 原生图标顺序。默认资料页中文件夹索引为 9，入口占用其下方第 11 格。
 - 这是覆盖层，不是 Sony 原生条目；长按原生图标拖动排序时不会带着它移动。用户重排后如果该格被占用，入口会暂时隐藏，避免覆盖原生图标。
 - 点击入口不会打开网易云，也不打开原生网易云会话；只显示独立文件共享页，并读取本地控制 key。
 - 页面自带专用 WiFi 控制：打开页面会请求连接设备已保存的 WiFi；WiFi 状态条可显示“正在连接 WiFi…/WiFi 已连接/WiFi 已关闭”，并可断开或重新连接。关闭页面会停止共享、请求断开 WiFi。

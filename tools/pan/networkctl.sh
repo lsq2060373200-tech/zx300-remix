@@ -1,5 +1,5 @@
 #!/system/xbin/busybox sh
-# Output routing only. Bluetooth PAN and WiliWili networking have been removed.
+# Output routing only.
 set -eu
 B=/system/xbin/busybox
 BASE=/system/vendor/rockbox-zx300/network

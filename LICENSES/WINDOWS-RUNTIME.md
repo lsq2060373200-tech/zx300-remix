@@ -25,7 +25,6 @@ checks their archive hashes against `COMPAT_RUNTIME` in
 This community package uses Sony's original update components. Sony has not
 signed the repackaged installer. The [project license](../LICENSE) and
 [component notices](./) document other terms, including the
-[BTstack restrictions on commercial use](BTstack-NONCOMMERCIAL.txt).
 
 ## Earlier Windows packages
 

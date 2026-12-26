@@ -61,7 +61,7 @@ class Bundles(unittest.TestCase):
   body=buf.getvalue();header=('data.tar.gz/'.ljust(16)+'0'.ljust(12)+'0'.ljust(6)+'0'.ljust(6)+'100644'.ljust(8)+str(len(body)).ljust(10)+'`\n').encode()
   deb=b'!<arch>\n'+header+body+(b'\n' if len(body)%2 else b'')
   digest=a.sha(deb);(self.root/digest).write_bytes(deb)
-  p=self.make();m=a.inspect(p,False);n='contents/.wiliwili-zx300/lib/libfixture.so'
+  p=self.make();m=a.inspect(p,False);n='contents/.astrapod-zx300/fonts-r14/libfixture.so'
   m['runtime']={'packages':{'fixture':{'url':'https://example.test/fixture.deb','sha256':digest}},'files':{n:{'package':'fixture','member':'usr/lib/libfixture.so','sha256':a.sha(data)}}}
   with zipfile.ZipFile(p,'w') as z:
    for name in m['files']:z.writestr('payload/'+name,b'new')

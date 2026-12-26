@@ -137,4 +137,4 @@ The bootstrap still uses Wampy as its installation vehicle and to enable ADB.
 After `first_install.py verify`, the `finalize` subcommand patches the boot
 initrd to a Remix-only init service, removes the Wampy payload, and restores the
 Sony `*_vendor` files while leaving the standard ADB configuration in place.
-The legacy `nw_remix`/bootstrap routes are not part of this migration yet.
+The legacy `nw_remix`/bootstrap routes have been removed.

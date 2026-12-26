@@ -13,7 +13,7 @@
 | core 构建源码提交 | `330b42c0319a9ee83995daaebd67f3284887587b` |
 | 发布 tag | `v0.4.0-core.20261223` |
 
-本包按当前参考配置构建：不包含 wiliwili 应用运行时（`local_build.wiliwili=false`），也不包含设备账号、Cookie、音乐、个人备份或设备日志。Windows 安装器和源码安装器的 core 摘要已指向本包。
+本包按当前参考配置构建：不包含设备账号、Cookie、音乐、个人备份或设备日志。Windows 安装器和源码安装器的 core 摘要已指向本包。
 
 ## 使用
 

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT. Redirect Sony to an EGL pbuffer during takeover.
- * Its Qt event loop remains alive; only wiliwili submits to the real fbdev surface. */
+ * Its Qt event loop remains alive; only the active UI submits to the real fbdev surface. */
 #define _GNU_SOURCE
 #include <EGL/egl.h>
 #include <dlfcn.h>
@@ -84,7 +84,7 @@ EGLBoolean eglSwapBuffers(EGLDisplay d,EGLSurface surface){
   EGLContext ctx=get_context?get_context():EGL_NO_CONTEXT;
   if(ctx&&redirect(d,surface,ctx)){lease->offscreen++;return next_swap(d,buffer);}
   lease->redirect_errors++;
-  // The controller refuses to start wiliwili without a successful redirect.
+  // The controller refuses to start the UI without a successful redirect.
  }else if(buffer&&get_surface&&get_surface(EGL_DRAW)==buffer&&get_context){
   if(!next_current(d,surface,surface,get_context()))return EGL_FALSE;
  }

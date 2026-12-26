@@ -175,9 +175,9 @@ def factory_guards(source):
         hash_guard('/contents/.zx300-remix-setup-token',sha(challenge.encode())),
         hash_guard('/emmc@bootimg',BOOT), hash_guard('/emmc@android',SYSTEM),
         hash_guard('/system/xbin/busybox',BUSYBOX),
-        'for path in /data/zx300-* /data/rockbox-zx300 /data/wiliwili-zx300 /contents/RX* '
+        'for path in /data/zx300-* /data/rockbox-zx300 /contents/RX* '
         '/contents/ZX300-* /contents/.zx300-* /contents/RemixDev-* /contents/CFW '
-        '/contents/ZX300_REMIX_DISABLE /contents/.wiliwili-zx300 /contents/.astrapod-zx300 '
+        '/contents/ZX300_REMIX_DISABLE /contents/.astrapod-zx300 '
         '/contents/NW_WM_FW.UPG.remix-part /system/vendor/sony/bin/ZX300NativeUI '
         '/system/vendor/sony/lib/libprotobuf.so.32; do',
         ' case "$path" in "$TX"|/contents/.zx300-native-update.lock|/contents/.zx300-remix-setup-token) continue;; esac',

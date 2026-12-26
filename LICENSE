@@ -22,13 +22,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 This grant does not relicense upstream or derivative works:
 - AstraPod/Rockbox derivative changes: upstream GPL terms (LICENSES/GPL-2.0.txt,
   LICENSES/AstraPod-NOTICES.txt and original source headers).
-- wiliwili/borealis/SDL/cpr patches: respective upstream licenses and notices.
 - minimp3: tools/native-cloud/vendor/LICENSE.
 - Noto CJK font: resources/sony-cloud/fonts/LICENSE.txt (SIL OFL 1.1).
 - Unicode/Pinyin data: resources/sony-cloud/UNICODE-LICENSE.txt.
 - QR-Code-generator: MIT, notices included in exported source patch.
-- BTstack is NOT unrestricted open-source: its license restricts use and
-  redistribution to personal/noncommercial purposes. See LICENSES/BTstack-NONCOMMERCIAL.txt.
   Obtain a separate commercial license from BlueKitchen for commercial uses.
 
 Sony / Apple firmware, extracted proprietary artwork, music/video files,

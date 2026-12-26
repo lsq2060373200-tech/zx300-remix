@@ -11,7 +11,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_install_source.py -v
-      - run: python -m unittest discover -s tests -p test_portable_release_payload.py -v
       - run: python scripts/audit_public.py
       - run: python -m compileall -q installer scripts
   upg-container:

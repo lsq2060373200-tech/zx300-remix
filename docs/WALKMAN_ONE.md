@@ -37,7 +37,7 @@ python3 installer/first_install.py --serial YOUR_ADB_SERIAL install prepared/zx3
 python3 installer/first_install.py --serial YOUR_ADB_SERIAL install prepared/zx300-remix-full.zip --backup-dir backups/my-zx300 --apply
 ```
 
-脚本核对物理机型、厂商接口哈希、Wampy、空间和音频状态；保存电脑与机上双份入口备份，安装组件后恢复 system 只读。正常重启后使用 Sony 首页的网易云、wiliwili 等入口。
+脚本核对物理机型、厂商接口哈希、Wampy、空间和音频状态；保存电脑与机上双份入口备份，安装组件后恢复 system 只读。正常重启后使用 Sony 首页的网易云等入口。
 
 **装了 Walkman One 也不等于所有版本都兼容。** 不匹配时停止，不修改型号或哈希检查来强行放行。本路线尚未在干净原厂机器上完整走通上述全链路，不能宣称已验证任意 Walkman One 变体。
 

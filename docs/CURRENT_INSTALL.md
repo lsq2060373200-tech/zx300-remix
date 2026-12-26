@@ -15,7 +15,7 @@
 | 音效 | 主路径使用库存 `EffectCtrlDmp`；VPT-free。旧 R25.7 本地 DSEE/PCM 回退不在当前参考配置中。 |
 | 状态栏电量 | 保留原版电池图，在左侧用纯白文字显示 `NN%`；通过库存 `HgrmMediaPlayerApp` 的补丁安装，见 [库存状态栏电量补丁](STOCK_BATTERY.md)。 |
 | 网络 | WiFi（Cinder NW-A50 模块；`/data/wifi-zx300`）；蓝牙 PAN 已移除；当前参考机使用 WiFi；休眠后网关检查失败会自动复位 `/dev/wmtWifi` 并重连已保存网络。 |
-| AstraPod / wiliwili | WiliWili 已连同蓝牙 PAN 移除；AstraPod 不在当前参考配置中。 |
+| AstraPod | AstraPod 不在当前参考配置中。 |
 
 关键不变量：
 
@@ -60,7 +60,7 @@
 | `/data/zx-dav2/key` | 目标机生成，`/`+32 位小写十六进制+`/`（0644；不提交） |
 | `/system/vendor/sony/bin/HgrmMediaPlayerApp` 及 `_vendor`、`.mod/_n` 副本 | [库存状态栏电量补丁](STOCK_BATTERY.md)；用目标设备的库存 app 生成，不随 core 分发 |
 
-当前参考 overlay 不构建 WiliWili，无 wiliwili 入口；WiliWili 与蓝牙 PAN 已移除。
+当前参考 overlay 不包含蓝牙 PAN。
 
 桥接库和协议 helper 的设备 Sony 库路径、链接参数见 [NetEase → Walkman PlayerService 集成说明](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)。仓库不包含 Sony 私有库；不能从其他设备或未知来源借用。
 
@@ -90,7 +90,7 @@ start-wifi.sh
 4. `/data/player-bridge-guard/healthy` 存在，`/tmp/zx300-walkman-player.sock` 存在。
 5. 开机动画在 `FullLoading` 后仍显示，并在 `OpenInputContextPlugin` 后自然停止；日志无 `/xbin/killall` 缺少库的错误。
 6. 网易云播放走库存 PlayerService；音效页的 DSEE/DN/EQ/DC/Vinyl 读到的是库存状态；旧 R25.7 worker/PCM 回退不在当前参考配置中。
-7. WiFi 页面能扫描/连接；没有 WiFi 时保持断网；蓝牙 PAN 与 WiliWili 已移除。
+7. WiFi 页面能扫描/连接；没有 WiFi 时保持断网。
 8. 状态栏电量文字显示正确（如已安装补丁）；原版电池图和 bridge 状态保持正常。
 
 ## 限制与安全
@@ -98,6 +98,6 @@ start-wifi.sh
 - 完整源码首装（Wampy 引导 → `first_install` → `finalize`）尚未通过端到端真机验收；不要把它宣称为已验证的一键安装。
 - 当前参考机的 bridge/WiFi 是分段 overlay，不是原厂首装包的一部分；升级前备份所有将被替换的系统文件。
 - 不要发布 Sony 私有库、个人 WiFi 配置、账号、Cookie、配对状态或设备备份。
-- 本配置不包含 AstraPod；WiliWili 与蓝牙 PAN 已移除。
+- 本配置不包含 AstraPod 与蓝牙 PAN。
 
 相关文档：[AI 更新指南](../Agent_Install_Gudie.md) · [源码首装](FIRST_INSTALL.md) · [核心包补档](CORE_PACKAGE_0.4.0.md) · [库存状态栏电量补丁](STOCK_BATTERY.md) · [构建与依赖](BUILD.md) · [架构与状态](ARCHITECTURE.md) · [Remix QML probe](../tools/remix_qml_probe.md) · [PlayerService bridge](../tools/native-cloud/WALKMAN_PLAYER_NOTES.md)

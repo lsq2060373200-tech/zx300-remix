@@ -8,7 +8,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 import native_recovery as recovery
 
 class NativeSpace(unittest.TestCase):
-    def row(self, path='contents/.wiliwili-zx300/test', size=100, old=90, equal=False):
+    def row(self, path='contents/.astrapod-zx300/test', size=100, old=90, equal=False):
         return dict(path=path,size=size,before_size=old,before='a'*64,
                     after=('a' if equal else 'b')*64,mode=0o644,before_mode=0o644)
 

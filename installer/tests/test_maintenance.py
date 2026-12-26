@@ -113,7 +113,7 @@ class Maintenance(unittest.TestCase):
 
     def test_incomplete_audit_saves_report_before_failing(self):
         value={'mode':'adb','kind':'installed','serial':'fixture','model':'ZX300','model_id':'0x23000004','base_firmware':'stock'}
-        dev=Mock();dev.shell.return_value='/tmp/zx300-launcher.pid\n/tmp/zx300-wiliwili/pid'
+        dev=Mock();dev.shell.return_value='/tmp/zx300-launcher.pid'
         payload={'expected':912,'matched':16,'missing':[],'different':[],'unchecked':['system/vendor/rockbox-zx300/fixture'],'complete':False}
         with tempfile.TemporaryDirectory() as tmp,contextlib.ExitStack() as stack:
             for obj,name,result in [(w,'detect',value),(w,'show_device',None),(w,'phase',None),(w,'event',None),

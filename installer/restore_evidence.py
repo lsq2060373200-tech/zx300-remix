@@ -250,7 +250,7 @@ def _inventory(root, inventory, symlinks, j, v):
     retired = j['retired_public_assets']
     _require(isinstance(retired, dict))
     for path, digest in retired.items():
-        _require(path.startswith(('contents/.wiliwili-zx300/', 'contents/.astrapod-zx300/fonts-r14/')))
+        _require(path.startswith('contents/.astrapod-zx300/fonts-r14/'))
         _require(inventory['/' + path] == digest)
     count = sum(k.startswith(('/data/', '/contents/')) and k[1:] not in retired for k in inventory)
     _require(v['private_files'] == count)

@@ -137,7 +137,7 @@ def build(original, run_stock, enable_adb, *, identity, device_sha256, recovery,
     run = run_stock.decode().replace('\r\n', '\n')
     workdir = '/opt2/zx300-first-'+identity
     if factory is not None:
-        from portable_contract import factory_guards, factory_workdir, STOCK, RECOVERY
+        from stock_contract import factory_guards, factory_workdir, STOCK, RECOVERY
         if (restored is not None or history or stock != STOCK or recovery != RECOVERY
                 or identity != factory['id'] or device_sha256 != factory['device_sha256']
                 or system_backup != (factory['policy']=='full')):
@@ -151,7 +151,7 @@ def build(original, run_stock, enable_adb, *, identity, device_sha256, recovery,
         script = replace_once(script, '${MKDIR} -p "${WORKDIR}"',
                               '(umask 077; ${MKDIR} "${WORKDIR}") || exit 41')
     if restored is not None:
-        from portable_contract import restore_guards, STOCK, RECOVERY
+        from stock_contract import restore_guards, STOCK, RECOVERY
         if stock != STOCK or recovery != RECOVERY or history or device_sha256 != restored['profile']['device_sha256']:
             raise ValueError('Restored source mismatch')
         # The original setup token remains evidence of the first installation.

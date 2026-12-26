@@ -150,7 +150,7 @@ def wait_activation(d,timeout):
  while time.monotonic()<deadline:
   try:
    d.shell('test -f /data/zx300-remix-first/complete && test ! -f /data/zx300-remix-first/rolled-back')
-   d.shell('for pf in /tmp/zx300-launcher.pid /tmp/zx300-wiliwili/pid; do test -s "$pf" || exit 1; read p < "$pf"; case "$p" in '+"''|*[!0-9]*) exit 1;; esac; kill -0 \"$p\" || exit 1; done")
+   d.shell('test -s /tmp/zx300-launcher.pid || exit 1; read p < /tmp/zx300-launcher.pid; case "$p" in '+"''|*[!0-9]*) exit 1;; esac; kill -0 \"$p\" || exit 1")
    d.shell(full.B+' grep -l libzx300_display_r7.so /proc/[0-9]*/maps >/dev/null')
    d.shell_timeout=900
    return
@@ -174,7 +174,7 @@ def run(a):
  if not state:
   root=volume(a.drive,base);drive=str(root)[:2];mid=model(tool,drive)
   identity=usb_serial(tool,drive)
-  for n in ['.wiliwili-zx300','.astrapod-zx300','ZX300-Remix-Backups','ZX300-Remix-Bootstrap-Backup']:
+  for n in ['.astrapod-zx300','ZX300-Remix-Backups','ZX300-Remix-Bootstrap-Backup']:
    require(not (root/n).exists(),'An existing Remix/bootstrap environment is present; use its existing updater or resume its setup journal.')
   backup=a.stock_backup
   skip_system_backup=getattr(a,'skip_system_backup',False) is True

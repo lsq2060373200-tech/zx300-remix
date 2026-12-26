@@ -137,7 +137,7 @@ def read_volume(root):
     m = re.search(r'^[ \t]*Product revision:[ \t]*([^\r\n]*)', info, re.M)
     revision = m.group(1).strip() if m else ''
     kind = classify(cfw=(root/'CFW').exists(), revision=revision,
-                    remix=any((root/n).exists() for n in ('.wiliwili-zx300', '.astrapod-zx300', 'ZX300-Remix-Backups')))
+                    remix=any((root/n).exists() for n in ('.astrapod-zx300', 'ZX300-Remix-Backups')))
     return {'mode': 'storage', 'drive': drive, 'model_id': model, 'model': shared.MODEL_IDS[model],
             'identity': serial, 'kind': kind, 'revision': revision, 'revert_dir': str(root/'CFW/StockRevert') if (root/'CFW/StockRevert').is_dir() else ''}
 
@@ -431,9 +431,9 @@ def check_existing(work):
     if not payload['complete']:findings.append('组件校验未全部通过：缺失 '+str(len(payload['missing']))+'，差异 '+str(len(payload['different']))+'，未核验 '+str(len(payload['unchecked']))+'。存储共享时部分文件可能不可读。')
     status=[]
     try:
-        status=dev.shell('for p in /tmp/zx300-launcher.pid /tmp/zx300-wiliwili/pid; do if test -s "$p"; then read n < "$p"; case "$n" in '+"''|*[!0-9]*) ;; *) if kill -0 \"$n\" 2>/dev/null; then echo \"$p\"; fi;; esac; fi; done").splitlines()
+        status=dev.shell('for p in /tmp/zx300-launcher.pid; do if test -s "$p"; then read n < "$p"; case "$n" in '+"''|*[!0-9]*) ;; *) if kill -0 \"$n\" 2>/dev/null; then echo \"$p\"; fi;; esac; fi; done").splitlines()
     except (ValueError,OSError,subprocess.SubprocessError):findings.append('无法读取运行状态，可能已断开 USB。')
-    for name,path in [('Remix 启动器','/tmp/zx300-launcher.pid'),('wiliwili 控制器','/tmp/zx300-wiliwili/pid')]:
+    for name,path in [('Remix 启动器','/tmp/zx300-launcher.pid')]:
         if path not in status:findings.append(name+'当前未运行或状态不可读。')
     phase('核对旧事务与备份',.75,'旧的本地 force/modifications 记录仅标记存在，不执行、不转换为官方事务。')
     transactions=maintenance.transaction_report(work)

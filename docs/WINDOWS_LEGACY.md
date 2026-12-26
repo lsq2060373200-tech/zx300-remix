@@ -112,7 +112,7 @@ runtime\python\python.exe -I installer\bundled_entry.py --stock-backup D:\MyZX30
 4. 外置脚本再次核对型号和固件哈希，保存安装前 boot 镜像；从原 UPG 中取出并校验原 Wampy 安装脚本，继续执行上游安装流程。
 5. 为这次安装增加一个受随机令牌约束的启动服务，调用 Sony 的 AdbEnabler 和现有 USB ADB 配置。没有 TCP ADB，也没有自动重启循环。
 6. 等待上游两次升级启动，检查同一设备的令牌及接口，把 boot 备份复制到电脑，再调用现有 Remix 安装器进行预检、双份入口备份和安装。
-7. 移除临时令牌，正常重启并检查 launcher、wiliwili controller 和 Sony 显示库。耳机声音、触控、联网和帧率仍需人工验收。
+7. 移除临时令牌，正常重启并检查 launcher 和 Sony 显示库。耳机声音、触控、联网和帧率仍需人工验收。
 
 boot 镜像备份不是完整原厂备份，不能代替第一个条件。程序只能确认提供的原厂备份目录非空，**无法证明其覆盖了所有分区或一定可恢复**。
 
