@@ -60,7 +60,7 @@ static bool native_art_start(void){
  if(native_song_local())return false;
  if(!native.active||!native_id(id)||native.jobs[1].pid||native.art_attempts>=3||native.art_ready)return false;
 #ifdef NETEASE_KEEP_SONGS
- if(native_bluetooth()||media_waiting(id,MEDIA_ART)||native_memory_busy())return false;
+ if(media_waiting(id,MEDIA_ART)||native_memory_busy())return false;
  if(native.offline_only){
   char net[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));
   if(strcmp(net,"connected"))return false;
@@ -93,7 +93,7 @@ static void native_companion_tick(void){
        strcmp(id,companion.id)){
         native_companion_reset();return;
     }
-    if(!native_companion_ready()||native_bluetooth())return;
+    if(!native_companion_ready())return;
     if(companion.art){
         companion.art=false;
         if(!native.art_ready&&native_art_start())return;

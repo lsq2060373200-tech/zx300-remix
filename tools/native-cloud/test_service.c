@@ -98,7 +98,7 @@ static void check_bluetooth_gate(void){
  bool active=native.active;native.active=false;
  cJSON*j=cJSON_Parse("{\"command\":\"audio-output\",\"arg\":\"unknown\"}");assert(!native_action(j));cJSON_Delete(j);native.active=active;
  int fd=open(AUDIO_HOLD,O_WRONLY|O_CREAT|O_TRUNC,0600);assert(fd>=0);close(fd);
- assert(native_bluetooth()&&!native_balanced()&&!strcmp(native_output(),"sony-bluetooth"));native_play(0);assert(!native.waiting&&!native.stream.pid&&!native.player);assert(strstr(native.message,"缓存"));
+ assert(native_bluetooth()&&!native_balanced()&&!strcmp(native_output(),"sony-bluetooth"));
  cJSON*s=native_state();assert(!strcmp(nstr(s,"audioOutput"),"sony-bluetooth"));assert(cJSON_IsFalse(cJSON_GetObjectItem(s,"autoConnect")));cJSON_Delete(s);
  native.heartbeat=now();unlink(AUDIO_HOLD);native.stream_failed=false;native.art_attempts=0;native.message[0]=0;
  fd=open(PAN_AUDIO_MODE,O_WRONLY|O_CREAT|O_TRUNC,0600);assert(fd>=0);close(fd);

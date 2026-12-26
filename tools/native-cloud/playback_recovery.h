@@ -30,7 +30,6 @@ static void native_resume_output(void){
  }
  if(native.jobs[0].pid||now()<native.reconnect_after||!native_output_ready())return;
  if(native.stream_failed&&!native.offline){
-  if(native_bluetooth()){native.output_resume=false;native.paused=true;snprintf(native.message,sizeof(native.message),"当前歌曲缓存未完成，无法通过原厂蓝牙续播");return;}
   char net[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));if(strcmp(net,"connected"))return;
   native_cancel(&native.stream.pid);native_remove_stream(native.stream_path);
   native.received=native.total=0;native.reconnect_after=now()+1000;
@@ -52,7 +51,7 @@ static void native_reconnect_audio(void){
 /* Worker retries keep partial bytes; this second layer refreshes an expired
  * URL / failed metadata job and restarts only the decoder at the saved time. */
 static bool native_schedule_download_retry(const char*error){
- if(!native.active||native.offline||native.offline_only||native_bluetooth()||
+ if(!native.active||native.offline||native.offline_only||
     !strstr(error,"download_retryable=1"))return false;
  uint64_t t=now();if(!native.download_deadline)native.download_deadline=t+180000;
  if(native.download_attempt>=3||t>=native.download_deadline){native.download_recovering=false;snprintf(native.message,sizeof(native.message),"网络恢复超时，歌曲进度已保留，请检查热点后继续");return false;}

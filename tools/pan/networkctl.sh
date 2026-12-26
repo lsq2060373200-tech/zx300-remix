@@ -15,7 +15,6 @@ case "${1:-}" in
     case "${2:-}" in
       bluetooth)
         $B touch "$STATE/sony-audio"
-        "$B" sh "$BASE/wifictl.sh" wifi-off || exit 3
         n=0
         while test -z "$($B pidof mtkbt)"; do
             n=$((n+1))

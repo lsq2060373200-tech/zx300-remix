@@ -147,7 +147,7 @@ Rectangle {
  function outputName(mode){return mode==="balanced"?"4.4 mm 平衡耳机":mode==="sony-bluetooth"?"Sony 蓝牙耳机":"3.5 mm 有线耳机";}
  property string requestedOutput:""
  property string outputToast:""
- property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 仅下载与缓存"}]
+ property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 支持在线播放"}]
  function outputMode(mode){return mode==="bluetooth"?"sony-bluetooth":mode;}
  property string requestedQuality: ""
  function showToast(text){outputToast=text;outputToastTimer.restart();}
@@ -1422,7 +1422,7 @@ Rectangle {
    return;
   }
   if(first&&!networkConnected){
-   if(s.audioOutput==="sony-bluetooth")notice="蓝牙耳机由 Sony 管理，可播放本地下载";
+   if(s.audioOutput==="sony-bluetooth")notice="蓝牙耳机由 Sony 管理，WiFi 保持连接";
    else if(!s.phone)notice="请在设置中连接 WiFi";
   }
   if(s.active&&!networkConnected){
@@ -2422,7 +2422,7 @@ Rectangle {
     }
    }
    Text {x:18;width:396;font.family:app.uiFont;font.pixelSize:app.detailType;color:secondary;wrapMode:Text.Wrap;lineHeight:1.23
-    text:sessionData.audioOutput==="sony-bluetooth"?"切换后 WiFi 会断开。请在 Sony 设置中连接耳机，然后播放已缓存的歌曲。":"切换输出时保留歌曲进度与暂停状态。"}
+    text:sessionData.audioOutput==="sony-bluetooth"?"切换后 WiFi 会保持连接。请在 Sony 设置中连接耳机，然后在线播放或播放已缓存歌曲。":"切换输出时保留歌曲进度与暂停状态。"}
 
   }
   }

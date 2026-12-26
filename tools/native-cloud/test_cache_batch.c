@@ -196,7 +196,7 @@ static void check_companions(void){
     strcpy(reply,"page\t0\t1\n1\t12000\tExisting\tArtist\n");batch_tick();media_tick();
     assert(media_writing("1",MEDIA_ART));batch_stop();
     assert(!media.pid&&!media.count&&!held&&!strcmp(batch.status,"cancelled"));
-    bluetooth=true;assert(!media_offer("1",MEDIA_PLAY));bluetooth=false;
+    bluetooth=true;assert(media_offer("1",MEDIA_PLAY));bluetooth=false;
     offline=true;assert(media_offer("1",MEDIA_PLAY));media_tick();assert(!media.count&&!media.pid);offline=false;
     assert(media_offer("1",MEDIA_PLAY));media_tick();stall=true;
     clock_ms+=45001;media_tick();assert(!media.pid&&!media.count);stall=false;

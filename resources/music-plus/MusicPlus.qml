@@ -84,7 +84,7 @@ Rectangle {
  function outputName(mode){return mode==="balanced"?"4.4 mm 平衡耳机":mode==="sony-bluetooth"?"Sony 蓝牙耳机":mode==="pan-bluetooth"?"热点 + 蓝牙耳机":"3.5 mm 有线耳机";}
  property string requestedOutput:""
  property string outputToast:""
- property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 仅播放缓存"}].concat(sessionData.panAudioAvailable?[{mode:"pan-bluetooth",name:"热点 + 蓝牙耳机",hint:"实验 · 支持在线播放"}]:[])
+ property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 支持在线播放"}].concat(sessionData.panAudioAvailable?[{mode:"pan-bluetooth",name:"热点 + 蓝牙耳机",hint:"实验 · 支持在线播放"}]:[])
  function outputMode(mode){return mode==="bluetooth"?"sony-bluetooth":mode;}
  property string requestedQuality: ""
  function showToast(text){outputToast=text;outputToastTimer.restart();}
@@ -382,7 +382,7 @@ Rectangle {
   }
   return found;
  }
- function openApp(){if(opening)return;outputMenu=false;volumeSeen=-1;volumeVisible=false;artRequested="";opening=true;request("POST","open",{},function(code){opening=false;if(code===202){visible=true;page="home";pageTitle="音乐+";history=[];notice="";seen=-1;networkReturnPending=false;accountAfterConnect=false;request("GET","status",null,function(code,text){if(code===200){var s=JSON.parse(text);consume(s);if(s.network!=="connected"){if(s.audioOutput==="sony-bluetooth")notice="蓝牙耳机模式 · 请先连接 Sony 耳机，再打开已下载音乐";else if(s.autoConnect)action("connect");else notice="请在设置中连接蓝牙网络";}}});}else{notice="请先暂停 Sony 播放，再打开音乐+";}});}
+ function openApp(){if(opening)return;outputMenu=false;volumeSeen=-1;volumeVisible=false;artRequested="";opening=true;request("POST","open",{},function(code){opening=false;if(code===202){visible=true;page="home";pageTitle="音乐+";history=[];notice="";seen=-1;networkReturnPending=false;accountAfterConnect=false;request("GET","status",null,function(code,text){if(code===200){var s=JSON.parse(text);consume(s);if(s.network!=="connected"){if(s.audioOutput==="sony-bluetooth")notice="蓝牙耳机模式 · 请先连接 Sony 耳机";else if(s.autoConnect)action("connect");else notice="请在设置中连接蓝牙网络";}}});}else{notice="请先暂停 Sony 播放，再打开音乐+";}});}
  function closeApp(){clearCacheConfirm=false;coverMode=false;loginPolling=false;keyboard=false;request("POST","action",{command:"close"},function(){visible=false;});}
  function providerStatus(id){if(id==="apple")return "待配置 · 完整播放未接入";return id==="netease"?(sessionData.sourceStatus||"尚未检测"):"待适配";}
  function supportedTrack(s){return !!s&&(s.source===undefined||s.source==="netease")&&s.playable!==false;}
@@ -703,7 +703,7 @@ Rectangle {
      Text {objectName:"CloudHeadphoneName";width:396;font.family:app.uiFont;font.pixelSize:22;color:primary;wrapMode:Text.Wrap;textFormat:Text.PlainText
       text:sessionData.audioOutput==="sony-bluetooth"?"在 Sony 中连接耳机":sessionData.audioOutput==="pan-bluetooth"?(sessionData.headphoneName||"蓝牙耳机")+" · "+headphoneStatus():"连接对应接口的有线耳机"}
      Text {width:396;font.family:app.uiFont;font.pixelSize:18;color:secondary;wrapMode:Text.Wrap;lineHeight:1.2
-      text:sessionData.audioOutput==="sony-bluetooth"?"热点会断开。请先在 Sony 蓝牙设置中配对，再返回播放已下载音乐。":sessionData.audioOutput==="pan-bluetooth"?"保持手机蓝牙共享开启。首次使用需在这里选择耳机；原厂配对记录不会在此显示。":"需要边联网边用蓝牙耳机？选择实验模式，并在下方搜索耳机。"}
+      text:sessionData.audioOutput==="sony-bluetooth"?"请在 Sony 蓝牙设置中配对；WiFi 可保持连接并在线播放。":sessionData.audioOutput==="pan-bluetooth"?"保持手机蓝牙共享开启。首次使用需在这里选择耳机；原厂配对记录不会在此显示。":"需要边联网边用蓝牙耳机？选择实验模式，并在下方搜索耳机。"}
      Rectangle {width:396;height:56;radius:12;color:"#47444e";visible:sessionData.audioOutput==="sony-bluetooth"
       Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:21;color:accent;text:"返回 Sony 配对耳机"}
       MouseArea {objectName:"CloudSonyPair";anchors.fill:parent;enabled:!pending&&!sessionData.busy;onClicked:closeApp()}
@@ -752,7 +752,7 @@ Rectangle {
     Column {x:18;width:396;spacing:10
      Text {width:396;font.family:app.uiFont;font.pixelSize:18;color:primary;text:"连接前，在手机上"}
      Text {width:396;font.family:app.uiFont;font.pixelSize:17;color:secondary;wrapMode:Text.Wrap;lineHeight:1.25;text:"iPhone：打开个人热点，允许其他人加入。\n安卓：打开蓝牙网络共享。\n首次配对时保持蓝牙设置页亮屏，并确认配对请求。"}
-     Text {width:396;font.family:app.uiFont;font.pixelSize:17;color:secondary;wrapMode:Text.Wrap;visible:sessionData.audioOutput==="sony-bluetooth";text:"Sony 蓝牙耳机模式下，请先在音频输出中切换到可联网的方式。"}
+     Text {width:396;font.family:app.uiFont;font.pixelSize:17;color:secondary;wrapMode:Text.Wrap;visible:sessionData.audioOutput==="sony-bluetooth";text:"Sony 蓝牙耳机模式支持联网播放。"}
     }
    }
   }

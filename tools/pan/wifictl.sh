@@ -154,15 +154,6 @@ wifi_connect_once() {
 }
 
 case "${1:-}" in
- wifi-connect|wifi-scan|wifi-resume)
-    if [ -f "$STATE/sony-audio" ]; then
-        echo "sony_audio_active" >&2
-        status disconnected
-        exit 5
-    fi;;
-esac
-
-case "${1:-}" in
 wifi-scan)
     wifi_power_on || { echo "wifi_power_on_failed"; status failed; exit 1; }
     ensure_wpa || exit 1

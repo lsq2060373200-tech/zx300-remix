@@ -33,6 +33,7 @@ if test -f /data/rockbox-zx300/enabled && test ! -e /contents/ZX300_REMIX_DISABL
     # /contents is vfat mounted noatime, so a last-read TTL cannot be tracked
     # without extra writes on every cover access; a boot purge is exact.
     /system/xbin/busybox find /contents/.astrapod-zx300/cloud \
+        ! -path '/contents/.astrapod-zx300/cloud/offline/*' \
         -type f \( -name '*.jpg' -o -name '*.lrc' -o -name '[0-9]*.json' \
         -o -name '*.tmp.*' -o -name '*.tmp' \) \
         -delete 2>/dev/null || true

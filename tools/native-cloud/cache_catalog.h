@@ -42,6 +42,12 @@ static bool catalog_compact(cJSON *song,const char *id,FILE *out){
     const char *name=nstr(song,"name"),*artist=nstr(song,"artist");
     int duration=nint(song,"duration");
     bool has_art=media_cover(id);
+    if(!has_art){
+        char key[512],audio[560];
+        snprintf(key,sizeof(key),OFFLINE "/%s.mp3",id);
+        int fd=library_resolve(key,audio,sizeof(audio));
+        if(fd>=0){close(fd);has_art=local_cover_install(id,audio);}
+    }
 #ifdef ZX300_RUST_LITE
     /* The validated metadata already owns these strings. Avoid allocating
      * and then serializing a second DOM for every row in the library. */

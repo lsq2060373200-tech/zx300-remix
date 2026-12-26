@@ -57,6 +57,8 @@ static void touch_id(unsigned i){
 static struct {cJSON *queue;int index;uint32_t queue_revision;} native;
 static void native_stop_audio(void){}
 static void native_drop_prefetch(void){}
+static int library_resolve(const char *key,char *resolved,size_t capacity){(void)key;(void)resolved;(void)capacity;return -1;}
+static bool local_cover_install(const char *id,const char *audio){(void)id;(void)audio;return false;}
 #include "cache_catalog.h"
 static unsigned compact_allocations;
 static void *track_compact_alloc(size_t n){compact_allocations++;return malloc(n);}

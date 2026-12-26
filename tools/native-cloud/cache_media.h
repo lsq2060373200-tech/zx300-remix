@@ -27,7 +27,7 @@ static bool media_current(const char *id){
     return song&&!strcmp(id,nstr(song,"id"));
 }
 static bool media_offer(const char *id,unsigned owner){
-    if(!native.active||native.clearing||!native_id(id)||native_bluetooth())return false;
+    if(!native.active||native.clearing||!native_id(id))return false;
     for(unsigned i=0;i<media.count;i++)if(!strcmp(media.queue[i].id,id)){
         media.queue[i].owners|=owner;
         return true;
@@ -109,7 +109,7 @@ static void media_tick(void){
     if(native.jobs[4].pid&&(yield||native.clearing||!native.active))
         native_cancel_timeout(&native.jobs[4].pid,2);
     if(!media.count)return;
-    if(!native.active||native.clearing||native_bluetooth()){
+    if(!native.active||native.clearing){
         media_stop(MEDIA_PLAY|MEDIA_BATCH);return;
     }
     struct media_request *r=media.queue;

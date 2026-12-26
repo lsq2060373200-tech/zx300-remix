@@ -39,6 +39,6 @@ static void native_wake(bool hold){
     uint64_t t=now();
     playback_lease_update(&playback_lock,hold,t);
     bool stream=hold&&(native.waiting||native.player>0)&&
-                (native.stream.pid>0||native.prefetch.pid>0)&&!native_bluetooth();
+                (native.stream.pid>0||native.prefetch.pid>0);
     playback_lease_update(&stream_lock,stream,t);
 }

@@ -61,7 +61,7 @@ static void batch_stop(void){
     native_cancel(&batch.job.pid);batch_finish("cancelled");
 }
 static bool batch_start(const char *list){
-    if(batch.running||native.clearing||native.jobs[0].pid||native_bluetooth()||
+    if(batch.running||native.clearing||native.jobs[0].pid||
        (*list&&!native_id(list)))return false;
     char net[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));
     if(strcmp(net,"connected"))return false;
@@ -71,7 +71,7 @@ static bool batch_start(const char *list){
     batch.running=true;batch.status="reading";return true;
 }
 static bool batch_start_current(void){
-    if(batch.running||native.clearing||native.jobs[0].pid||native_bluetooth())return false;
+    if(batch.running||native.clearing||native.jobs[0].pid)return false;
     cJSON *song=native_song();
     if(!song||!native_id(nstr(song,"id")))return false;
     char net[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));
@@ -173,7 +173,7 @@ static void batch_tick(void){
     bool yield=native.waiting||native.buffering||native.stream.pid||native.prefetch.pid||
                native.download_recovering||native.output_resume;
     if(batch.stage!=CACHE_PUBLISH){
-        if(!native.active||native_bluetooth()||strcmp(native_quality(),batch.quality)){batch_stop();return;}
+        if(!native.active||strcmp(native_quality(),batch.quality)){batch_stop();return;}
         if(yield&&batch.stage==CACHE_AUDIO){
             native_cancel(&batch.job.pid);batch_cleanup();
         }

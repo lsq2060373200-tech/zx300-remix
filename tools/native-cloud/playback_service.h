@@ -413,11 +413,11 @@ static bool native_thumbnail(const char*id){
   int fd=artwork_open(file,NULL,NULL);
   if(fd>=0){close(fd);media_notify(id,MEDIA_ART);return true;}
   if(media_thumbnail_busy())return false;
-  if(native_bluetooth()||media_thumbnail_deferred())return false;
+  if(media_thumbnail_deferred())return false;
  }else{
   if(media_thumbnail_busy())return false;
   if(media_cover(id)){media_notify(id,MEDIA_ART);return true;}
-  if(native_bluetooth()||media_thumbnail_deferred())return false;
+  if(media_thumbnail_deferred())return false;
  }
 #else
  char file[160];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);
@@ -457,9 +457,9 @@ static void native_play(int index){
   snprintf(native.stream_path,sizeof(native.stream_path),"%s",local);
   native.waiting=true;native_stream_progress(local,&native.received,&native.total);
  }else{
- char cached[512];native.offline=(native.offline_only||native_bluetooth()||cache_matches(id,native_quality()))&&cache_ready(id,cached,sizeof(cached));
+ char cached[512];native.offline=(native.offline_only||cache_matches(id,native_quality()))&&cache_ready(id,cached,sizeof(cached));
  if(native.offline){native_drop_prefetch();snprintf(native.stream_path,sizeof(native.stream_path),"%s",cached);native.waiting=true;native_stream_progress(cached,&native.received,&native.total);}
- else if(native.offline_only||native_bluetooth()){native_drop_prefetch();native.waiting=false;}
+ else if(native.offline_only){native_drop_prefetch();native.waiting=false;}
  else if(reuse){
   native.stream=native.prefetch;snprintf(native.stream_path,sizeof(native.stream_path),"%s",native.prefetch_path);
   native.received=native.prefetch_received;native.total=native.prefetch_total;native.waiting=true;
@@ -486,16 +486,16 @@ static void native_play(int index){
  }else{
   native.art_ready=media_cover(id);native.art_revision++;
   if(media_lyrics(id,native.lrc,sizeof(native.lrc)))native.lyric_revision++;
-  if(native.offline||native.offline_only||native_bluetooth()){
+  if(native.offline||native.offline_only){
    native.art_attempts=3;
    if(native.offline&&(!native.art_ready||!*native.lrc))media_offer(id,MEDIA_PLAY);
   }else if(native.waiting)native_companion_begin(id);
  }
 #else
- if(native.offline||native.offline_only||native_bluetooth()){char file[512];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);native.art_ready=access(file,R_OK)==0;native.art_attempts=3;native.art_revision++;snprintf(file,sizeof(file),NCACHE "/%s.lrc",id);native_read(file,native.lrc,sizeof(native.lrc));native.lyric_revision++;}
+ if(native.offline||native.offline_only){char file[512];snprintf(file,sizeof(file),NCACHE "/%s.jpg",id);native.art_ready=access(file,R_OK)==0;native.art_attempts=3;native.art_revision++;snprintf(file,sizeof(file),NCACHE "/%s.lrc",id);native_read(file,native.lrc,sizeof(native.lrc));native.lyric_revision++;}
  else {native_art_start();native_job_start(2,"lyrics","ui-lyrics",id,false);native_lookup_like(id);}
 #endif
- if(!native.waiting){native.stream_failed=true;snprintf(native.message,sizeof(native.message),native_bluetooth()?"蓝牙耳机模式仅播放已缓存音乐；请先切回有线模式缓存歌曲":native.offline_only?"该歌曲缓存不完整，请联网重新播放后再试":"无法连接音源，请重试");}
+ if(!native.waiting){native.stream_failed=true;snprintf(native.message,sizeof(native.message),native.offline_only?"该歌曲缓存不完整，请联网重新播放后再试":"无法连接音源，请重试");}
 #ifdef NETEASE_KEEP_SONGS
  catalog_slide();
 #endif
@@ -775,7 +775,7 @@ static void native_prefetch_tick(void){
    }
   }}return;
  }
- if(stalled||native.offline_only||native_bluetooth()||(*native.prefetch_cached_id&&!strcmp(id,native.prefetch_cached_id)))return;
+ if(stalled||native.offline_only||(*native.prefetch_cached_id&&!strcmp(id,native.prefetch_cached_id)))return;
  if(!native.active||!native.player||native.paused||native.waiting||native.output_resume||native.clearing||!native_id(id))return;
  int duration=nint(native_song(),"duration");
  /* A live producer outside the tail cannot qualify yet. Avoid opening its
@@ -819,12 +819,6 @@ static bool native_select_output(const char *arg){
   if(strcmp(arg,"bluetooth")&&strcmp(arg,"wired")&&strcmp(arg,"balanced"))return false;
   if(native.jobs[0].pid||native.clearing||(native.output_resume&&!native.reconnect_deadline))return false;
   if(!strcmp(native_output(),!strcmp(arg,"bluetooth")?"sony-bluetooth":arg))return true;
-  /* The Sony Bluetooth output is offline-only. Do not destroy a working
-   * stream that has not downloaded enough to survive that radio handoff. */
-  if(!strcmp(arg,"bluetooth")&&native.active&&native_playback_pending()&&!native.offline){
-   unsigned received=0,total=0;
-   if(native_stream_progress(native.stream_path,&received,&total)!=1||received!=total){snprintf(native.message,sizeof(native.message),"请等当前歌曲缓存完成后再切换蓝牙");return true;}
-  }
   native_suspend_output();
   native.art_retry_at=0;
 #ifdef NETEASE_KEEP_SONGS
