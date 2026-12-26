@@ -48,5 +48,3 @@
 ## 开发设备回退
 
 本次开发设备保留 `/system/vendor/rockbox-zx300/before-bt-audio-r1`，包含改动前的 launcher、cloud-player、Sony UI 和两份网络脚本；r2 目录为中间版。先停止本项目播放，校验备份后按原路径原子还原，移除 `/data/rockbox-zx300/network/sony-audio` 模式标记并正常重启。账号、配对密钥和歌曲缓存不需删除。不要将这台设备的备份作为其他用户的安装包。
-
-

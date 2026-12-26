@@ -60,7 +60,7 @@ static int rx_snapshot(const wchar_t *root,const rx_route *rule){
         if(error!=ERROR_NO_MORE_FILES)return 0;
     }
     if(rule->stock){
-        const wchar_t *markers[]={L".astrapod-zx300",L".wiliwili-zx300",L"ZX300-Remix-Backups",
+        const wchar_t *markers[]={L".astrapod-zx300",L"ZX300-Remix-Backups",
             L"ZX300-Remix-Bootstrap-Backup",L"NW_WM_FW.UPG",L"NW_WM_FW.UPG.remix-part"};
         for(unsigned i=0;i<sizeof(markers)/sizeof(*markers);i++)
             if(!join(path,root,markers[i])||!absent(path))return 0;

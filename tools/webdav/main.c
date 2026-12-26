@@ -32,7 +32,7 @@ static int reply(Conn *c,int n){
 /* Real root is /contents (chroot). Enumerate user storage instead of a fixed list. */
 static int equalci(const char *a,const char *b){return !strcasecmp(a,b);}
 static int reserved(const char *component){
- static const char *names[]={"wampy","System Volume Information","$RECYCLE.BIN","lost.dir","zx-mrp-gm","zx300-wiliwili","zx300-cloud","rockbox","zx300-dsee","ZX300-Remix-Backups","NW_WM_FW.UPG","upgrade.log","DevLogo.fil","DevIcon.fil","FOR_MAC","FOR_WINDOWS","Help_Guide","MEDIAGO","CFW","cfunction.ext","instruments.sf2","qmldir",NULL};
+ static const char *names[]={"wampy","System Volume Information","$RECYCLE.BIN","lost.dir","zx-mrp-gm","zx300-cloud","rockbox","zx300-dsee","ZX300-Remix-Backups","NW_WM_FW.UPG","upgrade.log","DevLogo.fil","DevIcon.fil","FOR_MAC","FOR_WINDOWS","Help_Guide","MEDIAGO","CFW","cfunction.ext","instruments.sf2","qmldir",NULL};
  for(int i=0;names[i];i++)if(equalci(component,names[i]))return 1;
  if(!strncasecmp(component,"zx300_",6)||!strncasecmp(component,"zx300-",6)&&strcasestr(component,"disable"))return 1;
  const char *ext=strrchr(component,'.');

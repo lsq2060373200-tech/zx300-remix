@@ -61,7 +61,6 @@ with zipfile.ZipFile(w/'build/downloads/astrapod-beta-0.4.1.zip') as z:
 for n,data in fonts.items():add('contents/.astrapod-zx300/fonts-r14/'+n,data)
 add('contents/.astrapod-zx300/fonts-r14/OPEN-FONT-SUBSTITUTIONS.txt',b'Legacy Helvetica filenames contain open Noto Sans replacements, not Apple fonts. See LICENSE-Noto.txt. Some theme metrics differ.\n')
 for f in (R/'LICENSES').iterdir():
- if f.name.startswith(('BTstack','wiliwili')):continue
  if f.is_file():copy(B+'licenses/'+f.name,f)
 for tree,prefix in [(w/'build/pan-r22/curl-8.23.0','curl'),(w/'build/pan-r22/mbedtls-3.6.8','MbedTLS'),(w/'build/pan-r22/cjson-1.7.19','cJSON')]:
  for f in tree.iterdir():

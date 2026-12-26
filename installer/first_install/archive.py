@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, io, json, tarfile, urllib.request, zipfile, os
 from .layout import allowed,REQUIRED
 MAX_SIZE=1024*1024*1024
-# Local build: the wiliwili application and its isolated runtime are omitted.
+# WiliWili and its isolated runtime are not part of this build.
 RUNTIME_REQUIRED=[]
 
 def sha(data):return hashlib.sha256(data).hexdigest()
