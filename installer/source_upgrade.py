@@ -22,7 +22,7 @@ from portable_commit import installed_source
 from portable_package import write_new
 from portable_host import last_install, ledger
 from portable_upgrade import verify_previous
-from source_verify import PATHS, PAN_PATHS, PAN_CLIENTS, row_paths
+from source_verify import PATHS, row_paths
 import source_verify
 import source_engine
 
@@ -202,18 +202,7 @@ def identity(previous, ident, rollback=False, history=None, sources=()):
 
 
 def plan_paths(meta):
-    # Unversioned plans predate the opt-in radio update. Never infer this
-    # choice from extra build files, missing files or row counts.
-    if 'layout' not in meta:
-        return PATHS
-    need(meta['layout']=='pan-v1' and meta.get('sources'),
-         'PAN requires a verified source predecessor')
-    return PAN_PATHS
-
-
-def check_pan_idle(d):
-    need(d.shell('(\n'+source_engine.PAN_IDLE+'\n) && echo idle || echo busy')=='idle',
-         'Disconnect the PAN hotspot, stop scans and exit the music app before updating both clients')
+    return PATHS
 
 
 def payload(previous, meta, inputs):
@@ -225,18 +214,12 @@ def payload(previous, meta, inputs):
             continue
         need(data[:6] == b'\x7fELF\x01\x01' and data[18:20] == b'\x28\x00'
              and int.from_bytes(data[36:40], 'little') & 0x400, 'Require ARM hard-float binaries')
-        if path in PAN_CLIENTS:
-            need(b'ZX300_PAN_KEYS' in data and (b'ZX300_A2DP_PEER' in data)==(path==PAN_CLIENTS[1]),
-                 'Expected the matching PAN and PAN + audio clients')
     need(b'RUST_LITE_PRESSURE' in inputs[3])
     need(b'ZX300NativeCloud.qml' in inputs[2] and b'visibleArtRows' in inputs[2])
     sources = meta.get('sources',[])
     verifier = source_verify.generate(ident, commit, previous, targets, meta['boot'], challenge, sources)
     artifacts = dict(zip(targets, [*inputs, verifier]))
     before = predecessor_files(previous,meta)
-    if targets == PAN_PATHS:
-        need(all(before[path]['mode']==0o755 and before[path]['size']>0 for path in PAN_CLIENTS),
-             'Expected two installed executable PAN clients')
     inventory = dict(before)
     for path, data in artifacts.items():
         inventory[path] = dict(inventory[path], sha256=sha(data), size=len(data))
@@ -314,14 +297,12 @@ def source_folders(d,meta):
     need(set(folders.splitlines())==expected, 'Preserve unknown source transactions')
 
 
-def prepare(d, work, build, commit, retained=None, verified=None, *, with_pan=False):
-    need(not with_pan or (verified is not None and retained is None),
-         '--with-pan requires --after-verified')
+def prepare(d, work, build, commit, retained=None, verified=None):
     need(not work.exists() and not work.is_symlink(), 'Do not overwrite a source transaction')
     need(ROOT not in work.parents, 'Keep device archives outside the repository')
     need(token(commit,40) == source_head())
     previous = original(d)
-    targets = PAN_PATHS if with_pan else PATHS
+    targets = PATHS
     inputs = [readfile(build/Path(n).name) for n in targets[:-2]]
     proof = json.loads(readfile(build/'build.json'))
     need(proof['source_commit'] == commit)
@@ -339,9 +320,6 @@ def prepare(d, work, build, commit, retained=None, verified=None, *, with_pan=Fa
             meta['retained']=rollback
     if retained is not None:
         meta['retained']=previous_rollback(d,retained)
-    if with_pan:
-        meta['layout']='pan-v1'
-        check_pan_idle(d)
     source_folders(d,meta)
     facts=admit_before(d,previous,meta)
     meta['boot']=facts['boot']
@@ -454,8 +432,6 @@ def resume_staged(d,work):
 def migrate(d, work, rollback):
     prev, meta = load_plan(d,work)
     targets = plan_paths(meta)
-    if targets == PAN_PATHS:
-        check_pan_idle(d)
     ident = meta['id']
     stage, state, tx = paths(ident)
     pending = meta['pending']
@@ -573,17 +549,14 @@ def main():
     parent=ap.add_mutually_exclusive_group()
     parent.add_argument('--after-rollback',type=Path)
     parent.add_argument('--after-verified',type=Path)
-    ap.add_argument('--with-pan',action='store_true',help='Also replace the two PAN clients on a verified source installation')
     ap.add_argument('--skip-system-backup',action='store_true')
     args=ap.parse_args()
-    if args.with_pan and (args.action!='prepare' or not args.after_verified):
-        ap.error('--with-pan is only valid for prepare with --after-verified')
     d=unique(args.adb.absolute())
     work=args.work.resolve()
     if args.action=='prepare':
         need(args.build and args.commit and args.skip_system_backup,'Explicit backup policy required')
         prepare(d,work,args.build.resolve(),args.commit,args.after_rollback,
-                args.after_verified.resolve() if args.after_verified else None,with_pan=args.with_pan)
+                args.after_verified.resolve() if args.after_verified else None)
     elif args.action=='resume-staged':
         resume_staged(d,work)
     elif args.action in ('apply','rollback'):

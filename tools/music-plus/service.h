@@ -4,7 +4,6 @@
  */
 #include "cJSON.h"
 #include "qrcodegen.h"
-#include "../native-cloud/headphone_name.h"
 #ifndef NROOT
 #define NROOT "/tmp/zx300-music-plus"
 #endif
@@ -16,16 +15,7 @@
 static void native_lookup_like(const char *id){native.liked=plus_liked(id);}
 static cJSON*native_state(void){
  cJSON*j=cJSON_CreateObject();char net[64],phone[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));native_line("/data/rockbox-zx300/network/phone",phone,sizeof(phone));
- struct stat off;bool request_off=stat("/tmp/zx300-pan-r22/sony-off-request",&off)==0&&time(NULL)>=off.st_mtime&&time(NULL)-off.st_mtime<15;
- cJSON_AddBoolToObject(j,"sonyPowerOffRequested",request_off);
- cJSON_AddStringToObject(j,"audioOutput",native_output());cJSON_AddBoolToObject(j,"panOwned",native_pan_owned());
- cJSON_AddBoolToObject(j,"panAudioAvailable",access(BASE "/network/client-audio",X_OK)==0);
- char audio_status[80];native_line("/tmp/zx300-pan-r22/audio-status",audio_status,sizeof(audio_status));audio_status[strcspn(audio_status," ")]=0;
- cJSON_AddStringToObject(j,"panAudioStatus",native_pan_audio()&&native_pan_owned()?audio_status:"");
- char headphone[256];headphone_name("/data/rockbox-zx300/network/headphone","/data/rockbox-zx300/network/headphone-info","/tmp/zx300-pan-r22/scan.log",headphone,sizeof(headphone));
- cJSON_AddStringToObject(j,"headphoneName",headphone);
- char phone_name[256];headphone_name("/data/rockbox-zx300/network/phone","/data/rockbox-zx300/network/phone-info","/tmp/zx300-pan-r22/scan.log",phone_name,sizeof(phone_name));
- cJSON_AddStringToObject(j,"phoneName",phone_name);
+ cJSON_AddStringToObject(j,"audioOutput",native_output());
  cJSON_AddBoolToObject(j,"sourceEnabled",plus_enabled());
  cJSON_AddStringToObject(j,"sourceStatus","尚未检测");
  cJSON_AddStringToObject(j,"quality",native_quality());cJSON*q=native_source_info(native.stream_path,nstr(native_song(),"id"));if(q)cJSON_AddItemToObject(j,"sourceQuality",q);
@@ -33,7 +23,7 @@ static cJSON*native_state(void){
  cJSON_AddBoolToObject(j,"active",native.active);cJSON_AddBoolToObject(j,"hold",native.hold);cJSON_AddBoolToObject(j,"busy",native.jobs[0].pid!=0||native.output_resume);cJSON_AddBoolToObject(j,"outputSwitching",native.output_resume);cJSON_AddBoolToObject(j,"audioReconnecting",native.output_resume&&native.reconnect_deadline!=0);
  cJSON_AddBoolToObject(j,"downloadRecovering",native.download_recovering);cJSON_AddNumberToObject(j,"downloadAttempt",native.download_attempt);
  cJSON_AddBoolToObject(j,"thumbnailBusy",native.jobs[4].pid!=0);cJSON_AddStringToObject(j,"thumbnailId",native.thumb_id);cJSON_AddNumberToObject(j,"thumbnailRevision",native.thumb_revision);
- cJSON_AddBoolToObject(j,"autoConnect",!native_bluetooth()&&access("/data/rockbox-zx300/network/autoconnect",F_OK)==0);cJSON_AddStringToObject(j,"network",net);cJSON_AddStringToObject(j,"phone",phone);cJSON_AddStringToObject(j,"message",native.message);
+ cJSON_AddStringToObject(j,"network",net);cJSON_AddStringToObject(j,"phone",phone);cJSON_AddStringToObject(j,"message",native.message);
  cJSON_AddNumberToObject(j,"revision",native.revision);cJSON_AddStringToObject(j,"kind",native.kind);cJSON_AddStringToObject(j,"result",native.result);
  cJSON_AddNumberToObject(j,"qrSize",native.qr_size);cJSON_AddStringToObject(j,"qrBits",native.qr_size?native.qr_bits:"");
  cJSON_AddNumberToObject(j,"volumeRevision",native.volume_revision);
@@ -113,7 +103,7 @@ static bool native_action(cJSON*j){
  struct {const char*cmd,*verb;bool network;} verbs[]={
  {"search","ui-search",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"playlist","ui-playlist",false},
  {"login","ui-login",false},{"login-poll","ui-login-poll",false},{"verify","ui-verify",false},{"logout","ui-logout",false},{"like","ui-like",false},{"unlike","ui-unlike",false},
- {"scan","scan",true},{"scan-headphones","scan",true},{"select-headphone","select-headphone",true},{"select-phone","select",true},{"connect","connect",true},{"disconnect","disconnect",true}};
+ };
  for(unsigned i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)if(!strcmp(cmd,verbs[i].cmd))return native_job_start(0,cmd,verbs[i].verb,arg,verbs[i].network);
  return false;
 }

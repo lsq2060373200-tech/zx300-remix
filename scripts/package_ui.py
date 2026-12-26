@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package authored UI only; requires prepared wiliwili source for patched XML."""
+"""Package authored UI only."""
 from pathlib import Path
 import sys, subprocess, json, hashlib, zipfile
 ROOT=Path(__file__).resolve().parents[1]
@@ -9,8 +9,6 @@ out=ROOT/'dist';out.mkdir(exist_ok=True)
 js=out/'sony-cloud-body.js'
 subprocess.run([sys.executable,str(ROOT/'tools/build_sony_cloud_script.py'),'--output',str(js)],check=True)
 files={'sony-cloud-body.js':js}
-for n,target in TARGETS.items():
- if n!='sony-cloud-body.js':files[n]=ROOT/'sources/wiliwili/resources/xml'/target.split('/resources/xml/')[1]
 commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
 manifest={'source_commit':commit,'schema':1,'kind':'existing-r15-ui-update','version':'0.1.0-preview.1','files':{}}
 payload={n:p.read_bytes() for n,p in files.items()}

@@ -19,11 +19,7 @@ static void native_suspend_output(void){
  native_wake(decoder_power_pending()?decoder_power_hold():(native.output_resume&&!native.paused));
 }
 static bool native_output_ready(void){
- if(native_bluetooth())return !native_pan_owned();
- if(native_pan_audio()){
-  char state[80];native_line("/tmp/zx300-pan-r22/audio-status",state,sizeof(state));state[strcspn(state," ")]=0;
-  return native_pan_owned()&&(!strcmp(state,"ready")||!strcmp(state,"streaming"));
- }
+ if(native_bluetooth())return true;
  return true;
 }
 static void native_resume_output(void){
@@ -44,7 +40,7 @@ static void native_resume_output(void){
  native.output_resume=false;native.waiting=true;native.message[0]=0;
 }
 static void native_reconnect_audio(void){
- if(!native.active||!native_wireless_audio()||!native.transport_lost)return;
+ if(!native.active||!native_bluetooth()||!native.transport_lost)return;
  uint64_t t=now();if(!native.reconnect_deadline){native.reconnect_deadline=t+60000;native.reconnect_attempt=0;}
  native.transport_lost=false;native.ended=false;native.waiting=false;native.start_seek=native.elapsed;
  if(t>=native.reconnect_deadline){native.output_resume=false;native.paused=true;snprintf(native.message,sizeof(native.message),"蓝牙重连超时，进度已保留，请重新连接耳机");return;}

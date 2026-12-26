@@ -4,27 +4,19 @@ from pathlib import Path,PurePosixPath
 import argparse,io,json,hashlib,subprocess,sys,tarfile,zipfile,re
 R=Path(__file__).resolve().parents[1];sys.path.insert(0,str(R/'installer'))
 from first_install.archive import inspect,sha
-p=argparse.ArgumentParser();p.add_argument('--build-workspace',type=Path,required=True);p.add_argument('--native',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--pan-client',type=Path,required=True);p.add_argument('--pan-audio',type=Path,required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--build-workspace',type=Path,required=True);p.add_argument('--native',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
 w=a.build_workspace.resolve();files={};B='system/vendor/rockbox-zx300/'
 def add(n,data,mode=0o644):
  if n in files:raise ValueError('Duplicate '+n)
  files[n]=(data,mode)
 def copy(n,path,mode=0o644):add(n,Path(path).read_bytes(),mode)
-for name in ['launcher','supervisor','wiliwili-controller']:
+for name in ['launcher','supervisor']:
  copy(B+name,a.native/name,0o755)
 for name,source in {'run.sh':'zx300_run.sh','remix-boot.sh':'remix_boot.sh','sony-handoff.sh':'zx300_sony_handoff.sh','sony-cloud-entry.sh':'zx300_sony_cloud_entry.sh','autostart.sh':'zx300_autostart.sh'}.items():copy(B+name,R/'tools'/source,0o755)
-for dest,source in {'cloud-player':'cloud-player','state':'state','btmw-handoff':'btmw-handoff'}.items():copy(B+'network/'+dest,a.native/source,0o755)
-copy(B+'network/client',a.pan_client,0o755)
-copy(B+'network/client-audio',a.pan_audio,0o755)
+copy(B+'network/cloud-player',a.native/'cloud-player',0o755)
+copy(B+'network/ca.pem',R/'tools/pan/ca.pem',0o644)
 copy(B+'network/cloud-music',a.native/'cloud-music',0o755)
-copy(B+'wiliwili-network-probe',a.native/'wiliwili-network-probe',0o755)
-for dest,source in {'networkctl.sh':'networkctl.sh','service.sh':'network_service.sh','restore.sh':'network_restore.sh','watchdog.sh':'network_watchdog.sh','worker.sh':'worker.sh','dhcp-hook.sh':'dhcp_hook.sh','stream_power.sh':'stream_power.sh'}.items():copy(B+'network/'+dest,R/'tools/pan'/source,0o755)
-for target in [B+'network/ca.pem','contents/.wiliwili-zx300/ca.pem']:copy(target,w/'build/wiliwili-zx300/runtime/ca.pem')
-copy('contents/.wiliwili-zx300/alsa.conf',R/'tools/wiliwili-zx300/alsa.conf')
-copy('contents/.wiliwili-zx300/wiliwili',w/'build/wiliwili-zx300/r15/wiliwili',0o755)
-# Only immutable resources. No player config, history, downloads or diagnostics.
-for f in sorted((R/'sources/wiliwili/resources').rglob('*')):
- if f.is_file():copy('contents/.wiliwili-zx300/resources/'+f.relative_to(R/'sources/wiliwili/resources').as_posix(),f)
+for dest,source in {'networkctl.sh':'networkctl.sh','worker.sh':'worker.sh','dhcp-hook.sh':'dhcp_hook.sh','stream_power.sh':'stream_power.sh'}.items():copy(B+'network/'+dest,R/'tools/pan'/source,0o755)
 for name in ['ZX300NativeUI','libzx300_display_r7.so','libzx300_pacing.so']:
  copy('system/vendor/sony/'+('bin/' if name=='ZX300NativeUI' else 'lib/')+name,a.native/name,0o755)
 copy(B+'libremix_qml_probe.so',R/'resources/remix-qml-probe/libremix_qml_probe.so')
@@ -69,13 +61,11 @@ with zipfile.ZipFile(w/'build/downloads/astrapod-beta-0.4.1.zip') as z:
 for n,data in fonts.items():add('contents/.astrapod-zx300/fonts-r14/'+n,data)
 add('contents/.astrapod-zx300/fonts-r14/OPEN-FONT-SUBSTITUTIONS.txt',b'Legacy Helvetica filenames contain open Noto Sans replacements, not Apple fonts. See LICENSE-Noto.txt. Some theme metrics differ.\n')
 for f in (R/'LICENSES').iterdir():
+ if f.name.startswith(('BTstack','wiliwili')):continue
  if f.is_file():copy(B+'licenses/'+f.name,f)
-for tree,prefix in [(w/'build/pan-r22/btstack','BTstack'),(w/'build/pan-r22/curl-8.23.0','curl'),(w/'build/pan-r22/mbedtls-3.6.8','MbedTLS'),(w/'build/pan-r22/cjson-1.7.19','cJSON')]:
+for tree,prefix in [(w/'build/pan-r22/curl-8.23.0','curl'),(w/'build/pan-r22/mbedtls-3.6.8','MbedTLS'),(w/'build/pan-r22/cjson-1.7.19','cJSON')]:
  for f in tree.iterdir():
   if f.is_file() and f.name.startswith(('LICENSE','COPYING','NOTICE')):copy(B+'licenses/'+prefix+'-'+f.name,f)
-# Dependency copyright files from the validated runtime, excluding any state.
-for f in (w/'build/wiliwili-zx300/runtime/licenses').iterdir():
- if f.is_file() and not f.name.endswith('.copyright'):copy('contents/.wiliwili-zx300/licenses/'+re.sub(r'[^A-Za-z0-9._+-]','_',f.name),f)
 m={'schema':2,'kind':'first-install-core','version':'0.4.0','source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=R,text=True).strip(),'runtime':json.loads((R/'installer/first_install/runtime.lock.json').read_text()),'files':{}}
 a.out.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(a.out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

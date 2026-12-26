@@ -4,7 +4,6 @@
  */
 #include "cJSON.h"
 #include "qrcodegen.h"
-#include "headphone_name.h"
 #include "../pan/network_time.h"
 #include <strings.h>
 #ifndef NPHONE
@@ -28,7 +27,6 @@
 #define NETEASE_KEEP_SONGS 1
 #include "account_session.h"
 static struct account_session cloud_login;
-static bool restore_blocked;
 static void native_open_account(void){
  /* Once per open, never on the polling or audio paths. Do not promote the
   * saved hint to a verified account or clear an earlier server rejection. */
@@ -48,17 +46,6 @@ static bool local_cover_install(const char*,const char*);
 #include "cache_delete.h"
 #include "local_music.h"
 static void native_lookup_like(const char *id){native_job_start(3,"liked","ui-liked",id,false);}
-static bool native_can_forget_phone(const char *phone){
- /* A paused local decoder can remain open. No active network producer,
-  * output handoff or pending pause may race the controller shutdown. */
- if(!native.active||native.hold||native.clearing||native.jobs[0].pid||
-    batch.running||batch.job.pid||media.pid||native.stream.pid||native.prefetch.pid||
-    native.waiting||native.buffering||native.output_resume||native.download_recovering||
-    native.transport_lost||native_should_wake())return false;
- if(strlen(phone)!=17)return false;
- char peer[18];memcpy(peer,phone,sizeof(peer));
- return headphone_address(peer)&&strcmp(peer,"00:00:00:00:00:00")&&strcmp(peer,"FF:FF:FF:FF:FF:FF");
-}
 static bool native_wifi_write(const char *path,const char *data,size_t len){
  char tmp[512];if(strlen(path)+8>sizeof(tmp))return false;
  snprintf(tmp,sizeof(tmp),"%s.new",path);
@@ -115,18 +102,6 @@ static void native_wifi_display_name(const char *peer,char *out,size_t cap){
   if(!strcmp(first,peer))snprintf(out,cap,"%s",second);
  }
  fclose(f);
-}
-static bool native_confirm_phone(const cJSON *j,const char *arg){
- if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"confirm"))||!native_can_forget_phone(arg))return false;
-#ifndef ZX300_NO_WILIWILI
- if(!access("/tmp/zx300-wiliwili/active",F_OK))return false;
-#endif
- if(!access("/tmp/zx300-launch-session",F_OK)||
-    !access("/tmp/zx300-sony-dispatch.lock",F_OK)||(!native.player&&!audio_idle()))return false;
- /* Bind confirmation to the selected peer. The controller checks again
-  * under its lock before removing the selection. */
- char selected[64];native_line(NPHONE,selected,sizeof(selected));
- return !strcasecmp(selected,arg);
 }
 /* The launcher owns the strings and queue until this response is printed
  * and deleted, before another command or tick can mutate playback state. */
@@ -197,22 +172,12 @@ static bool native_lyric_size_store(int value){
 }
 static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor){
  cJSON*j=cJSON_CreateObject();char net[64],phone[64];native_line("/tmp/zx300-pan-r22/status",net,sizeof(net));native_line(NPHONE,phone,sizeof(phone));
- cJSON_AddBoolToObject(j,"canForgetPhone",native_can_forget_phone(phone));
- struct stat off;bool request_off=stat("/tmp/zx300-pan-r22/sony-off-request",&off)==0&&time(NULL)>=off.st_mtime&&time(NULL)-off.st_mtime<15;
- cJSON_AddBoolToObject(j,"sonyPowerOffRequested",request_off);
  cJSON_AddBoolToObject(j,"clockNeedsSync",!network_clock_ready(time(NULL)));
  cJSON_AddBoolToObject(j,"savedAccount",cloud_login.saved);
  cJSON_AddBoolToObject(j,"accountExpired",cloud_login.expired);
- cJSON_AddBoolToObject(j,"restoreBlocked",restore_blocked&&!strcmp(native.kind,"restore-network"));
- cJSON_AddStringToObject(j,"audioOutput",native_output());cJSON_AddBoolToObject(j,"panOwned",native_pan_owned());
- cJSON_AddBoolToObject(j,"panAudioAvailable",access(BASE "/network/client-audio",X_OK)==0);
- char audio_status[80];native_line("/tmp/zx300-pan-r22/audio-status",audio_status,sizeof(audio_status));audio_status[strcspn(audio_status," ")]=0;
- cJSON_AddStringToObject(j,"panAudioStatus",native_pan_audio()&&native_pan_owned()?audio_status:"");
- char headphone[256];headphone_name("/data/rockbox-zx300/network/headphone","/data/rockbox-zx300/network/headphone-info","/tmp/zx300-pan-r22/scan.log",headphone,sizeof(headphone));
- cJSON_AddStringToObject(j,"headphoneName",headphone);
+ cJSON_AddStringToObject(j,"audioOutput",native_output());
  char phone_name[256];
- if(native_can_forget_phone(phone))headphone_name(NPHONE,"/data/rockbox-zx300/network/phone-info","/tmp/zx300-pan-r22/scan.log",phone_name,sizeof(phone_name));
- else native_wifi_display_name(phone,phone_name,sizeof(phone_name));
+ native_wifi_display_name(phone,phone_name,sizeof(phone_name));
  cJSON_AddStringToObject(j,"phoneName",phone_name);
  cJSON_AddStringToObject(j,"quality",native_quality());native_status_quality(j,queue_cursor!=NULL);
  cJSON_AddStringToObject(j,"downloadFolder",library_download_current());
@@ -231,7 +196,7 @@ static cJSON*native_status(bool result,bool lyrics,const uint32_t *queue_cursor)
  cJSON_AddBoolToObject(j,"active",native.active);cJSON_AddBoolToObject(j,"hold",native.hold);cJSON_AddBoolToObject(j,"busy",native.jobs[0].pid!=0||native.output_resume);cJSON_AddBoolToObject(j,"outputSwitching",native.output_resume);cJSON_AddBoolToObject(j,"audioReconnecting",native.output_resume&&native.reconnect_deadline!=0);
  cJSON_AddBoolToObject(j,"downloadRecovering",native.download_recovering);cJSON_AddNumberToObject(j,"downloadAttempt",native.download_attempt);
  cJSON_AddBoolToObject(j,"thumbnailBusy",batch.running||media_thumbnail_busy()||media_thumbnail_deferred());cJSON_AddStringToObject(j,"thumbnailId",native.thumb_id);cJSON_AddNumberToObject(j,"thumbnailRevision",native.thumb_revision);
- cJSON_AddBoolToObject(j,"autoConnect",!native_bluetooth()&&access("/data/rockbox-zx300/network/autoconnect",F_OK)==0);cJSON_AddStringToObject(j,"network",net);cJSON_AddStringToObject(j,"phone",phone);cJSON_AddStringToObject(j,"message",native.message);
+ cJSON_AddStringToObject(j,"network",net);cJSON_AddStringToObject(j,"phone",phone);cJSON_AddStringToObject(j,"message",native.message);
  cJSON_AddNumberToObject(j,"revision",native.revision);cJSON_AddStringToObject(j,"kind",native.kind);
  cJSON_AddNumberToObject(j,"statusDelta",1);
  if((result&&!native_status_text(j,"result",native.result))||
@@ -353,10 +318,9 @@ static bool native_sony_db_update(void){
 static bool native_action(cJSON*j){
  const char*cmd=nstr(j,"command"),*arg=nstr(j,"arg");if(strlen(arg)>256)return false;
  if(!strcmp(cmd,"close")){native_close();return true;}
- if(native_forgetting_phone()&&strcmp(cmd,"volume"))return false;
- if(!strcmp(cmd,"batch-hide")){if(batch.running)return false;batch.status=NULL;return true;}
+  if(!strcmp(cmd,"batch-hide")){if(batch.running)return false;batch.status=NULL;return true;}
  if(!strcmp(cmd,"batch-stop")){batch_stop();return true;}
- if(batch.running&&(!strcmp(cmd,"logout")||!strcmp(cmd,"quality")||!strcmp(cmd,"disconnect")||!strcmp(cmd,"audio-output")))return false;
+ if(batch.running&&(!strcmp(cmd,"logout")||!strcmp(cmd,"quality")||!strcmp(cmd,"audio-output")))return false;
  if(!strcmp(cmd,"audio-output"))return native_select_output(arg);
  if(!strcmp(cmd,"sony-db-update")){
   if(batch.running||native.clearing||native.jobs[0].pid)return false;
@@ -401,8 +365,6 @@ static bool native_action(cJSON*j){
   if(!end||*end)return false;
   return native_lyric_size_store((int)n);
  }
- if(!strcmp(cmd,"forget-phone"))
-  return native_confirm_phone(j,arg)&&native_job_start(0,cmd,"forget-phone",arg,true);
  if(native.output_resume&&strcmp(cmd,"toggle")&&strcmp(cmd,"volume")&&strcmp(cmd,"seek"))return false;
  if(!strcmp(cmd,"cache-batch"))return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&batch_start(arg);
  if(!strcmp(cmd,"cache-current"))return cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm"))&&batch_start_current();
@@ -415,10 +377,6 @@ static bool native_action(cJSON*j){
  if(!strcmp(cmd,"cached")){char*end;unsigned long offset=strtoul(*arg?arg:"0",&end,10);if(*end||offset>1000000)return false;return native_cache_job(false,offset,NULL);}
  if(!strcmp(cmd,"clear-cache")){if(!cJSON_IsTrue(cJSON_GetObjectItem(j,"confirm")))return false;return native_cache_job(true,0,NULL);}
  if(native.clearing)return false;
- if(!strcmp(cmd,"restore-network")){
-  if(native_bluetooth()||native_pan_owned()||native.output_resume||batch.running)return false;
-  return native_job_start(0,cmd,"restore","",true);
- }
  if(!strcmp(cmd,"thumbnail"))return !batch.running&&native_thumbnail(arg);
  if(!strcmp(cmd,"cancel")){if(!strcmp(native.jobs[0].kind,"audio-output")||!strcmp(native.jobs[0].kind,"delete-cache"))return false;native_cancel(&native.jobs[0].pid);return true;}
  if(!strcmp(cmd,"art")){
@@ -484,8 +442,7 @@ static bool native_action(cJSON*j){
  }
  struct {const char*cmd,*verb;bool network;} verbs[]={
  {"search","ui-search",false},{"album-search","ui-search-albums",false},{"account","ui-account",false},{"favorites","ui-favorites",false},{"playlists","ui-playlists",false},{"albums","ui-albums",false},{"album","ui-album",false},{"playlist","ui-playlist",false},
- {"login","ui-login",false},{"login-poll","ui-login-poll",false},{"verify","ui-verify",false},{"logout","ui-logout",false},{"like","ui-like",false},{"unlike","ui-unlike",false},
- {"scan","scan",true},{"scan-headphones","scan",true},{"select-headphone","select-headphone",true},{"select-phone","select",true},{"connect","connect",true},{"disconnect","disconnect",true}};
+ {"login","ui-login",false},{"login-poll","ui-login-poll",false},{"verify","ui-verify",false},{"logout","ui-logout",false},{"like","ui-like",false},{"unlike","ui-unlike",false}};
  for(unsigned i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)if(!strcmp(cmd,verbs[i].cmd))return native_job_start(0,cmd,verbs[i].verb,arg,verbs[i].network);
  return false;
 }

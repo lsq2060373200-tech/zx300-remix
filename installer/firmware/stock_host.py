@@ -146,7 +146,7 @@ class Operations:
         check_history(root, self.p.get('retained_history', {}))
         require({p.name for p in root.glob('ZX300-FIRST-*')} <= {'ZX300-FIRST-'+self.p['id']},
                 'Another first-install transaction exists; preserve and reconcile it')
-        for name in ('.wiliwili-zx300', '.astrapod-zx300', 'ZX300-Remix-Backups', 'ZX300-Remix-Bootstrap-Backup'):
+        for name in ('.astrapod-zx300', 'ZX300-Remix-Backups', 'ZX300-Remix-Bootstrap-Backup'):
             require(not (root / name).exists(), 'Existing installation must be archived by the verified stock-restoration transaction: ' + name)
         return root
 

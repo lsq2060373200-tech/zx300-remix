@@ -1,6 +1,6 @@
 # ZX300 Remix（Walkman One 当前配置 fork）
 
-这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐和网络连接（WiFi / 蓝牙 PAN）。**本 fork 不是上游官方发行版，也不是一键原厂机首装包。**
+这是 `kai-wu-cortex/zx300-remix` 的 fork，记录并分享一台 NW-ZX300A 的当前源码和功能；基础是上游的 Sony 原生界面、网易云音乐和 WiFi 网络连接。**本 fork 不是上游官方发行版，也不是一键原厂机首装包。**
 
 > 最近状态（2026-12-25）：`0.4.0` core 补档已发布；无 Wampy 安装路径已提交为 [Issue #1](https://github.com/lsq2060373200-tech/zx300-remix-based-on-WalkmanOne/issues/1)，目前是提案，尚未实现。当前 B 路线 overlay 更新不需要 Wampy；源码首装仍经 Wampy 临时开启 ADB，原厂未 root 设备的完整无 Wampy 首装仍需单独的 root/boot 方案。参考机已合入离开列表页取消未完成加载、休眠后 WiFi 数据路径自愈和 probe PowerSave 状态补报，以及本地下载/播放队列封面和列表底部的上一页/可修改页码/下一页分页；歌曲/专辑搜索也支持分页；索尼主页第二页下方新增“文件共享”入口，支持 WebDAV 共享，入口内可扫描附近 WiFi 并输入密码连接。当前参考机还合入 8×8 GPU 封面纹理、在线播放封面 240–360px、本地播放 720px、主界面底栏随封面联动、歌词页无接缝和内存优化；每次开机自动清理网易云封面、歌词、数字歌曲元数据和孤儿 `.tmp.*` 临时图缓存。
 
@@ -20,7 +20,7 @@
 
 ## 当前配置与安装范围
 
-参考设备是 **NW-ZX300A + Walkman One 01.10（模型 ID `0x21000008`）+ root ADB + 已有 ZX300 Remix 基线**。当前参考配置不构建 wiliwili，QML 与 launcher 按 no-wili 构建，launcher 为 C-only（仓库仍保留可选 wiliwili 源码）。参考机运行时使用 Remix 自己的 init 启动，最终系统不运行 Wampy；`libqeglfs.so` 使用库存库，QML 注入使用 Remix 自有 probe；网易云播放通过 `libzx300_player_bridge.so` 复用库存 PlayerService/SoundService，音效由库存 `EffectCtrlDmp` 控制，运行时为 VPT-free；WiFi 使用单独的 Cinder NW-A50 模块。Wampy 在源码首装阶段仍用于开启 root ADB，`finalize` 后不再参与运行时。
+参考设备是 **NW-ZX300A + Walkman One 01.10（模型 ID `0x21000008`）+ root ADB + 已有 ZX300 Remix 基线**。当前参考配置不构建 WiliWili；QML 与 launcher 为 C-only 构建，WiliWili 与蓝牙 PAN 已移除。参考机运行时使用 Remix 自己的 init 启动，最终系统不运行 Wampy；`libqeglfs.so` 使用库存库，QML 注入使用 Remix 自有 probe；网易云播放通过 `libzx300_player_bridge.so` 复用库存 PlayerService/SoundService，音效由库存 `EffectCtrlDmp` 控制，运行时为 VPT-free；WiFi 使用单独的 Cinder NW-A50 模块。Wampy 在源码首装阶段仍用于开启 root ADB，`finalize` 后不再参与运行时。
 
 本 fork **已真机验证**的是当前 B 路线参考机及其匹配现有基线上的 overlay 更新。源码首装链（Wampy 引导开启 ADB → `first_install` → `verify` → `finalize`）已实现，但整链尚未完成真机验收；源码核心包目前还没有把 bridge 协议 helper、bridge 库、`hgrm-bridge-launch.sh`、WiFi 控制/启动脚本和 Cinder WiFi 模块纳入单次首装事务，需在基础层完成后按 [当前配置安装资料](docs/CURRENT_INSTALL.md) 补齐。原厂机、全新首装、其他机型/固件仍需人工确认，不能当作已验证的一键首装。
 
@@ -50,8 +50,8 @@
 | 文件 WebDAV | 索尼主页第二页下方新增“文件共享”图标（文件夹图标正下方最后格）；点击后进入独立文件共享页；页面内可扫描附近 WiFi、输入密码连接，不打开网易云。默认关闭，开启后以 WebDAV 共享 `/contents`；隐藏设备备份、固件、CFW 等系统目录；关闭页面会停止共享并断开 WiFi。详见 [文件 WebDAV](docs/WEBDAV.md) |
 | 播放 / 音效 | `libzx300_player_bridge.so` 在 `HgrmMediaPlayerApp` 内接管库存 PlayerService/SoundService；音效页使用库存 `EffectCtrlDmp` 的 DSEE HX Custom、Dynamic Normalizer、EQ10Band、DC Phase、Vinyl、直接源（Source Direct）；直接源计入网易云独立音效配置，开启时绕过全部 DSP，其他音效开关会关闭直接源；当前为 VPT-free。`network/cloud-player` 是 bridge 协议 helper；旧 `cloud-player.pcm`/`r20-worker` 回退不在当前参考配置中，源码仍保留可选实现 |
 | 曲库刷新 | `sony-db-scan` 在线刷新 Sony MediaStore 曲库，不重启服务框架 |
-| 网络 | WiFi 管理（Cinder NW-A50 模块与 `/data/wifi-zx300`，QML 可扫描/连接/忘记网络）以及蓝牙 PAN；Cinder 模块不随本仓库分发；休眠后网关检查失败会自动复位芯片并重连已保存网络 |
-| AstraPod / wiliwili | **均不在本 fork 当前参考配置中**；AstraPod/Rockbox 与 wiliwili 的上游源码、补丁和旧构建资料仍保留，但当前 B 路线不构建、不运行、不验证它们 |
+| 网络 | WiFi 管理（Cinder NW-A50 模块与 `/data/wifi-zx300`，QML 可扫描/连接/忘记网络）；Cinder 模块不随本仓库分发；休眠后网关检查失败会自动复位芯片并重连已保存网络 |
+| AstraPod | **不在本 fork 当前参考配置中**；WiliWili 与蓝牙 PAN 已移除；AstraPod/Rockbox 的上游源码、补丁和旧构建资料仍保留，但当前 B 路线不构建、不运行、不验证 |
 
 在网易云的「音乐」页，点「收藏与发现」下的「每日推荐」。连接 WiFi 或手机热点并登录后，播放器会直接从网易云获取当天为你推荐的歌曲。点歌名播放，也可用「播放全部」或「封面浏览」。推荐超过 20 首时，按现有播放队列容量分页，点「播放本页」播放当前页，在列表底部用上一页/可修改页码/下一页翻页。重新打开「每日推荐」会重新获取列表。
 
@@ -63,7 +63,7 @@
 
 当前源码在网易云「设置 → 关于作者」提供项目地址与第三方项目二维码。在线播放和预加载完成并校验通过后，歌曲保存到「设置 → 下载与缓存 → 下载文件夹」所选的位置：默认本机 `MUSIC/NetEase/`，也可以选择 SD 卡 `MUSIC` 或其子目录；SD 卡发布通过目标目录内的临时文件复制并改名，不依赖跨文件系统 `rename`。在 Sony 端更新音乐库后，可按文件夹查看。「设置 → 下载与缓存」可单独关闭“预缓存下一首”，避免预取下一首和手动下载/批量缓存争抢带宽；收藏专辑、每日推荐、歌单、搜索等实时列表的封面改用 240px 缩略图。批量缓存/缓存当前歌曲会复用已经完成并通过校验的当前流、预取流或缓存目录中的完整流（要求音质一致时），不会从 0 重新下载；界面操作会串行排队，前一步未完成时后续操作不再直接丢失。清理临时缓存会停止播放并保留完整歌曲。详见[保存规则与验证方法](docs/NETEASE_LIBRARY.md)。
 
-更多功能见 [Sony 蓝牙耳机输出与锁屏播放](docs/BLUETOOTH_AUDIO.md)、[热点＋蓝牙耳机同时串流](docs/PAN_A2DP_EXPERIMENT.md)、[下载重试与进度恢复](docs/DOWNLOAD_RECOVERY.md)、[封面缓存](docs/COVER_ART_CACHE.md)和[连拼输入与歌词动画](docs/CHINESE_INPUT_AND_LYRICS.md)。热点＋耳机共存仍是实验功能。文件共享见 [文件 WebDAV](docs/WEBDAV.md)。
+更多功能见 [Sony 蓝牙耳机输出与锁屏播放](docs/BLUETOOTH_AUDIO.md)、[下载重试与进度恢复](docs/DOWNLOAD_RECOVERY.md)、[封面缓存](docs/COVER_ART_CACHE.md)和[连拼输入与歌词动画](docs/CHINESE_INPUT_AND_LYRICS.md)。文件共享见 [文件 WebDAV](docs/WEBDAV.md)。
 
 60 FPS 是优化目标，并非全界面保证。蓝牙吞吐、视频软解码和图片加载仍会影响帧时间。PCM 所有收发组合、不同耳机/蓝牙设备以及长时间待机并未全部验证。手机扫描可能发现不了当前不可发现的设备；已保存设备可直接重连。
 
@@ -72,16 +72,14 @@
 以下命令是上游完整构建/首装开发参考，不是本 fork 指南中的 overlay 更新步骤。完整部署还需要构建 ARM 程序和校验首装包。
 
 - `patches/astrapod-zx300.patch`：上游旧 AstraPod 适配；当前参考配置不使用，仅保留作上游开发参考。
-- `patches/wiliwili-zx300/`：旧 wiliwili、borealis、SDL 和 cpr 的改动及精确版本；当前参考配置不使用。
 - `resources/`：原创 Sony 注入界面与网易云 QML、字体和拼音数据；`resources/remix-qml-probe/libremix_qml_probe.so` 是去掉调试信息的探针发布资产（源码 `tools/remix_qml_probe.cpp`，构建见 [Remix QML probe](tools/remix_qml_probe.md)）。
-- `tools/`：C/C++ 桥接、PAN、音频、显示接管、测帧与构建工具；`tools/remix_boot_image.py` 负责把 Wampy boot initrd 切到 Remix init。
+- `tools/`：C/C++ 桥接、音频、显示接管、测帧与构建工具；`tools/remix_boot_image.py` 负责把 Wampy boot initrd 切到 Remix init。
 - `tests/`：手势、缓存、音频、账号协议与 QML 回归。
 - `installer/`：完整首次安装/回退，以及旧版增量更新入口。
 
 ```sh
-# AstraPod / wiliwili 不在当前参考配置中；以下为上游旧构建参考
+# AstraPod 不在当前参考配置中；WiliWili 与蓝牙 PAN 已移除；以下为 AstraPod 上游旧构建参考
 python3 scripts/fetch_sources.py astrapod
-python3 scripts/fetch_sources.py wiliwili
 python3 scripts/package_ui.py
 python3 -m unittest discover -s installer/tests -v
 ```

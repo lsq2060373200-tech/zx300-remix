@@ -17,8 +17,6 @@ for name in filter(None,paths):
   if re.search(pat,data):bad.append((name,'potential private material; inspect locally'))
 lock=json.loads((root/'upstream.lock.json').read_text())['astrapod']
 if hashlib.sha256((root/lock['patch']).read_bytes()).hexdigest()!=lock['patch_sha256']:bad.append(('astrapod patch','hash mismatch'))
-for n,m in json.loads((root/'patches/wiliwili-zx300/revisions.json').read_text()).items():
- if 'patch_sha256' in m and hashlib.sha256((root/f'patches/wiliwili-zx300/{n}.patch').read_bytes()).hexdigest()!=m['patch_sha256']:bad.append((n,'patch hash mismatch'))
 for n,reason in bad:print(n+': '+reason,file=sys.stderr)
 if bad:sys.exit(1)
 print('Public-source allowlist/pattern and patch-hash checks: PASS ('+str(len(list(filter(None,paths))))+' tracked files).')

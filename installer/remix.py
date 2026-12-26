@@ -6,14 +6,8 @@ from device_text import write_lf
 from pathlib import Path
 import argparse, hashlib, json, os, re, shlex, subprocess, sys, tempfile, time, zipfile
 BASE = '/system/vendor/rockbox-zx300'
-STORE = '/contents/.wiliwili-zx300/resources/xml'
 TARGETS = {
  'sony-cloud-body.js': BASE + '/sony-cloud-body.js',
- 'player_activity_zx300.xml': STORE + '/activity/player_activity_zx300.xml',
- 'video_view_zx300.xml': STORE + '/views/video_view_zx300.xml',
- 'main_zx300.xml': STORE + '/activity/main_zx300.xml',
- 'setting_zx300.xml': STORE + '/activity/setting_zx300.xml',
- 'home_tab_zx300.xml': STORE + '/fragment/home_tab_zx300.xml',
 }
 PROBE = BASE + '/libremix_qml_probe.so'
 # Older installations may still carry the previous unstripped or stripped
@@ -28,8 +22,7 @@ PROBE_SHA256 = {
 REQUIRED = {
  '/system/vendor/sony/plugins/platforms/libqeglfs.so': '3940ef4396467148d5f10f9ae6ae083e1d77d3d66c568ef9bb52cb94878a08f7',
  BASE + '/libremix_qml_probe.so': '77f124c509bd32927cfec5330eebfaac03357b8b7361a1ce7031bc61d48bd538',
- BASE + '/launcher': 'ec1c02645bee2e4c74ea4588529ee114d7c80c8ec25d51d5b6cb524928286a74',
- BASE + '/wiliwili-controller': '0184b03f7f3d84d74742ae02939709d3e871b538fd56616d875ed8355a876711',
+ BASE + '/launcher': 'b628f6e026ac30a134e11700f81fc3a8bcbf7361561b0871754f8608c1bf863b',
  BASE + '/network/cloud-player': '5351de9a903d7f728a8ae0dacd3afa3c2652d23151a9dc9d70883f3121f5366a',
 }
 B = '/system/xbin/busybox'
@@ -95,8 +88,8 @@ def doctor(d):
 
 
 def quiescent(d):
-    d.shell('test ! -e /tmp/zx300-wiliwili/active && test ! -e /tmp/zx300-ui && '
-            'test -z "$(' + B + ' pidof wiliwili rockbox.sony)"')
+    d.shell('test ! -e /tmp/zx300-ui && '
+            'test -z "$(' + B + ' pidof rockbox.sony)"')
     d.shell('for f in /proc/asound/card0/pcm*p/sub0/status; do '
             'test "$(cat "$f")" = closed || exit 1; done')
 
@@ -116,7 +109,6 @@ LOCK=/data/zx300-remix-install.lock
 umask 077
 test "$($B id -u)" = 0
 $B grep -q 'icx_pm_helper.icx_modelid=0x23000004 ' /proc/cmdline
-test ! -e /tmp/zx300-wiliwili/active
 test ! -e /tmp/zx300-ui
 for f in /proc/asound/card0/pcm*p/sub0/status; do test "$($B cat "$f")" = closed; done
 cd "$STAGE"
@@ -185,7 +177,7 @@ def install(d, payload, apply):
     doctor(d)
     if not apply:
         print('Dry run: bundle and prerequisites validated; no files written and no playback stopped.')
-        print('Close wiliwili/AstraPod and stop audio before running again with --apply.')
+        print('Close AstraPod and stop audio before running again with --apply.')
         return
     quiescent(d)
     # /data is small. Backups remain local and private, not uploaded to GitHub.

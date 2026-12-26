@@ -12,7 +12,6 @@ mkdir -p "$rel"
 src=$root/tools/native-cloud/rust-lite
 obj=$out/rust-lite
 flags="-std=c11 -O2 -Wall -Wextra -Wno-misleading-indentation"
-if [ "${ZX300_NO_WILIWILI:-0}" = 1 ]; then flags="$flags -DZX300_NO_WILIWILI"; fi
 set --
 policy=${ZX300_RUST_LITE:-1}
 case "$policy" in

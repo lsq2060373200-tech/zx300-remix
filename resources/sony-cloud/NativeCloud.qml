@@ -144,10 +144,10 @@ Rectangle {
  function expireRequests(now){var rs=inflight.slice();for(var i=0;i<rs.length;i++)if(now>=rs[i].until&&rs[i].fail)rs[i].fail();}
  property bool cacheFetchPending:false
  property bool outputMenu:false
- function outputName(mode){return mode==="balanced"?"4.4 mm 平衡耳机":mode==="sony-bluetooth"?"Sony 蓝牙耳机":mode==="pan-bluetooth"?"热点 + 蓝牙耳机":"3.5 mm 有线耳机";}
+ function outputName(mode){return mode==="balanced"?"4.4 mm 平衡耳机":mode==="sony-bluetooth"?"Sony 蓝牙耳机":"3.5 mm 有线耳机";}
  property string requestedOutput:""
  property string outputToast:""
- property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 仅下载与缓存"}].concat(sessionData.panAudioAvailable?[{mode:"pan-bluetooth",name:"热点 + 蓝牙耳机",hint:"实验 · 支持在线播放"}]:[])
+ property var outputOptions:[{mode:"wired",name:"3.5 mm 有线",hint:"连接耳机即可播放"},{mode:"balanced",name:"4.4 mm 平衡",hint:"独立音量 · 支持在线播放"},{mode:"bluetooth",name:"Sony 蓝牙耳机",hint:"原厂配对 · 仅下载与缓存"}]
  function outputMode(mode){return mode==="bluetooth"?"sony-bluetooth":mode;}
  property string requestedQuality: ""
  function showToast(text){outputToast=text;outputToastTimer.restart();}
@@ -315,10 +315,6 @@ Rectangle {
    Text {objectName:parent.parent.objectName+"Text";x:6;y:0;width:badgeShell.width-12;height:24;verticalAlignment:Text.AlignVCenter;horizontalAlignment:Text.AlignHCenter;font.family:app.uiFont;font.pixelSize:badgeShell.badgeFontSize;font.bold:true;color:design.ink;text:design.label}
   }
  }
- function headphoneStatus(){
-  var s=sessionData.panAudioStatus;
-  return s==="streaming"?"正在播放":s==="ready"?"已连接":s==="pairing"?"正在配对…":s==="connecting"||s==="configuring"||s==="reconnecting"?"正在连接…":s==="waiting-network"?"等待手机热点":"尚未连接";
- }
  function outputFeedback(mode){outputToast="已选择 "+outputName(mode);outputToastTimer.restart();}
  Timer {id:outputToastTimer;interval:2600;onTriggered:outputToast=""}
  function chooseOutput(mode){
@@ -404,8 +400,7 @@ Rectangle {
   {name:"Qt Quick",repo:"qt/qtdeclarative",role:"界面与交互"},
   {name:"Noto CJK",repo:"notofonts/noto-cjk",role:"中文字体"},
   {name:"Wampy",repo:"unknown321/wampy",role:"系统接入"},
-  {name:"AstraPod",repo:"gfhdhytghd/AstraPod",role:"Remix 音乐播放器"},
-  {name:"BTstack",repo:"bluekitchen/btstack",role:"蓝牙网络与耳机 · 限非商业使用"}
+  {name:"AstraPod",repo:"gfhdhytghd/AstraPod",role:"Remix 音乐播放器"}
  ]
  property string projectBits:""
  property string projectRepo:""
@@ -999,20 +994,10 @@ Rectangle {
   if(s.accountExpired||s.savedAccount===false){
    account="";accountAfterConnect=false;
   }
-  if(s.network==="connected"||s.panOwned||!s.autoConnect||!s.phone||
-     s.audioOutput==="sony-bluetooth"||(s.network&&s.network!=="disconnected")||
-     (s.audioOutput==="pan-bluetooth"&&!s.panAudioAvailable))cancelRestore();
+  if(s.network==="connected"||!s.phone||s.audioOutput==="sony-bluetooth"||(s.network&&s.network!=="disconnected"))cancelRestore();
   // Only retry a temporary controller conflict. The PAN daemon handles link
   // loss itself. Never retry a failed pairing, take RF from Sony or rescan.
-  if(fresh&&s.kind==="restore-network"&&restoreAttempts>0){
-   if(s.restoreBlocked&&restoreAttempts<3){
-    restorePending=true;restoreAfter=Date.now()+(restoreAttempts===1?3000:10000);
-   }else cancelRestore();
-  }
   if(forgetTarget||s.busy||pending||s.outputSwitching||audioScanPending||page==="login"||batchRunning)return;
-  if(restorePending&&Date.now()>=restoreAfter){
-   restorePending=false;restoreAttempts++;action("restore-network");return;
-  }
   if(accountAfterConnect&&s.network==="connected"&&!s.clockNeedsSync&&Date.now()>=accountRetryAfter){
    accountAfterConnect=false;action("account");
   }
@@ -1448,7 +1433,7 @@ Rectangle {
   // The last command and error survive repeated status polls and app reopen.
   // Keep discovery failures inline, but allow new playback errors on the same revision.
   var discovery=s.kind==="wifi-scan"||s.kind==="scan"||s.kind==="scan-headphones";
-  var phoneReceipt=s.kind==="wifi-connect"||s.kind==="wifi-disconnect"||s.kind==="wifi-forget"||s.kind==="select-phone"||s.kind==="connect"||s.kind==="disconnect"||s.kind==="forget-phone"||s.kind==="restore-network";
+  var phoneReceipt=s.kind==="wifi-connect"||s.kind==="wifi-disconnect"||s.kind==="wifi-forget";
   if(first||s.revision!==seen)scopedReceipt=(discovery||phoneReceipt)?s.message||"":"";
   var message=s.message&&s.message!=="正在连接音源…"&&s.message!=="正在缓冲"?s.message:"";
   var listResultStale=isListPageKind(s.kind)&&(!listContextMatches(s.kind)||pageLoadAbandoned);
@@ -1494,7 +1479,7 @@ Rectangle {
    }else if(!s.message)notice="正在核对网络状态，请稍后再试";
   }
   else if(k==="forget-phone"){
-   if(!s.message&&!s.phone&&!s.autoConnect&&!s.panOwned&&s.network!=="connected"){
+   if(!s.message&&!s.phone&&s.network!=="connected"){
     rows=[];notice="";showToast("已忽略此热点");
    }else if(!s.message)notice="正在核对热点状态，请稍后再试";
   }
@@ -1807,7 +1792,7 @@ Rectangle {
    Loader {anchors.fill:parent;sourceComponent:frostTexture;active:parent.visible}
    Row {anchors.centerIn:parent;spacing:0
     Item {width:30;height:40
-     Loader {objectName:"CloudDockOutput";anchors.centerIn:parent;width:26;height:26;sourceComponent:glyph;property string symbol:sessionData.audioOutput==="sony-bluetooth"||sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
+     Loader {objectName:"CloudDockOutput";anchors.centerIn:parent;width:26;height:26;sourceComponent:glyph;property string symbol:sessionData.audioOutput==="sony-bluetooth"?"bluetooth":"volume";property color ink:primary}
     }
     Item {width:30;height:40
      Loader {objectName:"CloudDockWifi";anchors.centerIn:parent;width:24;height:24;sourceComponent:glyph;property string symbol:"wifi";property color ink:app.networkConnected?accent:secondary}
@@ -2371,7 +2356,7 @@ Rectangle {
       }
      }
     }
-    Text {x:14;width:404;font.family:app.uiFont;font.pixelSize:app.detailType;wrapMode:Text.Wrap;color:secondary;text:"感谢各项目的作者和贡献者。各组件遵循各自许可，BTstack 商用需另行授权。拼音数据来自 Unicode Unihan。"}
+    Text {x:14;width:404;font.family:app.uiFont;font.pixelSize:app.detailType;wrapMode:Text.Wrap;color:secondary;text:"感谢各项目的作者和贡献者。各组件遵循各自许可。拼音数据来自 Unicode Unihan。"}
    }
   }
   Column {visible:page==="project-code";width:432;spacing:20
@@ -2426,14 +2411,10 @@ Rectangle {
    Rectangle {width:432;height:audioDevice.height+32;radius:app.groupRadius;color:menuSurface;border.width:1;border.color:menuEdge
     Column {id:audioDevice;x:18;y:16;width:396;spacing:12
      Text {objectName:"CloudHeadphoneName";width:396;font.family:app.uiFont;font.pixelSize:22;color:primary;elide:Text.ElideRight;maximumLineCount:1;textFormat:Text.PlainText
-      text:sessionData.audioOutput==="sony-bluetooth"?"在 Sony 中连接耳机":sessionData.audioOutput==="pan-bluetooth"?(sessionData.headphoneName||"蓝牙耳机")+" · "+headphoneStatus():"连接对应接口的有线耳机"}
+      text:sessionData.audioOutput==="sony-bluetooth"?"在 Sony 中连接耳机":"连接对应接口的有线耳机"}
      Rectangle {width:396;height:56;radius:12;color:sonyPairHit.pressed?menuPressed:menuSurface;visible:sessionData.audioOutput==="sony-bluetooth"
       Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:21;color:accent;text:"返回 Sony 配对耳机"}
       MouseArea {id:sonyPairHit;objectName:"CloudSonyPair";anchors.fill:parent;enabled:!pending&&!sessionData.busy;onClicked:closeApp()}
-     }
-     Rectangle {width:396;height:56;radius:12;color:scanHit.pressed?menuPressed:menuSurface;visible:sessionData.panAudioAvailable===true&&sessionData.audioOutput!=="sony-bluetooth";opacity:scanHit.enabled?1:0.5
-      Text {anchors.centerIn:parent;font.family:app.uiFont;font.pixelSize:21;color:accent;text:"搜索实验耳机"}
-      MouseArea {id:scanHit;objectName:"CloudScanHeadphones";anchors.fill:parent;enabled:!pending&&!sessionData.busy&&!scanBusy;onClicked:scanHeadphones()}
      }
      Text {visible:sessionData.audioOutput==="sony-bluetooth";width:396;font.family:app.uiFont;font.pixelSize:21;color:accent;text:"打开本地下载";height:44;verticalAlignment:Text.AlignVCenter
       MouseArea {anchors.fill:parent;onClicked:load("cached","本地下载")}
@@ -2441,9 +2422,7 @@ Rectangle {
     }
    }
    Text {x:18;width:396;font.family:app.uiFont;font.pixelSize:app.detailType;color:secondary;wrapMode:Text.Wrap;lineHeight:1.23
-    text:sessionData.audioOutput==="sony-bluetooth"?"切换后热点会断开。请在 Sony 设置中连接耳机，然后播放已缓存的歌曲。":
-         sessionData.audioOutput==="pan-bluetooth"?"请保持手机蓝牙共享开启。搜索耳机时热点会暂时断开。实验模式使用 SBC，需要单独选择耳机。":
-         "切换输出时保留歌曲进度与暂停状态。"+(sessionData.panAudioAvailable?"边联网边使用蓝牙耳机，请选择实验模式。":"")}
+    text:sessionData.audioOutput==="sony-bluetooth"?"切换后 WiFi 会断开。请在 Sony 设置中连接耳机，然后播放已缓存的歌曲。":"切换输出时保留歌曲进度与暂停状态。"}
 
   }
   }
@@ -3273,8 +3252,8 @@ Rectangle {
   }
   Row {x:24;y:72;width:408;height:86
    Item {width:102;height:86
-    Loader {objectName:"CloudOutputGlyph";anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"bluetooth":"volume";property color ink:primary}
-    Text {objectName:"CloudOutputLabel";font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.sessionData.audioOutput==="balanced"?"4.4 mm":app.sessionData.audioOutput==="sony-bluetooth"||app.sessionData.audioOutput==="pan-bluetooth"?"蓝牙":"3.5 mm"}
+    Loader {objectName:"CloudOutputGlyph";anchors.horizontalCenter:parent.horizontalCenter;y:0;width:36;height:36;sourceComponent:glyph;property string symbol:app.sessionData.audioOutput==="sony-bluetooth"?"bluetooth":"volume";property color ink:primary}
+    Text {objectName:"CloudOutputLabel";font.family:app.uiFont;y:46;width:102;horizontalAlignment:Text.AlignHCenter;font.pixelSize:15;color:secondary;text:app.sessionData.audioOutput==="balanced"?"4.4 mm":app.sessionData.audioOutput==="sony-bluetooth"?"蓝牙":"3.5 mm"}
     MouseArea {objectName:"CloudOutputShortcut";anchors.fill:parent;onClicked:{app.closeVolumePanel();app.outputMenu=!app.outputMenu;}}
    }
    Item {width:102;height:86

@@ -175,15 +175,12 @@ $B flock -n 9
         text+=f'test "$($B sha256sum "$R/{name}" | $B cut -d " " -f1)" = {value}\n'
     text+='''if test -f "$R/removed"; then echo ZXREMIX_REMOVED; exit 0; fi
 for f in /proc/asound/card0/pcm*p/sub0/status; do test "$($B cat "$f")" = closed; done
-test ! -e /tmp/zx300-ui && test ! -e /tmp/zx300-wiliwili/active
-if test -f /system/vendor/rockbox-zx300/network/networkctl.sh; then
- $B sh /system/vendor/rockbox-zx300/network/networkctl.sh suspend
-fi
-for pf in /tmp/zx300-launcher.pid /tmp/zx300-wiliwili/pid; do
+test ! -e /tmp/zx300-ui
+for pf in /tmp/zx300-launcher.pid; do
  if test -s "$pf"; then
   read p < "$pf"; case "$p" in ''|*[!0-9]*) exit 2;; esac
   if test -e /proc/$p/comm; then
-   c=$($B cat /proc/$p/comm); case "$c" in launcher|wiliwili-contro*) ;; *) exit 2;; esac
+   c=$($B cat /proc/$p/comm); case "$c" in launcher) ;; *) exit 2;; esac
    kill "$p"; n=0; while kill -0 "$p" 2>/dev/null; do n=$((n+1)); test "$n" -lt 60; $B usleep 100000; done
   fi
  fi

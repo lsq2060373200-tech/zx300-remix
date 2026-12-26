@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT. Cross-process display ownership; no pointers. */
+/* SPDX-License-Identifier: MIT. Shared cross-process display ownership; no pointers. */
 #ifndef ZX_DISPLAY_LEASE_H
 #define ZX_DISPLAY_LEASE_H
 #include <stdint.h>
@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <time.h>
-#define ZX_DISPLAY_PATH "/tmp/zx300-wiliwili-display"
+#define ZX_DISPLAY_PATH "/tmp/zx300-display"
 #define ZX_DISPLAY_MAGIC 0x5a584433u
 struct zx_display_lease {
  volatile uint32_t magic,sequence,deadline_low,deadline_high,generation;

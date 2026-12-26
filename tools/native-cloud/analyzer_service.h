@@ -29,7 +29,7 @@ static unsigned az_display_seq;
  * The capture age check stays at 350 ms. Only already admitted samples get
  * a longer display window, below the 550 ms UI lease. No audio buffering. */
 static bool az_batched(const struct az_packet *p){
-    return !p->flac&&!native_wireless_audio();
+    return !p->flac&&!native_bluetooth();
 }
 static unsigned az_window(void){return az_batched(&az_last)?500u:AZ_MAX_AGE;}
 static void az_forget_meter(void){
@@ -288,7 +288,7 @@ static char *az_view_report(enum az_view page){
     if(page==AZ_ALL||page==AZ_SIGNAL){
         int cpu=az_cpu();if(cpu>=0&&cpu<=100)cJSON_AddNumberToObject(j,"cpu",cpu);
     }
-    if(!native_wireless_audio())cJSON_AddNumberToObject(j,"drops",az_last.drops);
+    if(!native_bluetooth())cJSON_AddNumberToObject(j,"drops",az_last.drops);
     if(!native.offline&&native.total&&native.received<=native.total){
         int duration=nint(native_song(),"duration");
         if(duration>0){

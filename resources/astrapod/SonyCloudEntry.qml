@@ -5,8 +5,7 @@ Rectangle {
  id: entry; objectName:"ZX300SonyCloudEntry"
  property var rootItem
  property var swipe
- property var externalApp:null
- property var nativeApp
+  property var nativeApp
  property var homeItem:null
  property var nativeLanguageIcon:null
  property string launchUrl:""
@@ -107,7 +106,7 @@ Rectangle {
   smooth:false;visible:entry.homeItem&&entry.homeItem.isAvailableLangStudy
  }
  MouseArea {id:audiobookHit;x:0;y:0;width:115;height:parent.height
-  enabled:entry.homeItem&&entry.homeItem.isAvailableLangStudy&&nativeApp&&!nativeApp.opening&&(!externalApp||!externalApp.busy)
+  enabled:entry.homeItem&&entry.homeItem.isAvailableLangStudy&&nativeApp&&!nativeApp.opening
   onClicked:entry.openAudiobooks()
  }
  // Reuse Sony's actual function-icon ring so its raster, colour and width

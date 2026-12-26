@@ -23,25 +23,16 @@ static void native_lookup_like(const char *id);
 #ifndef AUDIO_HOLD
 #define AUDIO_HOLD "/data/rockbox-zx300/network/sony-audio"
 #endif
-#ifndef PAN_LOCK
-#define PAN_LOCK "/tmp/zx300-pan-r22/lock"
-#endif
 #ifndef PAN_STATUS_FILE
 #define PAN_STATUS_FILE "/tmp/zx300-pan-r22/status"
 #endif
 static bool native_bluetooth(void){return access(AUDIO_HOLD,F_OK)==0;}
-#ifndef PAN_AUDIO_MODE
-#define PAN_AUDIO_MODE "/data/rockbox-zx300/network/pan-audio"
-#endif
-static bool native_pan_audio(void){return !native_bluetooth()&&access(PAN_AUDIO_MODE,F_OK)==0;}
-static bool native_wireless_audio(void){return native_bluetooth()||native_pan_audio();}
 #ifndef BALANCED_MODE
 #define BALANCED_MODE "/data/rockbox-zx300/network/balanced-audio"
 #endif
-static bool native_balanced(void){return !native_wireless_audio()&&access(BALANCED_MODE,F_OK)==0;}
-static const char*native_output(void){return native_bluetooth()?"sony-bluetooth":native_pan_audio()?"pan-bluetooth":native_balanced()?"balanced":"wired";}
-static const char*native_volume_path(void){return native_wireless_audio()?"/data/rockbox-zx300/native-cloud-bt-volume":native_balanced()?"/data/rockbox-zx300/native-cloud-balanced-volume":"/data/rockbox-zx300/native-cloud-volume";}
-static bool native_pan_owned(void){return access(PAN_LOCK,F_OK)==0;}
+static bool native_balanced(void){return !native_bluetooth()&&access(BALANCED_MODE,F_OK)==0;}
+static const char*native_output(void){return native_bluetooth()?"sony-bluetooth":native_balanced()?"balanced":"wired";}
+static const char*native_volume_path(void){return native_bluetooth()?"/data/rockbox-zx300/native-cloud-bt-volume":native_balanced()?"/data/rockbox-zx300/native-cloud-balanced-volume":"/data/rockbox-zx300/native-cloud-volume";}
 static void native_line(const char *path,char *out,size_t size){out[0]=0;FILE*f=fopen(path,"r");if(!f)return;if(fgets(out,size,f))out[strcspn(out,"\r\n")]=0;fclose(f);}
 static void native_read(const char *path,char *out,size_t size){out[0]=0;FILE*f=fopen(path,"rb");if(!f)return;size_t n=fread(out,1,size-1,f);fclose(f);out[n]=0;}
 static const char*native_quality(void){static char q[32];native_line(CLOUD_QUALITY_FILE,q,sizeof(q));return cloud_quality_or_default(q);}
@@ -440,20 +431,12 @@ static bool native_thumbnail(const char*id){
  bool ok=native_job_start(4,"thumbnail","ui-art",id,false);
  if(ok)native.thumb_started=now();return ok;
 }
-static bool native_forgetting_phone(void){
- return native.jobs[0].pid&&!strcmp(native.jobs[0].kind,"forget-phone");
-}
 #ifdef NETEASE_KEEP_SONGS
 #include "cache_catalog.h"
 #endif
 static void native_play(int index){
- if(native_forgetting_phone())return;
  if(!native.player&&!decoder_power_retry())return;
- if(native.output_resume||(native.jobs[0].pid&&!strcmp(native.jobs[0].kind,"audio-output"))||(native_bluetooth()&&native_pan_owned())){snprintf(native.message,sizeof(native.message),"正在交还蓝牙控制器，请稍后播放");return;}
- if(native_pan_audio()){
-  char state[80];native_line("/tmp/zx300-pan-r22/audio-status",state,sizeof(state));state[strcspn(state," ")]=0;
-  if(!native_pan_owned()||(strcmp(state,"ready")&&strcmp(state,"streaming"))){snprintf(native.message,sizeof(native.message),"蓝牙耳机尚未就绪，请在音频输出中连接实验耳机");return;}
- }
+ if(native.output_resume||(native.jobs[0].pid&&!strcmp(native.jobs[0].kind,"audio-output"))){snprintf(native.message,sizeof(native.message),"正在交还蓝牙控制器，请稍后播放");return;}
  int n=cJSON_GetArraySize(native.queue);if(index<0||index>=n)return;
  const char*id=nstr(cJSON_GetArrayItem(native.queue,index),"id");
  int prefetched=native_stream_progress(native.prefetch_path,&native.prefetch_received,&native.prefetch_total);
@@ -565,13 +548,12 @@ static void native_close(void){
 #endif
  native_stop_audio();native_drop_prefetch();
  for(int i=0;i<5;i++){
-  if(i==0&&(native_forgetting_phone()||!strcmp(native.jobs[i].kind,"delete-cache")))continue;
+  if(i==0&&!strcmp(native.jobs[i].kind,"delete-cache"))continue;
   native_cancel(&native.jobs[i].pid);
  }
  native.active=false;native.clearing=false;native.hold=false;native.qr_size=0;memset(native.key_down,0,sizeof(native.key_down));
 }
 static void native_toggle(void){
- if(native_forgetting_phone())return;
  if(!native.player&&!decoder_power_retry())return;
  if(native.download_recovering){native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else{native_hold_stream(false);native.download_deadline=now()+180000;}return;}
  if(native.output_resume){native.paused=!native.paused;if(native.paused){native_cancel_auto_cache();native_hold_stream(true);}else native_hold_stream(false);return;}
@@ -585,7 +567,7 @@ static void native_volume(int v){
 }
 static void native_load_volume(void){
  char text[24];native_line(native_volume_path(),text,sizeof(text));
- char *end;long v=strtol(text,&end,10);native.volume=*text&&!*end&&v>=0&&v<=120?v:((native_wireless_audio()||native_balanced())?24:31);native.volume_revision++;
+ char *end;long v=strtol(text,&end,10);native.volume=*text&&!*end&&v>=0&&v<=120?v:((native_bluetooth()||native_balanced())?24:31);native.volume_revision++;
 }
 static void native_key(unsigned code,int value){
  if(!native.active||code>KEY_MAX)return;
@@ -712,7 +694,6 @@ static void native_tick(void){
   if(ok){native_read(j->out,native.result,sizeof(native.result));native.message[0]=0;if(!strcmp(j->kind,"clear-cache"))native.clearing=false;
 #ifdef NETEASE_KEEP_SONGS
    account_result(&cloud_login,j->kind,true,native.result,"");
-   restore_blocked=false;
    if(!strcmp(j->kind,"delete-cache"))cache_prune_queue();
    if(catalog.file.count&&(!strcmp(j->kind,"cached")||!strcmp(j->kind,"delete-cache"))){
     cJSON *summary=cJSON_Parse(native.result);
@@ -735,7 +716,6 @@ static void native_tick(void){
    char err[2048];native_read(j->err,err,sizeof(err));native.result[0]=0;
 #ifdef NETEASE_KEEP_SONGS
    account_result(&cloud_login,j->kind,false,"",err);
-   restore_blocked=!strcmp(j->kind,"restore-network")&&strstr(err,"radio_reserved");
 #endif
    snprintf(native.message,sizeof(native.message),"%s",native_job_error(j->kind,err));
   }
@@ -836,14 +816,14 @@ static void native_prefetch_tick(void){
 }
 
 static bool native_select_output(const char *arg){
-  if(strcmp(arg,"bluetooth")&&strcmp(arg,"wired")&&strcmp(arg,"balanced")&&strcmp(arg,"pan-bluetooth"))return false;
+  if(strcmp(arg,"bluetooth")&&strcmp(arg,"wired")&&strcmp(arg,"balanced"))return false;
   if(native.jobs[0].pid||native.clearing||(native.output_resume&&!native.reconnect_deadline))return false;
   if(!strcmp(native_output(),!strcmp(arg,"bluetooth")?"sony-bluetooth":arg))return true;
-  /* The original Sony stack cannot keep PAN online. Do not destroy a working
+  /* The Sony Bluetooth output is offline-only. Do not destroy a working
    * stream that has not downloaded enough to survive that radio handoff. */
   if(!strcmp(arg,"bluetooth")&&native.active&&native_playback_pending()&&!native.offline){
    unsigned received=0,total=0;
-   if(native_stream_progress(native.stream_path,&received,&total)!=1||received!=total){snprintf(native.message,sizeof(native.message),"请等当前歌曲缓存完成，或选择热点 + 蓝牙耳机继续在线播放");return true;}
+   if(native_stream_progress(native.stream_path,&received,&total)!=1||received!=total){snprintf(native.message,sizeof(native.message),"请等当前歌曲缓存完成后再切换蓝牙");return true;}
   }
   native_suspend_output();
   native.art_retry_at=0;

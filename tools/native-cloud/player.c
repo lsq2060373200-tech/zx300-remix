@@ -36,8 +36,7 @@ static uint64_t clock_ms(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&
 #define ZX_ANALYZER_PLAYER
 #include "analyzer_link.h"
 #include "sony_bt_pcm.h"
-#include "pan_bt_pcm.h"
-static bool bluetooth,pan_bluetooth,balanced;
+static bool bluetooth,balanced;
 static snd_ctl_t *ctl;
 static snd_pcm_t *pcm;
 static struct saved {const char *name;snd_ctl_elem_value_t *value;} saved[]={
@@ -299,7 +298,7 @@ static int play_mp3(int fd,const char *path) __attribute__((noinline));
 int main(int argc,char **argv){
  atexit(ca_restore_dmp);
  if(argc!=3&&argc!=4)return 2;
- if(argc==4){balanced=!strcmp(argv[3],"balanced");pan_bluetooth=!strcmp(argv[3],"pan-bluetooth");bluetooth=pan_bluetooth||!strcmp(argv[3],"sony-bluetooth");if(!balanced&&!bluetooth)return 2;}
+ if(argc==4){balanced=!strcmp(argv[3],"balanced");bluetooth=!strcmp(argv[3],"sony-bluetooth");if(!balanced&&!bluetooth)return 2;}
  char *end;long v=strtol(argv[2],&end,10);if(*end||v<0||v>120)return 2;volume=v;
  const char *path=argv[1];const char *prefix="/contents/.astrapod-zx300/cloud/stream-";
  const char *offline=OFFLINE "/";
@@ -400,8 +399,8 @@ static int play_mp3(int fd,const char *path){
   az_submit(output,frames,rate,channels,16,0,kbps);
   ca_source_kbps=kbps;
   if(bluetooth){
-   if(bt_fd<0&&(pan_bluetooth?pan_bt_open():bt_open(rate))<0){fprintf(stderr,"Bluetooth PCM unavailable (rate=%d)\n",rate);if(!stopping&&(pan_bluetooth||rate==44100||rate==48000))puts("{\"transportError\":true}");failed=1;break;}
-   int n=pan_bluetooth?pan_bt_write(output,frames,channels,rate,volume):bt_write(output,frames,channels,rate,volume);if(n<0){if(!stopping)puts("{\"transportError\":true}");failed=!stopping;break;}samples+=n;continue;
+   if(bt_fd<0&&bt_open(rate)<0){fprintf(stderr,"Bluetooth PCM unavailable (rate=%d)\n",rate);if(!stopping&&(rate==44100||rate==48000))puts("{\"transportError\":true}");failed=1;break;}
+   int n=bt_write(output,frames,channels,rate,volume);if(n<0){if(!stopping)puts("{\"transportError\":true}");failed=!stopping;break;}samples+=n;continue;
   }
   if(!pcm){if(open_pcm_format(rate,SND_PCM_FORMAT_S16_LE)<0){failed=1;break;}}
   if(channels==1)for(int i=frames-1;i>=0;i--)output[2*i+1]=output[2*i]=output[i];

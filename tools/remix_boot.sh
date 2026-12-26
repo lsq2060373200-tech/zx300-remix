@@ -4,6 +4,8 @@
 # libeaselcore once FullLoading reaches OpenInputContextPlugin.
 /system/xbin/busybox mkdir -p /tmp/zx300-qml-ipc 2>/dev/null || true
 /system/xbin/busybox chmod 777 /tmp/zx300-qml-ipc 2>/dev/null || true
+/system/xbin/busybox mkdir -p /tmp/zx300-pan-r22 2>/dev/null || true
+/system/xbin/busybox ln -sf /system/vendor/rockbox-zx300/network/ca.pem /tmp/zx300-pan-r22/ca.pem 2>/dev/null || true
 if test -f /data/wifi-zx300/start-wifi.sh; then
     # A transient WMT failure must not disable Wi-Fi until a manual marker removal.
     /system/xbin/busybox rm -f /data/wifi-zx300/attempted 2>/dev/null || true

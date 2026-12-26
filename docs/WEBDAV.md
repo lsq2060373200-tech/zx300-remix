@@ -80,7 +80,7 @@ zig cc -target arm-linux-gnueabihf.2.23 -mcpu=cortex_a7 -mfpu=neon -mfloat-abi=h
    python3 -c 'import secrets; print("/"+secrets.token_hex(16)+"/")' > key
    ```
 3. 将 `tools/zx300_sony_cloud_entry.sh` 安装为 `/system/vendor/rockbox-zx300/sony-cloud-entry.sh`（755）。
-4. 用 `python tools/build_sony_cloud_script.py --no-wili --output ...` 重新生成 QML 并安装为 `/system/vendor/rockbox-zx300/sony-cloud-body.js`（644）。
+4. 用 `python tools/build_sony_cloud_script.py --output ...` 重新生成 QML 并安装为 `/system/vendor/rockbox-zx300/sony-cloud-body.js`（644）。
 5. 重新注入 QML 或重启，确认 `zxdav` 进程已启动且 `/tmp/zx-dav2/log` 出现 `DAV2_LOCAL_READY`，`/tmp/zx-dav2-wifi.pid` 存在，`/tmp/zx-dav2/zxwifi-save` 存在，且只有一个 `wifi-watch.sh` 进程。
 6. 桌面进入 Sony 主页第二页；确认“文件共享”位于文件夹下方。打开后页面会自动连接已保存 WiFi；点“选择”扫描附近网络，选择目标 SSID，输入密码或直接连接开放网络；连接后 WiFi 状态变为已连接，再开启共享；用另一台同网段设备连接页面显示的地址并选择访客/匿名访问。整个过程中网易云会话和界面不会打开。
 7. 用完按“返回”；共享和专用 WiFi 会关闭，返回 Sony 主页。

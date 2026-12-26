@@ -7,10 +7,6 @@
     "patch_sha256": "5bda5eb28f0d0c92df94ff00e81debddf3d8aa6943371440b1fc120b91ee2afb",
     "note": "Consolidated working-tree snapshot, includes later cherry-picked UI/lyrics changes. Optional proprietary artwork is excluded."
   },
-  "wiliwili": {
-    "url": "https://github.com/xfangfang/wiliwili.git",
-    "revisions": "patches/wiliwili-zx300/revisions.json"
-  },
   "pan": {
     "dependencies": "tools/pan/dependencies.json"
   }

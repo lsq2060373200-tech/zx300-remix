@@ -12,8 +12,6 @@ BASE = 'system/vendor/rockbox-zx300/'
 PATHS = tuple(BASE + name for name in (
     'network/cloud-music', 'network/cloud-player', 'sony-cloud-body.js',
     'launcher', 'firmware-verify.sh', 'firmware-checksums.sha256'))
-PAN_CLIENTS = (BASE + 'network/client', BASE + 'network/client-audio')
-PAN_PATHS = PATHS[:-2] + PAN_CLIENTS + PATHS[-2:]
 
 
 def row_paths(rows):
@@ -21,7 +19,7 @@ def row_paths(rows):
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         raise ValueError('Invalid source rows')
     names = tuple(row.get('path') for row in rows)
-    if names not in (PATHS, PAN_PATHS):
+    if names != PATHS:
         raise ValueError('Unexpected source replacement paths or backup order')
     return names
 
@@ -41,11 +39,9 @@ def generate(ident, commit, previous, paths, boot_before, challenge, sources=())
     _hex(ident, 16)
     _hex(commit, 40)
     _hex(challenge)
-    if not isinstance(paths, (tuple, list)) or tuple(paths) not in (PATHS, PAN_PATHS):
+    if not isinstance(paths, (tuple, list)) or tuple(paths) != PATHS:
         raise ValueError('Unexpected source replacement paths or backup order')
     paths = tuple(paths)
-    if paths == PAN_PATHS and not sources:
-        raise ValueError('PAN requires a verified source predecessor')
     if not isinstance(boot_before, str) or not re.fullmatch(
             '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', boot_before) or not uuid.UUID(boot_before).int:
         raise ValueError('Expected a canonical boot UUID')
@@ -74,7 +70,7 @@ def generate(ident, commit, previous, paths, boot_before, challenge, sources=())
     # The verifier and table can be at 4/5 or 6/7. Carry hashes by path,
     # but always check each transaction's original backup numbering.
     before = {path: previous['files'][path]['sha256']
-              for path in PAN_PATHS if path in previous['files']}
+              for path in PATHS if path in previous['files']}
     seen = {ident, old}
     for link in sources:
         source = _hex(link['id'], 16)

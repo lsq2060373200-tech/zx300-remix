@@ -12,7 +12,6 @@ Python 3.10+、Git：
 
 ```sh
 python3 scripts/fetch_sources.py astrapod
-python3 scripts/fetch_sources.py wiliwili
 python3 scripts/package_ui.py
 python3 -m unittest discover -s installer/tests -v
 ```
@@ -37,13 +36,13 @@ AstraPod 的基线是 c3b1be7，补丁包含之后引入的歌词、界面和 ZX
 
 蓝牙/HTTPS 精确版本与下载哈希见 `tools/pan/dependencies.json`。按顺序准备依赖，执行 build_pan_client.sh、build_pan_https.sh、build_cloud_music.sh；native cloud 服务见 build_native_cloud.sh。未经用户配对，不应写入默认手机地址。每台设备生成自己的随机种子和配对状态。
 
-wiliwili 在建立 sysroot 后使用 tools/wiliwili-zx300/configure.sh，再 `cmake --build`。历史 ARM 依赖归档版本与 SHA256 见 wiliwili-dependencies.json；该清单是可追溯记录，**不等于当前已经有完整下载器/容器一键构建**。bundle_runtime.py 收集所需库和许可。不要把宿主架构库或 Sony 驱动复制进去。
+WiliWili 与蓝牙 PAN 已移除；不再拉取 wiliwili 源码或构建其运行时。不要把宿主架构库或 Sony 驱动复制进去。
 
 最新显示包装程序必须指向 `libzx300_display_r7.so`，不能用旧的 r3/r5 库名搭配新 controller。build-display.sh 已明确这个编译宏。
 
 ## 默认启用 Rust-Lite
 
-`tools/build_native_cloud.sh` 和 `scripts/build_first_install_native.sh` 默认启用 [Rust 内存压力检测、缓存调度和 BPM 计算](../tools/native-cloud/rust-lite/README.md)。设置 `ZX300_RUST_LITE=0` 可显式构建 C 对照版。两套配置请分别使用空输出目录。启用时需要 Rust 的 `armv7-unknown-linux-gnueabihf` 目标及 GNU readelf。任一检查失败都要停止构建。当前参考机 launcher 使用 C 对照版（`ZX300_RUST_LITE=0`）和 no-wili（`ZX300_NO_WILIWILI=1`）；QML 参考构建同样使用 `--no-wili`。
+`tools/build_native_cloud.sh` 和 `scripts/build_first_install_native.sh` 默认启用 [Rust 内存压力检测、缓存调度和 BPM 计算](../tools/native-cloud/rust-lite/README.md)。设置 `ZX300_RUST_LITE=0` 可显式构建 C 对照版。两套配置请分别使用空输出目录。启用时需要 Rust 的 `armv7-unknown-linux-gnueabihf` 目标及 GNU readelf。任一检查失败都要停止构建。当前参考机 launcher 使用 C 对照版（`ZX300_RUST_LITE=0`）；QML 构建不再包含 WiliWili。
 
 Rust 策略在内存紧张时暂停后台复制，优先保留当前播放。所有音质在当前歌曲完成校验后即可预取下一首，临近结尾且缓冲充足时也可提前启动。根据可用内存和写回压力调节，详见[音质与预取规则](cloud-source-quality.md)。
 

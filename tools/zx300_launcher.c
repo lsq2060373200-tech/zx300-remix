@@ -246,7 +246,7 @@ static void net_wifi_policy_tick(void){
     uint64_t t=now();
     if(net_disconnect_pid&&native.jobs[0].pid!=net_disconnect_pid)net_disconnect_pid=0;
     net_connect_reap();
-    bool bluetooth=native_bluetooth()||native_pan_owned();
+    bool bluetooth=native_bluetooth();
     if(!native.active){
         if(net_was_active){
             net_was_active=false;net_exit_pending=true;net_idle_pending=false;

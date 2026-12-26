@@ -57,7 +57,7 @@ def storage_ready(d):
 
 
 def idle(d):
- d.shell('test ! -e /tmp/zx300-wiliwili/active && test ! -e /tmp/zx300-ui')
+ d.shell('test ! -e /tmp/zx300-ui')
  d.shell('for f in /proc/asound/card0/pcm*p/sub0/status; do test "$(cat "$f")" = closed || exit 1; done')
 
 def required_space(manifest):
@@ -190,7 +190,7 @@ def main():
  else:
   check(d,False)
   d.shell('test -f /data/zx300-remix-first/complete && test ! -f /data/zx300-remix-first/rolled-back')
-  d.shell('for pf in /tmp/zx300-launcher.pid /tmp/zx300-wiliwili/pid; do test -s "$pf" || exit 1; read p < "$pf"; case "$p" in '+"''|*[!0-9]*) exit 1;; esac; kill -0 \"$p\" || exit 1; done")
+  d.shell('test -s /tmp/zx300-launcher.pid || exit 1; read p < /tmp/zx300-launcher.pid; case "$p" in '+"''|*[!0-9]*) exit 1;; esac; kill -0 \"$p\" || exit 1")
   d.shell(B+' grep -l libzx300_display_r7.so /proc/[0-9]*/maps >/dev/null')
   print('Post-reboot: installed marker, launcher, controller and Sony display library present. Test login, audio and playback separately.')
 if __name__=='__main__':

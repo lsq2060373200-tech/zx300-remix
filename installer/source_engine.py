@@ -12,21 +12,13 @@ import sys
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools")]
 import standalone_transaction as transaction
-from source_verify import BASE, PATHS, PAN_PATHS, PAN_CLIENTS, row_paths
+from source_verify import BASE, PATHS, row_paths
 
 BUSYBOX = "/system/xbin/busybox"
 FIELDS = {"path", "before", "before_mode", "before_size", "after", "mode", "size"}
 
 # The service owns this directory while scanning, connected or reconnecting.
 # Check orphaned clients independently. Never signal a radio process.
-PAN_IDLE = r'''test ! -e /tmp/zx300-pan-r22/lock && test ! -L /tmp/zx300-pan-r22/lock || exit 48
-for pan_name in client client-audio; do
- pan_rc=0
- pan_pids=$($B pidof "$pan_name") || pan_rc=$?
- test "$pan_rc" = 1 && test -z "$pan_pids" || exit 48
-done'''
-
-
 def generate(ident, rows, guards, pending_hash, rollback=False):
     """guards is trusted, host-generated shell, never text from a device."""
     if (not isinstance(ident, str) or not re.fullmatch("[0-9a-f]{16}", ident)
@@ -39,7 +31,6 @@ def generate(ident, rows, guards, pending_hash, rollback=False):
         if (not isinstance(row, dict) or set(row) != FIELDS or row["path"] != path
                 or not isinstance(row["before"], str)
                 or type(row["before_mode"]) is not int or row["before_mode"] not in (0o644, 0o755)
-                or (path in PAN_CLIENTS and (row["mode"] != 0o755 or row["before_mode"] != 0o755))
                 or type(row["before_size"]) is not int or not 0 < row["before_size"] <= 128 * 1024**2
                 or type(row["size"]) is not int or row["size"] <= 0):
             raise ValueError("Invalid existing file or delta order")
@@ -88,8 +79,7 @@ writable() {
  system_is rw
 }
 idle() {
-@PAN_IDLE@ absent /tmp/zx300-ui
- absent /tmp/zx300-wiliwili/active
+ absent /tmp/zx300-ui
  absent /tmp/zx300-sony-dispatch.lock
  lun=$($B cat /sys/class/android_usb/android0/f_mass_storage/lun*/file)
  test -z "$lun"
@@ -190,7 +180,7 @@ restore_enabled() {
  marker "$EN"
  check "$EN" "$enabled_hash"
 }
-""".replace("@PAN_IDLE@", PAN_IDLE + "\n" if paths == PAN_PATHS else "")]
+"""]
     for side in ("before", "after", "mixed", "backups", "staging", "copy_new"):
         script.append(side + "() {")
         for i, row in enumerate(rows):

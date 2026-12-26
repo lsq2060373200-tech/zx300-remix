@@ -128,7 +128,7 @@ static void native_poll_decoder(void){
          * a local file or a retired decoder never takes this branch. */
         native_cancel(&native.stream.pid);
         native_stream_failure("audio_download_timeout\ndownload_retryable=1");
-    }else if(native.transport_lost&&native_wireless_audio()){
+    }else if(native.transport_lost&&native_bluetooth()){
         native_reconnect_audio();
     }else if(p<0||!WIFEXITED(status)||WEXITSTATUS(status)||!native.ended||native.decoder_error||native.transport_lost){
         native_decoder_failure("音频输出中断，进度已保留，请重试");
