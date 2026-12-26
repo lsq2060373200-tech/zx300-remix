@@ -118,7 +118,7 @@ bridge 库和协议 helper 需要目标设备的 Sony 库、头文件和 ARM C++
 - `libzx300_player_bridge.so`：来自 `tools/player-bridge/zx300_player_bridge.cpp`，在 `HgrmMediaPlayerApp` 内加载。
 - `cloud-player`：来自 `tools/player-bridge/bridge_player.cpp`，安装为 `network/cloud-player`，是 bridge 协议 helper。
 - 探针使用仓库资产 `resources/remix-qml-probe/libremix_qml_probe.so`（当前 SHA-256 `77f124...`），不要现场加载旧未 strip 构建。
-- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `a1b4f6d2...`，2,042,680 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（505,326 字节，SHA-256 `43a92cdd...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 1,983 字节、SHA-256 `a29be4faf...`。
+- 当前参考 launcher 使用 C-only、no-wili 构建（SHA-256 `9af8787a...`，2,042,436 字节）；`sony-cloud-body.js` 由当前 QML 以 `--no-wili` 生成（505,326 字节，SHA-256 `43a92cdd...`）。构建命令中的 `ZX300_RUST_LITE=0` 和 `ZX300_NO_WILIWILI=1` 不要省略；仓库仍保留 wiliwili 源码供可选构建。`cloud-music`（Rust-lite）为 1,204,580 字节、SHA-256 `6c6420b8...`。WebDAV `zxdav` 为 134,504 字节、SHA-256 `33b7f38e5...`；`zxwifi-save` 为 33,912 字节、SHA-256 `0b330f7ab...`；`wifi-watch.sh` 为 4,265 字节、SHA-256 `3c2d9f5f0...`；`sony-cloud-entry.sh` 为 2,802 字节、SHA-256 `2a8436be7...`；`remix-boot.sh` 为 1,983 字节、SHA-256 `a29be4faf...`。
 - 旧的 `cloud-player.pcm` 与本地 DSEE `r20-worker` 不在当前参考配置中；不要为了 overlay 更新重新构建它们。
 
 ### 5. 安装当前 overlay
